@@ -3,6 +3,8 @@
 > **Pilot v0.1 — Research Preview.** Tato verze validuje celou pipeline na 3 klíčových úlohách s procedurálním CC0 blockout rigem a deterministickým 3D geometry graderem (`geometry-grader-v1`), který běží offline za $0, bez API klíčů a bez sítě.
 > Plná verze **v1.0** přinese 50+ úloh, produkční rigy a **slepé lidské A/B hodnocení „game feelu“**. Staví na už hotovém režimu Compare A/B v inspektoru (`demo_viewer/inspector.html?mode=compare`).
 
+> **Metodika a nálezy Pilotu v0.1 (EN):** kompletní technická dokumentace kalibrace kolizí, selhání VLM porotců v 3D, baseline tabulky a roadmapy pro v1.0 je v [docs/METHODOLOGY.md](docs/METHODOLOGY.md).
+
 Pilotní 3D agentní benchmark ve formátu **Harbor** zaměřený na 1st-person skeletální animace rukou a mechanickou manipulaci se zbraní v headless Blenderu 4.5 LTS — bez nutnosti ručně vyrábět oracle animace.
 
 ## Architektura (3 pilíře)

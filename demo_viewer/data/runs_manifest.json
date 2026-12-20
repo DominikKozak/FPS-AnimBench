@@ -1,7 +1,7 @@
 {
   "schema": "fps_animbench_viewer_manifest_v1",
   "project": "FPS-AnimBench",
-  "updated_at": "2026-12-20T22:02:29.539444Z",
+  "updated_at": "2026-12-20T23:32:44.701367Z",
   "tiers": [
     {
       "id": "tier1_trigger_discipline",
@@ -339,6 +339,110 @@
             "judge_locked": true
           },
           "notes": "Harbor job geo_tier3_claude_sonnet55 (6 turns, 113 s agent). Graded by geometry-grader-v1 in the offline Docker verifier, then re-scored offline with the collision-severity calibration."
+        }
+      }
+    },
+    {
+      "id": "gemini-4-neon-high",
+      "name": "Gemini 4 Neon (High) (antigravity-cli)",
+      "provider": "google",
+      "notes": "Antigravity CLI (agy) agent on the Google AI Pro subscription (OAuth, $0 API), model gemini-4-neon-high.",
+      "runs": {
+        "tier1_trigger_discipline": {
+          "tier": "tier1_trigger_discipline",
+          "label": "T1 · geometry-grader-v1",
+          "visual_fallback": false,
+          "paths": {
+            "glb": "data/gemini-4-neon-high/tier1_trigger_discipline/animation.glb",
+            "telemetry": "data/gemini-4-neon-high/tier1_trigger_discipline/telemetry.json",
+            "xray_contact_sheet": "data/gemini-4-neon-high/tier1_trigger_discipline/xray_contact_sheet.png",
+            "xray_clip": "data/gemini-4-neon-high/tier1_trigger_discipline/xray_clip.mp4",
+            "reward": "data/gemini-4-neon-high/tier1_trigger_discipline/reward.json",
+            "reward_details": "data/gemini-4-neon-high/tier1_trigger_discipline/reward_details.json",
+            "judge_report": "data/gemini-4-neon-high/tier1_trigger_discipline/judge_report.json",
+            "prefilter_report": "data/gemini-4-neon-high/tier1_trigger_discipline/prefilter_report.json"
+          },
+          "summary_cache": {
+            "reward": 1.0,
+            "total_score": 10,
+            "max_score": 10,
+            "stage": "vlm_judge",
+            "prefilter_passed": true,
+            "frames_with_collisions": 0,
+            "max_colliding_polygons": 0,
+            "frame_count": 16,
+            "playback_frame_count": 16,
+            "fps": 30.0,
+            "telekinesis_count": 0,
+            "judge_mode": "deterministic",
+            "judge_model": "geometry-grader-v1",
+            "judge_locked": true
+          },
+          "notes": "Harbor job geo_tier1_gemini_neon_high (25 turns, 352 s agent). Graded offline by geometry-grader-v1 in the Docker verifier."
+        },
+        "tier2_fire_and_recoil": {
+          "tier": "tier2_fire_and_recoil",
+          "label": "T2 · geometry-grader-v1",
+          "visual_fallback": false,
+          "paths": {
+            "glb": "data/gemini-4-neon-high/tier2_fire_and_recoil/animation.glb",
+            "telemetry": "data/gemini-4-neon-high/tier2_fire_and_recoil/telemetry.json",
+            "xray_contact_sheet": "data/gemini-4-neon-high/tier2_fire_and_recoil/xray_contact_sheet.png",
+            "xray_clip": "data/gemini-4-neon-high/tier2_fire_and_recoil/xray_clip.mp4",
+            "reward": "data/gemini-4-neon-high/tier2_fire_and_recoil/reward.json",
+            "reward_details": "data/gemini-4-neon-high/tier2_fire_and_recoil/reward_details.json",
+            "judge_report": "data/gemini-4-neon-high/tier2_fire_and_recoil/judge_report.json",
+            "prefilter_report": "data/gemini-4-neon-high/tier2_fire_and_recoil/prefilter_report.json"
+          },
+          "summary_cache": {
+            "reward": 0.9,
+            "total_score": 9,
+            "max_score": 10,
+            "stage": "vlm_judge",
+            "prefilter_passed": true,
+            "frames_with_collisions": 14,
+            "max_colliding_polygons": 17,
+            "frame_count": 24,
+            "playback_frame_count": 24,
+            "fps": 30.0,
+            "telekinesis_count": 0,
+            "judge_mode": "deterministic",
+            "judge_model": "geometry-grader-v1",
+            "judge_locked": true
+          },
+          "notes": "Harbor job geo_tier2_gemini_neon_high (24 turns, 427 s agent). Graded offline by geometry-grader-v1 in the Docker verifier."
+        },
+        "tier3_empty_reload": {
+          "tier": "tier3_empty_reload",
+          "label": "T3 · geometry-grader-v1",
+          "visual_fallback": false,
+          "paths": {
+            "glb": "data/gemini-4-neon-high/tier3_empty_reload/animation.glb",
+            "telemetry": "data/gemini-4-neon-high/tier3_empty_reload/telemetry.json",
+            "xray_contact_sheet": "data/gemini-4-neon-high/tier3_empty_reload/xray_contact_sheet.png",
+            "xray_clip": "data/gemini-4-neon-high/tier3_empty_reload/xray_clip.mp4",
+            "reward": "data/gemini-4-neon-high/tier3_empty_reload/reward.json",
+            "reward_details": "data/gemini-4-neon-high/tier3_empty_reload/reward_details.json",
+            "judge_report": "data/gemini-4-neon-high/tier3_empty_reload/judge_report.json",
+            "prefilter_report": "data/gemini-4-neon-high/tier3_empty_reload/prefilter_report.json"
+          },
+          "summary_cache": {
+            "reward": 0.1,
+            "total_score": 1,
+            "max_score": 10,
+            "stage": "vlm_judge",
+            "prefilter_passed": true,
+            "frames_with_collisions": 48,
+            "max_colliding_polygons": 171,
+            "frame_count": 60,
+            "playback_frame_count": 60,
+            "fps": 30.0,
+            "telekinesis_count": 0,
+            "judge_mode": "deterministic",
+            "judge_model": "geometry-grader-v1",
+            "judge_locked": true
+          },
+          "notes": "Harbor job geo_tier3_gemini_neon_high (44 turns, 1107 s agent). Graded offline by geometry-grader-v1 in the Docker verifier."
         }
       }
     }

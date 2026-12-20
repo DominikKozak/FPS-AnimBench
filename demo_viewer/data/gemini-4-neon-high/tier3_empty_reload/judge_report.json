@@ -1,0 +1,48 @@
+{
+  "schema": "fps_animbench_judge_report_v1",
+  "mode": "deterministic",
+  "provider": "geometry",
+  "model": "geometry-grader-v1",
+  "latency_sec": 0.0001,
+  "total_score": 1,
+  "max_score": 10,
+  "reward": 0.1,
+  "reference_files": [],
+  "deterministic_telekinesis_flags": [],
+  "support_grip_check": null,
+  "collision_check": {
+    "max_col_polys": 171,
+    "collision_frames": 48,
+    "evaluated_frames": 60,
+    "frames_above_minor": 40,
+    "frames_above_minor_ratio": 0.667,
+    "minor_max_polys": 30,
+    "severe_max_polys": 80,
+    "severe_sustained_frame_ratio": 0.3,
+    "band": 0,
+    "severe": true,
+    "severe_reasons": [
+      "peak 171 polys >= 80",
+      "40/60 frames (67%) above 30 polys > 30%"
+    ]
+  },
+  "model_attempts": [],
+  "judge_chain": [
+    "geometry-grader-v1"
+  ],
+  "judge_locked": true,
+  "evaluation": {
+    "mechanics": 1,
+    "mechanics_reason": "Reload check: mag=112.9mm (off=0.0mm), slide=42.0mm. Capped to 1: severe hand-through-weapon penetration (171 max polys over 48 frame(s)).",
+    "contacts": 0,
+    "contacts_reason": "Capped to 0: severe hand-through-weapon penetration (171 max polys over 48 frame(s)) is not a valid physical contact. (Telemetry: No telekinetic motion flags detected against telemetry thresholds.)",
+    "collisions": 0,
+    "collisions_reason": "Severe penetration: 171 max polys over 48 frame(s) (peak 171 polys >= 80; 40/60 frames (67%) above 30 polys > 30%).",
+    "anatomy": 0,
+    "anatomy_reason": "Severe anatomical breaks (joint_violation_frames=0, wrist_overbend_frames=13).",
+    "readability": 0,
+    "readability_reason": "Unreadable: severe hand-through-weapon penetration (171 max polys over 48 frame(s)) breaks the weapon silhouette.",
+    "telekinesis_flags": [],
+    "overall_summary": "[geometry-grader-v1] Total 1/10 (telekinesis_flags=0, max_col_polys=171)."
+  }
+}
