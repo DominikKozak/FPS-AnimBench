@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import subprocess
 import sys
@@ -179,13 +180,30 @@ def main() -> int:
     # Verify export_to_viewer.py CLI round-trip + idempotent upsert into temp viewer dir
     with tempfile.TemporaryDirectory(prefix="fpsbench_export_test_") as tmp_str:
         tmp_viewer = Path(tmp_str) / "viewer"
+        # Grade the phase-3 fixture with the official offline geometry-grader-v1 (no API key, no network),
+        # so this check never depends on a stale live-VLM artifact.
+        judge_dir = Path(tmp_str) / "judge_geometry_valid_action"
+        fixture_dir = ROOT / "artifacts" / "phase3_verify" / "valid_action"
+        grader_env = {k: v for k, v in os.environ.items() if not k.startswith("VLM_")}
+        subprocess.run(
+            [
+                sys.executable,
+                str(ROOT / "tests" / "vlm_judge.py"),
+                "--telemetry", str(fixture_dir / "telemetry.json"),
+                "--contact-sheet", str(fixture_dir / "xray_contact_sheet.png"),
+                "--rubric", str(ROOT / "tasks" / "tier2_fire_and_recoil" / "tests" / "task_rubric.json"),
+                "--out-dir", str(judge_dir),
+            ],
+            check=True,
+            env=grader_env,
+        )
         cmd_base = [
             sys.executable,
             str(EXPORT_CLI),
             "--run-dir",
             str(ROOT / "artifacts" / "phase3_verify" / "valid_action"),
             "--judge-dir",
-            str(ROOT / "artifacts" / "phase4_verify" / "judge_live_valid_action"),
+            str(judge_dir),
             "--model-id",
             "gemini-2.5-pro",
             "--model-name",
@@ -205,8 +223,9 @@ def main() -> int:
             raise AssertionError(f"Idempotency failed: expected 1 model, got {len(tmp_manifest['models'])}")
         tmp_cache = tmp_manifest["models"][0]["runs"]["tier2_fire_and_recoil"]["summary_cache"]
         assert tmp_cache["reward"] == 0.8
-        if tmp_cache.get("judge_mode") not in {"live", "dry-run"}:
-            raise AssertionError(f"Expected judge_mode provenance in summary_cache, got {tmp_cache.get('judge_mode')!r}")
+        provenance = (tmp_cache.get("judge_mode"), tmp_cache.get("judge_model"), tmp_cache.get("judge_locked"))
+        if provenance != ("deterministic", "geometry-grader-v1", True):
+            raise AssertionError(f"Expected geometry-grader-v1 provenance in summary_cache, got {provenance!r}")
         # Verify bad model-id traversal rejection ('../evil', '..', '.')
         for bad_id in ["../evil", "..", ".", ".hidden"]:
             bad_cmd = list(cmd_base)

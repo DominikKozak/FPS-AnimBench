@@ -229,7 +229,7 @@ export function renderInspectorSingle(container, slotState, currentFrame, onOpen
   if (verdict.stage === "prefilter") {
     vh.appendChild(el("span", "badge danger", "Prefilter Hard Fail"));
   } else if (verdict.stage === "vlm_judge") {
-    const judgeTag = verdict.modelLabel ? `${verdict.modelLabel}` : "VLM Judge";
+    const judgeTag = verdict.modelLabel ? `${verdict.modelLabel}` : "Grader";
     vh.appendChild(el("span", `badge ${tone}`, judgeTag));
   } else {
     vh.appendChild(el("span", "badge muted", verdict.stage));
@@ -321,8 +321,8 @@ export function renderInspectorSingle(container, slotState, currentFrame, onOpen
         "p",
         "run-meta",
         verdict.stage === "prefilter"
-          ? "Skipped: rejected deterministically in prefilter.py before invoking X-Ray or VLM judge."
-          : "No structured VLM rubric report found."
+          ? "Skipped: rejected deterministically in prefilter.py before X-Ray and grading."
+          : "No structured rubric report found."
       )
     );
   }

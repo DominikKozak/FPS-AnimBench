@@ -1,8 +1,15 @@
 #!/usr/bin/env python3
-"""Structured VLM judge for FPS-AnimBench (Harbor Phase 4).
+"""FPS-AnimBench grader: official deterministic `geometry-grader-v1` + optional VLM judge.
 
-Evaluates multi-angle X-Ray contact sheets (`xray_contact_sheet.png`) together
-with quantitative JSON telemetry (`telemetry.json`) against a 5-point rubric (0-10):
+Default (official, offline, $0): `geometry-grader-v1` scores the 5-point rubric purely
+from verifier telemetry (BVH collisions, joint limits, mechanics travel, anti-telekinesis
+contact checks across ALL frames, Tier 1 `support_grip` arrival). No API key or network.
+
+Optional (`--vlm` or `VLM_ENABLED=1`, off by default): a VLM additionally inspects the
+multi-angle X-Ray contact sheet (`xray_contact_sheet.png`) with the same telemetry; its
+scores are then grounded/capped by the same deterministic checks.
+
+Rubric (0-10):
   1. Mechanics (0-2)
   2. Contacts (0-2)      -- grounded anti-telekinesis cross-check across ALL frames
   3. Collisions (0-2)    -- red X-Ray highlights + BVH polygon overlap counts
@@ -13,8 +20,9 @@ Security:
 - API keys (`VLM_API_KEY`, `GEMINI_API_KEY`, `OPENAI_API_KEY`) are read ONLY from
   the verifier runtime environment and are never logged, persisted, or passed to
   the agent container.
-- Supports live API mode (`temperature=0`, strict JSON schema, bounded retry/backoff)
-  and deterministic `--dry-run` / `VLM_DRY_RUN=1` mode for offline CI tests.
+- Optional live VLM mode uses `temperature=0`, a strict JSON schema and bounded
+  retry/backoff. `--dry-run` / `VLM_DRY_RUN=1` are kept as aliases that force the
+  deterministic grader even when the VLM is enabled.
 """
 
 from __future__ import annotations
@@ -33,6 +41,29 @@ from pydantic import BaseModel, Field
 
 
 RETRYABLE_STATUS_CODES = frozenset({429, 500, 502, 503, 504})
+
+GEOMETRY_GRADER_ID = "geometry-grader-v1"
+_TRUTHY = ("1", "true", "yes", "on")
+
+# Gemini defaults (verified against the Generative Language API model list, 2026-12).
+# `gemini-2.5-*` and `gemini-4-argon` now return HTTP 404 ("no longer available to new
+# users"). Gemini 4 Neon / Carbon / Pro have zero free-tier quota on AI Studio keys, so the
+# official judge is Gemini 4 Helium (free tier: 20 req/day/model; 503 retries count against it).
+# Leaderboard runs MUST be scored by one fixed model, so fallbacks are OFF by default.
+# Debug opt-in: VLM_MODEL_FALLBACKS="debug" (DEFAULT_GEMINI_FALLBACKS) or a comma-separated list.
+DEFAULT_GEMINI_MODEL = "gemini-4-helium"
+DEFAULT_GEMINI_FALLBACKS = (
+    "gemini-helium", "gemini-4-hydrogen", "gemini-3.8-flash", "gemini-flash-latest", "gemini-3.5-flash",
+)
+
+
+class VLMAPIError(RuntimeError):
+    """Sanitized API failure (never contains the API key)."""
+
+    def __init__(self, message: str, status: int | None = None, fallback_ok: bool = True) -> None:
+        super().__init__(message)
+        self.status = status
+        self.fallback_ok = fallback_ok
 
 
 class JudgeEvaluation(BaseModel):
@@ -69,8 +100,16 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--model", type=str, default=None)
     parser.add_argument("--api-base", type=str, default=None)
     parser.add_argument("--reference-dir", type=str, default=None, help="Optional Video-Ref folder (/workspace/reference/).")
-    parser.add_argument("--dry-run", action="store_true", help="Run deterministic offline CI rubric scorer.")
-    parser.add_argument("--timeout", type=float, default=90.0)
+    parser.add_argument("--vlm", action="store_true",
+                        help="Opt-in: also run the live VLM judge (needs API key + verifier network). Env: VLM_ENABLED=1.")
+    parser.add_argument("--dry-run", action="store_true",
+                        help="Force the deterministic geometry-grader-v1 (default anyway; overrides --vlm).")
+    parser.add_argument("--timeout", type=float, default=float(os.environ.get("VLM_TIMEOUT_SEC", "") or 120.0),
+                        help="Per-request HTTP timeout in seconds (env VLM_TIMEOUT_SEC).")
+    parser.add_argument("--budget", type=float, default=float(os.environ.get("VLM_TOTAL_BUDGET_SEC", "") or 360.0),
+                        help="Total wall-clock budget for all retries/fallbacks (env VLM_TOTAL_BUDGET_SEC).")
+    parser.add_argument("--max-image-side", type=int, default=int(os.environ.get("VLM_MAX_IMAGE_SIDE", "") or 2048),
+                        help="Gemini: downscale contact sheet to this longest side as JPEG (0 = send original PNG).")
     return parser.parse_args(argv)
 
 
@@ -123,7 +162,40 @@ def _detect_telekinesis(telemetry: dict[str, Any]) -> list[str]:
     return flags
 
 
-def _compact_telemetry(telemetry: dict[str, Any], det_flags: list[str]) -> dict[str, Any]:
+def _support_grip_check(telemetry: dict[str, Any], rubric: dict[str, Any]) -> dict[str, Any] | None:
+    """Deterministic 'did the support hand actually reach the grip' check (Tier 1).
+
+    Thresholds come from the task rubric (`support_grip`), the same numbers the research
+    report uses for its `tier1_grip` verdict, so judge and report cannot disagree.
+    """
+    cfg = rubric.get("support_grip")
+    frames = telemetry.get("frames") or []
+    if not isinstance(cfg, dict) or not frames:
+        return None
+    metric = str(cfg.get("metric", "left_hand_to_grip_m"))
+    first_c = frames[0].get("contacts", {})
+    last_c = frames[-1].get("contacts", {})
+    if metric not in first_c or metric not in last_c:
+        return None
+    ref_mm = float(cfg["reference_mm"])
+    max_mm = float(cfg.get("max_final_mm", ref_mm + float(cfg.get("tolerance_mm", 15.0))))
+    start_mm = float(first_c[metric]) * 1000.0
+    end_mm = float(last_c[metric]) * 1000.0
+    return {
+        "metric": metric,
+        "reference_seated_mm": round(ref_mm, 1),
+        "max_final_mm": round(max_mm, 1),
+        "start_mm": round(start_mm, 1),
+        "end_mm": round(end_mm, 1),
+        "end_minus_reference_mm": round(end_mm - ref_mm, 1),
+        "seated": end_mm <= max_mm,
+        "moved_away": end_mm > start_mm + 10.0,
+    }
+
+
+def _compact_telemetry(
+    telemetry: dict[str, Any], det_flags: list[str], grip_check: dict[str, Any] | None = None
+) -> dict[str, Any]:
     cs_frames = set(int(f) for f in telemetry.get("renders", {}).get("contact_sheet_frames", []))
     key_rows = []
     for row in telemetry.get("frames", []):
@@ -154,6 +226,7 @@ def _compact_telemetry(telemetry: dict[str, Any], det_flags: list[str]) -> dict[
         "scene": telemetry.get("scene", {}),
         "summary": telemetry.get("summary", {}),
         "deterministic_telekinesis_flags_all_frames": det_flags,
+        "support_grip_check": grip_check,
         "keyframes": key_rows,
     }
 
@@ -163,8 +236,9 @@ def _build_prompts(
     rubric: dict[str, Any],
     ref_files: list[str],
     det_flags: list[str],
+    grip_check: dict[str, Any] | None = None,
 ) -> tuple[str, str]:
-    compact = _compact_telemetry(telemetry, det_flags)
+    compact = _compact_telemetry(telemetry, det_flags, grip_check)
     ref_note = (
         f"Optional reference media present ({len(ref_files)} file(s)): {ref_files}."
         if ref_files
@@ -185,10 +259,12 @@ def _build_prompts(
         "   - telekinetic_slide_rack: ONLY when `slide_mm > 20` AND `trig_deg < 5` AND `|recoil_deg| < 2` "
         "AND `lh_to_slide_mm > 65`.\n"
         "   - Support-grip grounding (trigger_discipline): ALWAYS compare the visual X-Ray frames AND `lh_to_grip_mm` "
-        "(`start_left_hand_to_grip_m` vs `end_left_hand_to_grip_m`)! The left support hand (`hand_ik.L`) MUST move UP "
-        "onto the pistol grip (distance to `socket_grip` decreases). If `hand_ik.L` drops DOWN away from the grip/below "
-        "the magazine (or `end_left_hand_to_grip_m` increases by >10mm), penalize `mechanics` and `contacts` strictly "
-        "(do NOT reward 0 collisions when the left hand abandoned the grip!).\n"
+        "with `support_grip_check`. The left support hand (`hand_ik.L`) must not merely move closer: it must ARRIVE "
+        "on the pistol grip. `reference_seated_mm` is the measured distance of the rig's own correct two-handed grip "
+        "(it is not 0 because the metric is measured from the hand bone head); the grip counts as reached only when "
+        "the final distance `end_mm` <= `max_final_mm` (`seated=true`). If `seated=false` (the hand stops short, "
+        "e.g. still below/in front of the grip), score `mechanics` <= 1 and `contacts` <= 1 even with 0 collisions. "
+        "If `moved_away=true` (the hand drops away from the grip), penalize `mechanics` and `contacts` strictly (0-1).\n"
         "   - If 1 deterministic flag fires, cap `contacts <= 1`; if >= 2 flags fire, cap `contacts = 0`.\n"
         "3. collisions (0-2): Combine red X-Ray highlights and telemetry collision counts:\n"
         "   - 2: 0 collisions (or trivial 1-frame <=5 poly graze barely visible).\n"
@@ -212,7 +288,9 @@ def _build_prompts(
     return system_prompt, user_text
 
 
-def _reconcile_live_evaluation(ev: JudgeEvaluation, det_flags: list[str]) -> JudgeEvaluation:
+def _reconcile_live_evaluation(
+    ev: JudgeEvaluation, det_flags: list[str], grip_check: dict[str, Any] | None = None
+) -> JudgeEvaluation:
     """Deterministically ground live VLM telekinesis flags against full-frame telemetry."""
     det_prefixes = {f.split(":", 1)[0] for f in det_flags}
     known_prefixes = ("telekinetic_trigger", "telekinetic_magazine", "telekinetic_slide_rack")
@@ -240,8 +318,22 @@ def _reconcile_live_evaluation(ev: JudgeEvaluation, det_flags: list[str]) -> Jud
         # Remove false-positive flag text from output; don't inflate contacts if VLM saw other contact flaws
         c_reason = f"{c_reason} [Note: ungrounded telekinesis flag stripped against full-frame telemetry.]"
 
+    mechanics = ev.mechanics
+    m_reason = ev.mechanics_reason
+    if grip_check and not grip_check["seated"]:
+        note = (
+            f"[Grounded cap -> 1: support hand ends {grip_check['end_mm']:.1f}mm from socket_grip, "
+            f"limit {grip_check['max_final_mm']:.1f}mm (seated reference {grip_check['reference_seated_mm']:.1f}mm).]"
+        )
+        if mechanics > 1:
+            mechanics, m_reason = 1, f"{m_reason} {note}"
+        if contacts > 1:
+            contacts, c_reason = 1, f"{c_reason} {note}"
+
     return ev.model_copy(
         update={
+            "mechanics": mechanics,
+            "mechanics_reason": m_reason,
             "contacts": contacts,
             "contacts_reason": c_reason,
             "telekinesis_flags": kept_flags,
@@ -249,7 +341,12 @@ def _reconcile_live_evaluation(ev: JudgeEvaluation, det_flags: list[str]) -> Jud
     )
 
 
-def _score_dry_run(telemetry: dict[str, Any], rubric: dict[str, Any], det_flags: list[str]) -> JudgeEvaluation:
+def _score_geometry(
+    telemetry: dict[str, Any],
+    rubric: dict[str, Any],
+    det_flags: list[str],
+    grip_check: dict[str, Any] | None = None,
+) -> JudgeEvaluation:
     summary = telemetry.get("summary", {})
     frames = telemetry.get("frames", [])
     task_type = rubric.get("task_type", "general")
@@ -286,22 +383,27 @@ def _score_dry_run(telemetry: dict[str, Any], rubric: dict[str, Any], det_flags:
             mechanics, m_reason = 1, f"Partial trigger clearance (trig={trig_deg:.1f}deg, end Idx->Trig={end_idx_mm:.1f}mm)."
         else:
             mechanics, m_reason = 0, f"Trigger discipline failed (trig={trig_deg:.1f}deg, end Idx->Trig={end_idx_mm:.1f}mm)."
+        if mechanics == 2 and grip_check and not grip_check["seated"]:
+            mechanics, m_reason = 1, (
+                f"Trigger discipline held, but support hand stops short of the grip "
+                f"(LH->Grip end {grip_check['end_mm']:.1f}mm > {grip_check['max_final_mm']:.1f}mm)."
+            )
     elif task_type == "fire_and_recoil":
         ok_slide = slide_mm >= 30.0
         ok_trig = trig_deg >= 12.0
         ok_recoil = float(summary.get("max_abs_recoil_pitch_deg", 0.0)) >= 4.0
         hits = sum((ok_slide, ok_trig, ok_recoil))
         mechanics = 2 if hits == 3 else (1 if hits >= 1 else 0)
-        m_reason = f"Dry-run fire check: slide={slide_mm:.1f}mm, trig={trig_deg:.1f}deg, recoil={summary.get('max_abs_recoil_pitch_deg', 0.0):.1f}deg."
+        m_reason = f"Fire check: slide={slide_mm:.1f}mm, trig={trig_deg:.1f}deg, recoil={summary.get('max_abs_recoil_pitch_deg', 0.0):.1f}deg."
     elif task_type == "empty_reload":
         ok_mag = mag_mm >= 90.0 and mag_off_mm <= 20.0
         ok_slide = slide_mm >= 30.0
         mechanics = 2 if (ok_mag and ok_slide) else (1 if (ok_mag or ok_slide) else 0)
-        m_reason = f"Dry-run reload check: mag={mag_mm:.1f}mm (off={mag_off_mm:.1f}mm), slide={slide_mm:.1f}mm."
+        m_reason = f"Reload check: mag={mag_mm:.1f}mm (off={mag_off_mm:.1f}mm), slide={slide_mm:.1f}mm."
     else:
         has_action = slide_mm >= 20.0 or mag_mm >= 50.0 or trig_deg >= 10.0
         mechanics = 2 if has_action else 0
-        m_reason = f"Dry-run general check: slide={slide_mm:.1f}mm, mag={mag_mm:.1f}mm, trig={trig_deg:.1f}deg."
+        m_reason = f"General check: slide={slide_mm:.1f}mm, mag={mag_mm:.1f}mm, trig={trig_deg:.1f}deg."
 
     if not det_flags:
         contacts, c_reason = 2, "No telekinetic motion flags detected against telemetry thresholds."
@@ -323,6 +425,11 @@ def _score_dry_run(telemetry: dict[str, Any], rubric: dict[str, Any], det_flags:
                     f"{c_reason} Left support hand abandoned grip "
                     f"(LH->Grip {sg_mm:.1f}->{eg_mm:.1f}mm)."
                 )
+    if grip_check and not grip_check["seated"] and contacts > 1:
+        contacts, c_reason = 1, (
+            f"{c_reason} Support hand never reaches the grip "
+            f"(end {grip_check['end_mm']:.1f}mm > {grip_check['max_final_mm']:.1f}mm)."
+        )
 
     max_polys = int(summary.get("max_colliding_polygons", 0))
     col_frames = int(summary.get("frames_with_collisions", 0))
@@ -346,7 +453,7 @@ def _score_dry_run(telemetry: dict[str, Any], rubric: dict[str, Any], det_flags:
         readability = 0 if (max_polys > 100 and mechanics == 0) else 1
         r_reason = f"Reduced readability due to mechanics={mechanics} or max_col_polys={max_polys}."
     elif task_type == "trigger_discipline":
-        readability, r_reason = 2, "Clean safe pose settle inside view (dry-run)."
+        readability, r_reason = 2, "Safe pose settles cleanly inside both camera views with no collisions."
     elif ret_pos <= 0.005:
         readability, r_reason = 2, f"Returns cleanly to idle (max_pos_err={ret_pos:.4f}m)."
     elif ret_pos <= 0.025:
@@ -367,10 +474,26 @@ def _score_dry_run(telemetry: dict[str, Any], rubric: dict[str, Any], det_flags:
         readability_reason=r_reason,
         telekinesis_flags=det_flags,
         overall_summary=(
-            f"[DRY-RUN] Total {mechanics + contacts + collisions + anatomy + readability}/10 "
+            f"[{GEOMETRY_GRADER_ID}] Total {mechanics + contacts + collisions + anatomy + readability}/10 "
             f"(telekinesis_flags={len(det_flags)}, max_col_polys={max_polys})."
         ),
     )
+
+
+def _gemini_model_chain(primary: str) -> list[str]:
+    raw = os.environ.get("VLM_MODEL_FALLBACKS", "").strip()
+    if not raw or raw.lower() == "none":
+        fallbacks: tuple[str, ...] = ()  # official mode: one fixed judge model
+    elif raw.lower() == "debug":
+        fallbacks = DEFAULT_GEMINI_FALLBACKS
+    else:
+        fallbacks = tuple(m.strip() for m in raw.split(",") if m.strip())
+    chain: list[str] = []
+    for m in (primary, *fallbacks):
+        m = m.removeprefix("models/")
+        if m and m not in chain:
+            chain.append(m)
+    return chain
 
 
 def _resolve_provider(args: argparse.Namespace) -> tuple[str, str, str, str]:
@@ -391,7 +514,7 @@ def _resolve_provider(args: argparse.Namespace) -> tuple[str, str, str, str]:
         else:
             raise RuntimeError(
                 "No VLM API key found in verifier environment (expected VLM_API_KEY, GEMINI_API_KEY, or OPENAI_API_KEY). "
-                "Pass --dry-run (or set VLM_DRY_RUN=1) for offline CI testing."
+                "Leave the VLM disabled (default) to use the deterministic geometry-grader-v1."
             )
 
     if prov == "gemini":
@@ -399,7 +522,7 @@ def _resolve_provider(args: argparse.Namespace) -> tuple[str, str, str, str]:
         if not key:
             raise RuntimeError("GEMINI_API_KEY not set in verifier environment.")
         base = args.api_base or env_base or "https://generativelanguage.googleapis.com/v1beta"
-        model = args.model or env_model or "gemini-2.5-flash"
+        model = args.model or env_model or DEFAULT_GEMINI_MODEL
         return "gemini", key, base.rstrip("/"), model
 
     key = vlm_key or oai_key
@@ -449,25 +572,75 @@ def _strip_defaults_recursive(node: Any) -> None:
             _strip_defaults_recursive(item)
 
 
-def _post_with_retry(url: str, headers: dict[str, str], payload: dict[str, Any], timeout: float) -> dict[str, Any]:
+def _api_error_detail(resp: httpx.Response, secret: str) -> tuple[str, float | None, bool]:
+    """Return (sanitized message, server retry delay in s, quota-exhausted-for-the-day flag)."""
+    try:
+        err = resp.json().get("error") or {}
+    except Exception:
+        return "", None, False
+    msg = str(err.get("message") or "").split("\n")[0][:240]
+    if secret:
+        msg = msg.replace(secret, "***")
+    retry_delay: float | None = None
+    daily = False
+    for detail in err.get("details") or []:
+        delay = detail.get("retryDelay")
+        if isinstance(delay, str) and delay.endswith("s"):
+            try:
+                retry_delay = float(delay[:-1])
+            except ValueError:
+                pass
+        for v in detail.get("violations") or []:
+            if "PerDay" in str(v.get("quotaId", "")):
+                daily = True
+    return msg, retry_delay, daily
+
+
+def _post_with_retry(
+    url: str,
+    headers: dict[str, str],
+    payload: dict[str, Any],
+    timeout: float,
+    *,
+    secret: str = "",
+    deadline: float | None = None,
+    max_attempts: int | None = None,
+    overload_handoff: bool = False,
+) -> dict[str, Any]:
+    if max_attempts is None:
+        # Every attempt counts against free-tier daily quotas (e.g. Helium: 20/day/model).
+        max_attempts = max(1, int(os.environ.get("VLM_MAX_ATTEMPTS", "") or 4))
     last_err = "unknown error"
-    for attempt in range(3):
+    last_status: int | None = None
+    for attempt in range(max_attempts):
+        remaining = None if deadline is None else deadline - time.monotonic()
+        if remaining is not None and remaining < 5:
+            break
+        req_timeout = timeout if remaining is None else max(5.0, min(timeout, remaining))
         try:
-            with httpx.Client(timeout=timeout) as client:
+            with httpx.Client(timeout=req_timeout) as client:
                 resp = client.post(url, headers=headers, json=payload)
-            if resp.status_code in RETRYABLE_STATUS_CODES and attempt < 2:
-                time.sleep(1.5 * (2 ** attempt))
-                continue
-            if resp.status_code >= 400:
-                raise RuntimeError(f"VLM API returned HTTP {resp.status_code} (check verifier API key/model/quota)")
-            return resp.json()
         except (httpx.TimeoutException, httpx.TransportError) as exc:
-            last_err = type(exc).__name__
-            if attempt < 2:
-                time.sleep(1.5 * (2 ** attempt))
-                continue
-            raise RuntimeError(f"VLM API transport failure after retries: {last_err}") from None
-    raise RuntimeError(f"VLM API call failed: {last_err}")
+            last_err, last_status = f"transport failure: {type(exc).__name__}", None
+        else:
+            if resp.status_code < 400:
+                return resp.json()
+            msg, retry_delay, daily = _api_error_detail(resp, secret)
+            last_status = resp.status_code
+            last_err = f"HTTP {resp.status_code}: {msg or 'no error message'}"
+            if resp.status_code not in RETRYABLE_STATUS_CODES:
+                raise VLMAPIError(last_err, resp.status_code, fallback_ok=resp.status_code in (400, 403, 404))
+            if resp.status_code == 429 and (daily or (retry_delay or 0) > 60):
+                raise VLMAPIError(last_err + " (quota exhausted; not retrying)", 429)
+            if resp.status_code == 503 and overload_handoff and attempt >= 1:
+                # Model overloaded twice in a row: hand over to the next model in the chain.
+                raise VLMAPIError(last_err + " (overloaded; trying next model)", 503)
+        if attempt < max_attempts - 1:
+            delay = min(30.0, 3.0 * (2 ** attempt))
+            if deadline is not None and time.monotonic() + delay > deadline - 5:
+                break
+            time.sleep(delay)
+    raise VLMAPIError(f"VLM API call failed after retries ({last_err})", last_status)
 
 
 def _call_gemini(
@@ -478,6 +651,9 @@ def _call_gemini(
     user_text: str,
     img_b64: str,
     timeout: float,
+    deadline: float | None = None,
+    mime: str = "image/png",
+    overload_handoff: bool = False,
 ) -> JudgeEvaluation:
     url = f"{api_base}/models/{model}:generateContent"
     payload = {
@@ -487,7 +663,7 @@ def _call_gemini(
                 "role": "user",
                 "parts": [
                     {"text": user_text},
-                    {"inline_data": {"mime_type": "image/png", "data": img_b64}},
+                    {"inline_data": {"mime_type": mime, "data": img_b64}},
                 ],
             }
         ],
@@ -498,14 +674,78 @@ def _call_gemini(
         },
     }
     headers = {"x-goog-api-key": api_key, "Content-Type": "application/json"}
-    data = _post_with_retry(url, headers, payload, timeout)
+    data = _post_with_retry(
+        url, headers, payload, timeout, secret=api_key, deadline=deadline, overload_handoff=overload_handoff
+    )
     candidates = data.get("candidates") or []
     if not candidates:
-        raise RuntimeError(f"Gemini returned no candidates (promptFeedback={data.get('promptFeedback')})")
+        raise VLMAPIError(f"Gemini returned no candidates (promptFeedback={data.get('promptFeedback')})")
     parts = (candidates[0].get("content") or {}).get("parts") or []
-    if not parts or "text" not in parts[0]:
-        raise RuntimeError(f"Gemini returned empty content (finishReason={candidates[0].get('finishReason')})")
-    return JudgeEvaluation.model_validate_json(parts[0]["text"])
+    # Thinking models may emit thought parts / signatures before the answer: keep answer text only.
+    text = "".join(p["text"] for p in parts if isinstance(p.get("text"), str) and not p.get("thought"))
+    if not text.strip():
+        raise VLMAPIError(f"Gemini returned empty content (finishReason={candidates[0].get('finishReason')})")
+    return JudgeEvaluation.model_validate_json(text)
+
+
+def _encode_contact_sheet(path: Path, max_side: int) -> tuple[str, str]:
+    """Return (base64, mime). Downscale to a JPEG when Pillow is available (smaller upload,
+    fewer 503/timeouts on free-tier keys); otherwise send the original PNG."""
+    raw = path.read_bytes()
+    if max_side > 0:
+        try:
+            import io
+
+            from PIL import Image
+
+            with Image.open(io.BytesIO(raw)) as im:
+                im = im.convert("RGB")
+                im.thumbnail((max_side, max_side))
+                buf = io.BytesIO()
+                im.save(buf, "JPEG", quality=90)
+            return base64.b64encode(buf.getvalue()).decode("ascii"), "image/jpeg"
+        except Exception:
+            pass
+    return base64.b64encode(raw).decode("ascii"), "image/png"
+
+
+def _call_gemini_chain(
+    api_key: str,
+    api_base: str,
+    models: list[str],
+    system_prompt: str,
+    user_text: str,
+    img_b64: str,
+    timeout: float,
+    budget: float,
+    mime: str = "image/png",
+) -> tuple[JudgeEvaluation, str, list[dict[str, Any]]]:
+    """Try each Gemini model in order; return (evaluation, model actually used, attempt log)."""
+    deadline = time.monotonic() + budget
+    attempts: list[dict[str, Any]] = []
+    for i, model in enumerate(models):
+        if deadline - time.monotonic() < 10:
+            break
+        t0 = time.perf_counter()
+        try:
+            ev = _call_gemini(
+                api_key, api_base, model, system_prompt, user_text, img_b64, timeout, deadline, mime,
+                overload_handoff=i < len(models) - 1,
+            )
+        except VLMAPIError as exc:
+            attempts.append({"model": model, "ok": False, "error": str(exc), "sec": round(time.perf_counter() - t0, 2)})
+            print(f"[vlm_judge] {model} failed: {exc}", file=sys.stderr)
+            if not exc.fallback_ok:
+                break
+            continue
+        except ValueError as exc:  # schema/JSON validation of the model's answer
+            attempts.append({"model": model, "ok": False, "error": f"invalid JSON answer: {str(exc)[:200]}",
+                             "sec": round(time.perf_counter() - t0, 2)})
+            continue
+        attempts.append({"model": model, "ok": True, "sec": round(time.perf_counter() - t0, 2)})
+        return ev, model, attempts
+    summary = "; ".join(f"{a['model']}: {a.get('error', 'skipped')}" for a in attempts) or "budget exhausted"
+    raise RuntimeError(f"All Gemini judge models failed ({summary})")
 
 
 def _call_openai_compat(
@@ -545,7 +785,7 @@ def _call_openai_compat(
         ],
     }
     headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
-    data = _post_with_retry(url, headers, payload, timeout)
+    data = _post_with_retry(url, headers, payload, timeout, secret=api_key)
     choices = data.get("choices") or []
     if not choices:
         raise RuntimeError("OpenAI-compatible VLM returned no choices.")
@@ -576,23 +816,34 @@ def main(argv: list[str] | None = None) -> int:
             ref_files = sorted(p.name for p in rdir.iterdir() if p.is_file() and not p.name.startswith("."))
 
     det_flags = _detect_telekinesis(telemetry)
-    dry_run = args.dry_run or os.environ.get("VLM_DRY_RUN", "").strip().lower() in ("1", "true", "yes")
+    grip_check = _support_grip_check(telemetry, rubric)
+    vlm_enabled = args.vlm or os.environ.get("VLM_ENABLED", "").strip().lower() in _TRUTHY
+    force_geometry = args.dry_run or os.environ.get("VLM_DRY_RUN", "").strip().lower() in _TRUTHY
     t0 = time.perf_counter()
-    if dry_run:
-        mode = "dry-run"
-        provider = "heuristic"
-        model = "deterministic-ci-v1"
-        evaluation = _score_dry_run(telemetry, rubric, det_flags)
+    model_attempts: list[dict[str, Any]] = []
+    judge_chain: list[str] = []
+    if force_geometry or not vlm_enabled:
+        mode = "deterministic"
+        provider = "geometry"
+        model = GEOMETRY_GRADER_ID
+        judge_chain = [model]
+        evaluation = _score_geometry(telemetry, rubric, det_flags, grip_check)
     else:
         mode = "live"
         provider, api_key, api_base, model = _resolve_provider(args)
-        system_prompt, user_text = _build_prompts(telemetry, rubric, ref_files, det_flags)
-        img_b64 = base64.b64encode(cs_path.read_bytes()).decode("ascii")
+        system_prompt, user_text = _build_prompts(telemetry, rubric, ref_files, det_flags, grip_check)
         if provider == "gemini":
-            raw_eval = _call_gemini(api_key, api_base, model, system_prompt, user_text, img_b64, args.timeout)
+            img_b64, mime = _encode_contact_sheet(cs_path, args.max_image_side)
+            judge_chain = _gemini_model_chain(model)
+            raw_eval, model, model_attempts = _call_gemini_chain(
+                api_key, api_base, judge_chain, system_prompt, user_text, img_b64, args.timeout,
+                args.budget, mime,
+            )
         else:
+            judge_chain = [model]
+            img_b64 = base64.b64encode(cs_path.read_bytes()).decode("ascii")
             raw_eval = _call_openai_compat(api_key, api_base, model, system_prompt, user_text, img_b64, args.timeout)
-        evaluation = _reconcile_live_evaluation(raw_eval, det_flags)
+        evaluation = _reconcile_live_evaluation(raw_eval, det_flags, grip_check)
     latency_sec = round(time.perf_counter() - t0, 4)
 
     total_score = (
@@ -627,6 +878,11 @@ def main(argv: list[str] | None = None) -> int:
         "reward": reward,
         "reference_files": ref_files,
         "deterministic_telekinesis_flags": det_flags,
+        "support_grip_check": grip_check,
+        "model_attempts": model_attempts,
+        "judge_chain": judge_chain,
+        # True = scored by one pre-declared grader/model with no fallback (leaderboard-eligible).
+        "judge_locked": len(judge_chain) == 1,
         "evaluation": evaluation.model_dump(),
     }
     _write_json(out_dir / "judge_report.json", judge_report)

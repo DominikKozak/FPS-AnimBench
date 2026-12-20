@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta
       name="description"
-      content="FPS-AnimBench: an agentic benchmark testing whether AI agents can keyframe first-person hand and weapon animation in Blender, graded by collision geometry, contact telemetry and a rubric-bound VLM judge."
+      content="FPS-AnimBench: an agentic benchmark testing whether AI agents can keyframe first-person hand and weapon animation in Blender, graded by a deterministic 3D geometry grader (collisions, contacts, anatomy). Pilot v0.1 research preview."
     />
     <link
       rel="icon"
@@ -63,13 +63,20 @@
       <!-- ① Hero -->
       <section class="hero wrap" aria-labelledby="hero-title">
         <div class="hero-text">
-        <p class="kicker">Agentic 3D benchmark · Harbor format · Blender 4.5 LTS</p>
+        <p class="kicker">Pilot v0.1 — Research Preview · Agentic 3D benchmark · Harbor format · Blender 4.5 LTS</p>
         <h1 id="hero-title">Can an AI agent animate a hand that actually holds the weapon?</h1>
         <p class="lede">
           Agents get a rigged first-person pistol scene in headless Blender and must keyframe trigger
           discipline, a shot with recoil, and an empty reload. Writing plausible Blender Python is easy. Making
-          every moving part move <em>because a finger or hand touched it</em> is not. FPS-AnimBench checks this
-          with collision geometry and contact distances first, and only then asks a rubric-bound VLM judge.
+          every moving part move <em>because a finger or hand touched it</em> is not. FPS-AnimBench scores this
+          with a deterministic 3D geometry grader: collisions, contact distances and joint angles measured on the
+          real meshes, frame by frame.
+        </p>
+        <p class="preview-note">
+          <strong>Pilot v0.1 — Research Preview.</strong> This release validates the pipeline on 3 core tasks with a
+          procedural CC0 blockout rig and a deterministic geometry grader that runs offline for $0. The full
+          <strong>v1.0</strong> will add 50+ tasks, production rigs and blind human A/B ratings of game feel —
+          see the <a href="#roadmap">roadmap</a>.
         </p>
         </div>
         <dl class="stats">
@@ -240,8 +247,8 @@
           <table class="leaderboard" id="leaderboard-table"></table>
         </div>
         <p class="table-foot">
-          Reward = rubric total / 10. A rank (#) is given only to verified runs — a real agent, scored by a live VLM judge
-          or rejected deterministically — that cover all three tiers. Click a score to play that run.
+          Reward = rubric total / 10. A rank (#) is given only to verified runs — a real agent, scored by the official
+          <code>geometry-grader-v1</code> or rejected by the pre-filter — that cover all three tiers. Click a score to play that run.
         </p>
       </section>
 
@@ -312,7 +319,11 @@
       <section class="method wrap" id="method" aria-labelledby="method-title">
         <div class="section-head">
           <h2 id="method-title">How a run is graded</h2>
-          <p>Cheap, deterministic checks run first. The VLM judge only sees runs that survive them, together with the measured telemetry.</p>
+          <p>
+            Every official verdict comes from measured geometry. Integrity checks run first, then a deterministic grader
+            scores the rubric from per-frame telemetry. A VLM layer is optional, and subjective game feel is left to a
+            planned blind human A/B arena.
+          </p>
         </div>
         <ol class="pipeline">
           <li class="pipe-step">
@@ -332,8 +343,11 @@
           </li>
           <li class="pipe-step">
             <span class="pipe-num num">4</span>
-            <h3>Rubric-bound VLM judge</h3>
-            <p>Multi-angle X-Ray renders plus telemetry, scored on 5 criteria × 0–2. Deterministic contact flags are passed to the judge.</p>
+            <h3>Geometry grader</h3>
+            <p>
+              <code>geometry-grader-v1</code> scores 5 criteria × 0–2 from telemetry: mechanics, contacts &amp;
+              anti-telekinesis, BVH collisions, anatomy, readability. Offline, no API keys, $0.
+            </p>
           </li>
           <li class="pipe-step pipe-result">
             <span class="pipe-num num">→</span>
@@ -341,13 +355,30 @@
             <p>Rubric total / 10, from 0.0 to 1.0.</p>
           </li>
         </ol>
+        <dl class="pipeline-extras">
+          <div>
+            <dt>Optional · VLM layer</dt>
+            <dd>
+              With <code>VLM_ENABLED=1</code> a VLM also reads the X-Ray contact sheet. Its scores are capped by the same
+              geometric checks and are never ranked.
+            </dd>
+          </div>
+          <div>
+            <dt>Planned · human A/B arena</dt>
+            <dd>
+              Weight, snap and timing (<em>game feel</em>) can't be measured with geometry alone. v1.0 adds blind
+              side-by-side human ratings built on the inspector's
+              <a href="./inspector.html?mode=compare">Compare A/B</a> mode.
+            </dd>
+          </div>
+        </dl>
 
         <div class="anticheat">
           <h3>Why it's hard to game</h3>
           <dl class="anticheat-grid">
             <div>
               <dt>No-network sandbox</dt>
-              <dd>The agent's container has <code>network_mode = "no-network"</code> and no keys. Only the separate verifier calls the judge.</dd>
+              <dd>The agent's container has <code>network_mode = "no-network"</code> and no keys. The official verifier is offline too.</dd>
             </div>
             <div>
               <dt>Integrity hashes</dt>
@@ -355,11 +386,14 @@
             </div>
             <div>
               <dt>Geometry, not impressions</dt>
-              <dd>Collisions and contacts are measured with BVH trees on the real meshes. The judge cannot overlook a red X-Ray frame.</dd>
+              <dd>Collisions and contacts are measured with BVH trees on the real meshes. No judge can overlook a red X-Ray frame.</dd>
             </div>
             <div>
-              <dt>Independent judge</dt>
-              <dd>The judge's provider and model are configured separately from the agent, so a model can be graded by a different provider's VLM.</dd>
+              <dt>One judge for every model</dt>
+              <dd>
+                Every ranked run is scored by the same versioned grader, which sees only telemetry, never the model's name.
+                Scores stay comparable across models and reruns.
+              </dd>
             </div>
           </dl>
         </div>
@@ -369,6 +403,10 @@
       <section class="roadmap wrap" id="roadmap" aria-labelledby="roadmap-title">
         <div class="section-head">
           <h2 id="roadmap-title">Roadmap</h2>
+          <p>
+            This is <strong>Pilot v0.1 — Research Preview</strong>: 3 core tasks, a procedural CC0 blockout rig and a $0
+            deterministic geometry grader, built to prove the pipeline end to end before it scales.
+          </p>
         </div>
         <div class="track-grid">
           <article class="track-card">
@@ -387,6 +425,15 @@
               it onto the rig. The verifier stays the same, so both tracks are directly comparable.
             </p>
           </article>
+          <article class="track-card">
+            <span class="badge badge-muted">Planned · v1.0</span>
+            <h3>Full benchmark</h3>
+            <p>
+              50+ tasks, production-quality rigs and weapons, and blind human A/B ratings of game feel on top of the
+              geometry grader. The <a href="./inspector.html?mode=compare">Compare A/B</a> mode in the inspector is
+              already built for it.
+            </p>
+          </article>
         </div>
       </section>
     </main>
@@ -397,8 +444,8 @@
           <h2 class="footer-title">Add a run</h2>
           <pre class="code"><code>uv run python scripts/export_to_viewer.py \
   --run-dir &lt;harbor_verifier_output&gt; \
-  --model-id gemini-2.5-pro --model-name "Gemini 2.5 Pro" \
-  --provider google --tier tier2_fire_and_recoil --overwrite</code></pre>
+  --model-id claude-sonnet-5-5 --model-name "Claude Sonnet 5.5" \
+  --provider anthropic --tier tier1_trigger_discipline --overwrite</code></pre>
         </div>
         <div class="footer-meta">
           <p>All assets are procedurally generated or CC0.</p>

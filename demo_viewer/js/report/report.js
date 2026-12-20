@@ -75,9 +75,9 @@ function renderLeaderboard({ leaderboard }) {
         "td",
         "",
         group === "verified"
-          ? "Verified runs · real agent, live judge or deterministic rejection"
+          ? "Verified runs · real agent, scored by the deterministic geometry grader (or rejected by the pre-filter)"
           : group === "provisional"
-            ? "Provisional · real agent, score not yet confirmed by a live judge"
+            ? "Provisional · real agent, scored by a non-official judge (heuristic dry-run or the optional VLM layer)"
             : "Calibration samples · synthetic fixtures and baselines used to validate the grader"
       );
       td.colSpan = heads.length;

@@ -211,13 +211,20 @@ function tier1GripFinding(telemetry, tierId, rules) {
   const raw = last?.contacts?.[cfg.contact_metric];
   if (typeof raw !== "number") return null; // metric not exported yet: skip silently
   const mm = raw * 1000;
-  return mm <= cfg.max_final_mm
-    ? { severity: "pass", title: "Left hand ends on the grip", evidence: `${cfg.contact_metric}=${mm.toFixed(1)} mm @ F${last.frame}` }
+  // Same rule as vlm_judge.py `support_grip` (task_rubric.json): the metric is measured from the
+  // hand bone head, so even the rig's correct seated grip reads `reference_mm`, not 0.
+  const ref = Number(cfg.reference_mm ?? 0);
+  const maxMm = Number(cfg.max_final_mm ?? ref + Number(cfg.tolerance_mm ?? 0));
+  const evidence =
+    `${cfg.contact_metric}=${mm.toFixed(1)} mm @ F${last.frame} · limit ${maxMm.toFixed(1)} mm` +
+    (ref ? ` (seated reference ${ref.toFixed(1)} mm)` : "");
+  return mm <= maxMm
+    ? { severity: "pass", title: "Left hand ends on the grip", evidence }
     : {
         severity: "warn",
-        title: `Left hand never settles on the grip — ends ${fmtDistanceMm(mm)} away`,
+        title: `Left hand stops short of the grip — ${fmtDistanceMm(mm - (ref || 0))} past the seated position`,
         short: "support hand misses the grip",
-        evidence: `${cfg.contact_metric}=${mm.toFixed(1)} mm @ F${last.frame}`,
+        evidence,
       };
 }
 
@@ -349,7 +356,9 @@ export function buildHumanVerdict({ verdict, telemetry, tierId, run, rules, judg
   }
 
   if (judge?.mode === "dry-run") {
-    notes.push("Scored by the heuristic dry-run judge, not a VLM. Treat the score as provisional until a live judge re-scores it.");
+    notes.push("Scored by the legacy heuristic dry-run judge. Treat the score as provisional until geometry-grader-v1 re-scores it.");
+  } else if (judge?.mode === "live") {
+    notes.push("Scored by the optional VLM layer, not the official geometry grader, so it is not ranked.");
   }
   const sceneInfo = telemetry?.scene;
   if (Array.isArray(run?.clip_range) && sceneInfo) {

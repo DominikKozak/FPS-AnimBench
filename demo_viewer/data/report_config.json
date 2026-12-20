@@ -5,6 +5,8 @@
     "pilot-fixture": "fixture",
     "baseline-nop": "baseline"
   },
+  "official_judge_model": "geometry-grader-v1",
+  "_official_judge_comment": "Runs count as Verified only when scored by this official deterministic grader (no API, no fallback) or rejected by the pre-filter. Heuristic dry-runs and the optional VLM layer show as Provisional and are never ranked.",
   "model_overrides": {
     "valid_action": {
       "display_name": "Synthetic: valid action",
@@ -20,9 +22,20 @@
       "display_name": "Baseline: no-op",
       "short_name": "No-op",
       "note": "Untouched starting scenes. The deterministic pre-filter rejects them before any judge runs."
+    },
+    "claude-sonnet-5-5": {
+      "display_name": "Claude Sonnet 5.5 · Claude Code",
+      "short_name": "Sonnet 5.5",
+      "note": "Real agent: Claude Code CLI on the Claude subscription (OAuth, $0 API). Tier 1 only so far; scored by the deterministic geometry-grader-v1."
     }
   },
   "featured_cases": [
+    {
+      "id": "sonnet55-trigger-discipline",
+      "label": "Sonnet 5.5 · Tier 1",
+      "model": "claude-sonnet-5-5",
+      "tier": "tier1_trigger_discipline"
+    },
     {
       "id": "floating-trigger",
       "label": "Floating trigger",
@@ -61,9 +74,11 @@
       "max_rot_err_deg": 5
     },
     "tier1_grip": {
-      "_comment": "Optional: only evaluated if telemetry frames expose this contact metric (e.g. a future left_hand_to_grip_m).",
+      "_comment": "Must match tasks/tier1_trigger_discipline/tests/task_rubric.json `support_grip` (checked by tests/test_judge_consistency.py). reference_mm = measured hand_ik.L-head -> socket_grip distance of the rig's own seated two-handed grip (Tier 2/3 Frame 1).",
       "contact_metric": "left_hand_to_grip_m",
-      "max_final_mm": 25
+      "reference_mm": 55.6,
+      "tolerance_mm": 15.0,
+      "max_final_mm": 70.6
     },
     "tier_expectations": {
       "tier1_trigger_discipline": {

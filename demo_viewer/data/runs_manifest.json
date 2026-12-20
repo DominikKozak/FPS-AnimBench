@@ -1,7 +1,7 @@
 {
   "schema": "fps_animbench_viewer_manifest_v1",
   "project": "FPS-AnimBench",
-  "updated_at": "2026-12-20T06:13:23.776352Z",
+  "updated_at": "2026-12-20T16:42:42.072273Z",
   "tiers": [
     {
       "id": "tier1_trigger_discipline",
@@ -232,6 +232,46 @@
             "judge_mode": "deterministic",
             "judge_model": null
           }
+        }
+      }
+    },
+    {
+      "id": "claude-sonnet-5-5",
+      "name": "Claude Sonnet 5.5 (claude-code)",
+      "provider": "anthropic",
+      "notes": "Claude Code CLI agent on the Claude subscription (OAuth, $0 API).",
+      "runs": {
+        "tier1_trigger_discipline": {
+          "tier": "tier1_trigger_discipline",
+          "label": "T1 · geometry-grader-v1",
+          "visual_fallback": false,
+          "paths": {
+            "glb": "data/claude-sonnet-5-5/tier1_trigger_discipline/animation.glb",
+            "telemetry": "data/claude-sonnet-5-5/tier1_trigger_discipline/telemetry.json",
+            "xray_contact_sheet": "data/claude-sonnet-5-5/tier1_trigger_discipline/xray_contact_sheet.png",
+            "xray_clip": "data/claude-sonnet-5-5/tier1_trigger_discipline/xray_clip.mp4",
+            "reward": "data/claude-sonnet-5-5/tier1_trigger_discipline/reward.json",
+            "reward_details": "data/claude-sonnet-5-5/tier1_trigger_discipline/reward_details.json",
+            "judge_report": "data/claude-sonnet-5-5/tier1_trigger_discipline/judge_report.json",
+            "prefilter_report": "data/claude-sonnet-5-5/tier1_trigger_discipline/prefilter_report.json"
+          },
+          "summary_cache": {
+            "reward": 0.8,
+            "total_score": 8,
+            "max_score": 10,
+            "stage": "vlm_judge",
+            "prefilter_passed": true,
+            "frames_with_collisions": 0,
+            "max_colliding_polygons": 0,
+            "frame_count": 16,
+            "playback_frame_count": 16,
+            "fps": 30.0,
+            "telekinesis_count": 0,
+            "judge_mode": "deterministic",
+            "judge_model": "geometry-grader-v1",
+            "judge_locked": true
+          },
+          "notes": "Harbor job live_tier1_claude_sonnet55_gemini (14 turns, 142 s). Official verdict re-scored offline by geometry-grader-v1 from the run's verifier telemetry."
         }
       }
     }

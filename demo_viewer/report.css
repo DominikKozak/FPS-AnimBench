@@ -268,6 +268,22 @@ section {
   color: var(--ink);
 }
 
+.preview-note {
+  max-width: 680px;
+  margin: 16px 0 0;
+  padding: 10px 14px;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--ink-2);
+  background: var(--accent-soft);
+  border-left: 3px solid var(--accent);
+  border-radius: 0 var(--radius) var(--radius) 0;
+}
+
+.preview-note strong {
+  color: var(--ink);
+}
+
 .stats {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -1805,7 +1821,36 @@ section {
 }
 
 .track-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.pipeline-extras {
+  display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin: 20px 0 0;
+}
+
+.pipeline-extras > div {
+  padding: 14px 16px;
+  border: 1px dashed var(--rule-strong);
+  border-radius: var(--radius);
+}
+
+.pipeline-extras dt {
+  margin: 0 0 4px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+.pipeline-extras dd {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--ink-2);
 }
 
 .task-card,
@@ -2229,6 +2274,7 @@ section {
 
   .task-grid,
   .track-grid,
+  .pipeline-extras,
   .anticheat-grid,
   .footer-inner {
     grid-template-columns: minmax(0, 1fr);

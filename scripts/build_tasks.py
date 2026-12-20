@@ -46,7 +46,7 @@ TASK_SPECS: list[dict[str, Any]] = [
         "frame_start": 1,
         "frame_end": 16,
         "agent_timeout_sec": 900.0,
-        "verifier_timeout_sec": 300.0,
+        "verifier_timeout_sec": 600.0,
         "description": (
             "Transition from a relaxed/unsafe starting grip (left hand slightly dropped, right index curled "
             "toward the trigger guard) into a safe two-handed FPS grip with index.R straight along the frame."
@@ -72,6 +72,16 @@ TASK_SPECS: list[dict[str, Any]] = [
                 "anatomy": "Natural finger curl angles within LOCAL limits; idle wrist ~50-51 deg is normal (overbent only >85 deg).",
                 "readability": "Clear straight index.R along the right frame outside trigger guard, clearly visible in cam_side/cam_fps and settled through F16.",
             },
+            # Deterministic "support hand actually reached the grip" rule shared with the research
+            # report (demo_viewer/data/report_config.json -> verdict_rules.tier1_grip).
+            # reference_mm: hand_ik.L head -> socket_grip of the rig's own seated two-handed grip
+            # (Tier 2/3 Frame 1 telemetry); it is not 0 because the metric uses the bone head.
+            "support_grip": {
+                "metric": "left_hand_to_grip_m",
+                "reference_mm": 55.6,
+                "tolerance_mm": 15.0,
+                "max_final_mm": 70.6,
+            },
         },
         "custom_start": True,
     },
@@ -82,7 +92,7 @@ TASK_SPECS: list[dict[str, Any]] = [
         "frame_start": 1,
         "frame_end": 24,
         "agent_timeout_sec": 900.0,
-        "verifier_timeout_sec": 300.0,
+        "verifier_timeout_sec": 600.0,
         "description": (
             "Animate a 24-frame @ 30 FPS pistol shot: real index finger trigger pull, rearward slide cycle, "
             "wrist/weapon recoil kick, and smooth return to neutral idle."
@@ -118,7 +128,7 @@ TASK_SPECS: list[dict[str, Any]] = [
         "frame_start": 1,
         "frame_end": 60,
         "agent_timeout_sec": 1200.0,
-        "verifier_timeout_sec": 420.0,
+        "verifier_timeout_sec": 720.0,
         "description": (
             "Animate a full 60-frame @ 30 FPS empty pistol reload: extract the blue magazine along the 16-deg "
             "magwell axis with hand_ik.L + ChildOf_hand_ik_L, insert a fresh magazine, rack the orange slide, and return to idle."
@@ -271,25 +281,23 @@ cpus = 2
 memory_mb = 4096
 storage_mb = 10240
 
+# Official grading = deterministic geometry-grader-v1: offline, no API keys, $0.
+# Optional VLM layer (opt-in per job, never by default):
+#   harbor run ... --ve VLM_ENABLED=1 --ve GEMINI_API_KEY=<key>
+#                  --allow-verifier-host generativelanguage.googleapis.com
 [verifier]
 environment_mode = "separate"
 timeout_sec = {spec['verifier_timeout_sec']}
-network_mode = "public"
+network_mode = "no-network"
 
 [verifier.environment]
-network_mode = "public"
+network_mode = "no-network"
 cpus = 2
 memory_mb = 4096
 storage_mb = 10240
 
 [verifier.env]
-GEMINI_API_KEY = "${{GEMINI_API_KEY:-}}"
-OPENAI_API_KEY = "${{OPENAI_API_KEY:-}}"
-VLM_API_KEY = "${{VLM_API_KEY:-}}"
-VLM_API_BASE = "${{VLM_API_BASE:-}}"
-VLM_PROVIDER = "${{VLM_PROVIDER:-auto}}"
-VLM_MODEL = "${{VLM_MODEL:-}}"
-VLM_DRY_RUN = "${{VLM_DRY_RUN:-0}}"
+VLM_ENABLED = "${{VLM_ENABLED:-0}}"
 
 [[artifacts]]
 source = "/workspace/scene.blend"
@@ -351,7 +359,7 @@ if ! python3 "${TESTS_DIR}/prefilter.py" \
     --manifest "${TESTS_DIR}/scene_manifest.json" \
     --out-dir "${OUT_DIR}" \
     --write-fail-reward; then
-    echo "[verifier] Prefilter rejected submission; reward.json=0.0 written, skipping X-Ray & VLM."
+    echo "[verifier] Prefilter rejected submission; reward.json=0.0 written, skipping X-Ray & grader."
     exit 0
 fi
 
@@ -362,7 +370,8 @@ python3 "${TESTS_DIR}/xray_render.py" \
     --out-dir "${OUT_DIR}" \
     --samples "${XRAY_SAMPLES:-16}"
 
-# Stage 3: Structured VLM Judge (API keys exist strictly in verifier runtime env)
+# Stage 3: Official deterministic geometry-grader-v1 (offline, no API keys).
+# Optional VLM layer only when VLM_ENABLED=1 (keys/network must be supplied per job).
 VLM_ARGS=(
     --telemetry "${OUT_DIR}/telemetry.json"
     --contact-sheet "${OUT_DIR}/xray_contact_sheet.png"
@@ -372,8 +381,8 @@ VLM_ARGS=(
 if [[ -d "${REFERENCE_DIR}" ]]; then
     VLM_ARGS+=(--reference-dir "${REFERENCE_DIR}")
 fi
-if [[ "${VLM_DRY_RUN:-0}" == "1" || "${VLM_DRY_RUN:-0}" == "true" ]]; then
-    VLM_ARGS+=(--dry-run)
+if [[ "${VLM_ENABLED:-0}" == "1" || "${VLM_ENABLED:-0}" == "true" ]]; then
+    VLM_ARGS+=(--vlm)
 fi
 
 python3 "${TESTS_DIR}/vlm_judge.py" "${VLM_ARGS[@]}"
@@ -390,10 +399,37 @@ def resolve_blender_bin() -> str:
     raise FileNotFoundError("Blender 4.5 executable not found.")
 
 
+def sync_task_files(args: argparse.Namespace) -> int:
+    test_sh_text = render_test_sh()
+    for spec in TASK_SPECS:
+        tdir = TASKS_ROOT / spec["slug"]
+        tests_dir = tdir / "tests"
+        if not (tests_dir / "scene_manifest.json").is_file():
+            raise FileNotFoundError(f"{tdir} has no built scene; run build_tasks.py without --sync-only first.")
+        has_ref = (tdir / "environment" / "reference").is_dir()
+        write_lf(tests_dir / "test.sh", test_sh_text)
+        write_lf(tests_dir / "task_rubric.json", json.dumps(spec["rubric"], indent=2, allow_nan=False))
+        for src in TEST_SCRIPTS:
+            shutil.copyfile(src, tests_dir / src.name)
+        write_lf(tdir / "task.toml", render_task_toml(spec))
+        write_lf(tdir / "instruction.md", render_instruction_md(spec, has_ref))
+        print(f"[build_tasks] Synced text files of {tdir.relative_to(ROOT)}")
+    return 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Build 3 pilot Harbor tasks for FPS-AnimBench.")
     parser.add_argument("--reference-dir", type=str, default=None, help="Optional media dir to copy into task /workspace/reference/.")
+    parser.add_argument(
+        "--sync-only",
+        action="store_true",
+        help="Re-render only text files (task.toml, instruction.md, tests/*.sh/json/py) of existing tasks; "
+        "keeps scene.blend, scene_manifest.json and environment/ untouched (no Blender needed).",
+    )
     args = parser.parse_args()
+
+    if args.sync_only:
+        return sync_task_files(args)
 
     blender_bin = resolve_blender_bin()
     dockerfile_text = render_task_dockerfile()

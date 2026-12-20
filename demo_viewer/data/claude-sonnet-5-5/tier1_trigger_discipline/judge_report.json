@@ -1,0 +1,41 @@
+{
+  "schema": "fps_animbench_judge_report_v1",
+  "mode": "deterministic",
+  "provider": "geometry",
+  "model": "geometry-grader-v1",
+  "latency_sec": 0.0,
+  "total_score": 8,
+  "max_score": 10,
+  "reward": 0.8,
+  "reference_files": [],
+  "deterministic_telekinesis_flags": [],
+  "support_grip_check": {
+    "metric": "left_hand_to_grip_m",
+    "reference_seated_mm": 55.6,
+    "max_final_mm": 70.6,
+    "start_mm": 106.7,
+    "end_mm": 78.2,
+    "end_minus_reference_mm": 22.6,
+    "seated": false,
+    "moved_away": false
+  },
+  "model_attempts": [],
+  "judge_chain": [
+    "geometry-grader-v1"
+  ],
+  "judge_locked": true,
+  "evaluation": {
+    "mechanics": 1,
+    "mechanics_reason": "Trigger discipline held, but support hand stops short of the grip (LH->Grip end 78.2mm > 70.6mm).",
+    "contacts": 1,
+    "contacts_reason": "No telekinetic motion flags detected against telemetry thresholds. Support hand never reaches the grip (end 78.2mm > 70.6mm).",
+    "collisions": 2,
+    "collisions_reason": "Zero BVH collisions across all evaluated frames.",
+    "anatomy": 2,
+    "anatomy_reason": "All finger limits respected and wrists stayed below 85 deg overbend threshold.",
+    "readability": 2,
+    "readability_reason": "Safe pose settles cleanly inside both camera views with no collisions.",
+    "telekinesis_flags": [],
+    "overall_summary": "[geometry-grader-v1] Total 8/10 (telekinesis_flags=0, max_col_polys=0)."
+  }
+}

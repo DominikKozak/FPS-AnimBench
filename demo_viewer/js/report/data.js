@@ -6,12 +6,13 @@ import { safeRelativeUrl } from "../inspector.js";
 
 export const EVIDENCE = {
   verified: { label: "Verified", tone: "accent", rankable: true },
-  provisional: { label: "Provisional · heuristic judge", tone: "warn", rankable: false },
+  provisional: { label: "Provisional · non-official judge", tone: "warn", rankable: false },
   fixture: { label: "Pilot fixture", tone: "muted", rankable: false },
   baseline: { label: "Calibration baseline", tone: "muted", rankable: false },
 };
 
 const DEFAULT_CONFIG = {
+  official_judge_model: "geometry-grader-v1",
   provider_classes: { "pilot-fixture": "fixture", "baseline-nop": "baseline" },
   model_overrides: {},
   featured_cases: [],
@@ -106,7 +107,7 @@ export function modelNote(model, config) {
 async function resolveJudge(modelId, tierId, run) {
   const sc = run.summary_cache || {};
   if (typeof sc.judge_mode === "string") {
-    return { mode: sc.judge_mode, model: sc.judge_model || null };
+    return { mode: sc.judge_mode, model: sc.judge_model || null, locked: sc.judge_locked ?? null };
   }
   if (sc.stage === "prefilter" || sc.prefilter_passed === false) {
     return { mode: "deterministic", model: null };
@@ -122,17 +123,29 @@ async function resolveJudge(modelId, tierId, run) {
   return { mode: "unknown", model: null };
 }
 
-function runEvidenceClass(providerClass, judgeMode) {
+// A run is leaderboard-grade (Verified) only when it was scored by the one official grader
+// (report_config.official_judge_model, i.e. the deterministic geometry-grader-v1) without
+// fallbacks, or rejected by the deterministic pre-filter. Heuristic dry-runs and the optional
+// VLM layer stay Provisional so every ranked score comes from the same judge.
+function runEvidenceClass(providerClass, judge, config) {
   if (providerClass) return providerClass;
-  if (judgeMode === "live" || judgeMode === "deterministic") return "verified";
+  const official = config.official_judge_model || null;
+  if (judge.locked === false) return "provisional";
+  if (judge.mode === "deterministic") {
+    if (!judge.model) return "verified"; // pre-filter rejection: no scoring model involved
+    return !official || judge.model === official ? "verified" : "provisional";
+  }
+  if (judge.mode === "live") {
+    return official && judge.model === official ? "verified" : "provisional";
+  }
   return "provisional";
 }
 
 export function judgeLabel(judge) {
   if (!judge) return "—";
-  if (judge.mode === "live") return judge.model ? `${judge.model} · live` : "VLM · live";
+  if (judge.mode === "live") return judge.model ? `${judge.model} · VLM` : "VLM · live";
   if (judge.mode === "dry-run") return "Heuristic dry-run";
-  if (judge.mode === "deterministic") return "Pre-filter only";
+  if (judge.mode === "deterministic") return judge.model || "Pre-filter only";
   return "Unknown";
 }
 
@@ -159,7 +172,7 @@ export async function buildLeaderboard(manifest, config) {
           maxCollidingPolygons: Number(sc.max_colliding_polygons ?? 0),
           telekinesisCount: Number(sc.telekinesis_count ?? 0),
           judge,
-          evidence: runEvidenceClass(providerClass, judge.mode),
+          evidence: runEvidenceClass(providerClass, judge, config),
         };
       }
       const cellList = Object.values(cells);
