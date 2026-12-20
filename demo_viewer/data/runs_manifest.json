@@ -1,7 +1,7 @@
 {
   "schema": "fps_animbench_viewer_manifest_v1",
   "project": "FPS-AnimBench",
-  "updated_at": "2026-12-20T05:21:23.399620Z",
+  "updated_at": "2026-12-20T06:13:23.776352Z",
   "tiers": [
     {
       "id": "tier1_trigger_discipline",
@@ -62,7 +62,9 @@
             "frame_count": 12,
             "playback_frame_count": 6,
             "fps": 30.0,
-            "telekinesis_count": 2
+            "telekinesis_count": 2,
+            "judge_mode": "live",
+            "judge_model": "gpt-4o"
           },
           "clip_range": [
             1,
@@ -93,7 +95,9 @@
             "frame_count": 12,
             "playback_frame_count": 6,
             "fps": 30.0,
-            "telekinesis_count": 2
+            "telekinesis_count": 2,
+            "judge_mode": "live",
+            "judge_model": "gpt-4o"
           },
           "clip_range": [
             7,
@@ -132,7 +136,9 @@
             "frame_count": 4,
             "playback_frame_count": 4,
             "fps": 30.0,
-            "telekinesis_count": 0
+            "telekinesis_count": 0,
+            "judge_mode": "live",
+            "judge_model": "gpt-4o"
           }
         }
       }
@@ -166,7 +172,9 @@
             "frame_count": 2,
             "playback_frame_count": 2,
             "fps": 30.0,
-            "telekinesis_count": 0
+            "telekinesis_count": 0,
+            "judge_mode": "deterministic",
+            "judge_model": null
           }
         },
         "tier2_fire_and_recoil": {
@@ -192,7 +200,9 @@
             "frame_count": 2,
             "playback_frame_count": 2,
             "fps": 30.0,
-            "telekinesis_count": 0
+            "telekinesis_count": 0,
+            "judge_mode": "deterministic",
+            "judge_model": null
           }
         },
         "tier3_empty_reload": {
@@ -218,43 +228,9 @@
             "frame_count": 2,
             "playback_frame_count": 2,
             "fps": 30.0,
-            "telekinesis_count": 0
-          }
-        }
-      }
-    },
-    {
-      "id": "claude-sonnet-4-6",
-      "name": "Claude Sonnet 4.6 (Harbor · Dry-Run Judge)",
-      "provider": "anthropic",
-      "notes": "First real  API subscription run (api.anthropic.com allowlist, 0 BVH collisions, 0 joint violations, trig=0.0deg; hit 600s agent timeout during final verification).",
-      "runs": {
-        "tier1_trigger_discipline": {
-          "tier": "tier1_trigger_discipline",
-          "label": "Harbor E2E ( OAuth sub, VLM_DRY_RUN=1)",
-          "visual_fallback": false,
-          "paths": {
-            "glb": "data/claude-sonnet-4-6/tier1_trigger_discipline/animation.glb",
-            "telemetry": "data/claude-sonnet-4-6/tier1_trigger_discipline/telemetry.json",
-            "xray_contact_sheet": "data/claude-sonnet-4-6/tier1_trigger_discipline/xray_contact_sheet.png",
-            "xray_clip": "data/claude-sonnet-4-6/tier1_trigger_discipline/xray_clip.mp4",
-            "reward": "data/claude-sonnet-4-6/tier1_trigger_discipline/reward.json",
-            "reward_details": "data/claude-sonnet-4-6/tier1_trigger_discipline/reward_details.json",
-            "judge_report": "data/claude-sonnet-4-6/tier1_trigger_discipline/judge_report.json",
-            "prefilter_report": "data/claude-sonnet-4-6/tier1_trigger_discipline/prefilter_report.json"
-          },
-          "summary_cache": {
-            "reward": 1.0,
-            "total_score": 10,
-            "max_score": 10,
-            "stage": "vlm_judge",
-            "prefilter_passed": true,
-            "frames_with_collisions": 0,
-            "max_colliding_polygons": 0,
-            "frame_count": 16,
-            "playback_frame_count": 16,
-            "fps": 30.0,
-            "telekinesis_count": 0
+            "telekinesis_count": 0,
+            "judge_mode": "deterministic",
+            "judge_model": null
           }
         }
       }

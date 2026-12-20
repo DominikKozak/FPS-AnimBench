@@ -107,11 +107,11 @@ export class PlaytestViewport {
     this.scene.add(this.gridHelper);
 
     // Default FPS camera (replaced/synced from GLB cam_fps on load)
-    this.fpsCamera = new THREE.PerspectiveCamera(52.115, 16 / 9, 0.01, 50);
-    this.fpsCamera.position.set(0, 0.06, 0.495);
+    this.fpsCamera = new THREE.PerspectiveCamera(45.942, 16 / 9, 0.01, 50);
+    this.fpsCamera.position.set(-0.1, 0.08, 0.41);
     this.hasCamFps = false;
-    this.nativeFpsVFov = 52.115;
-    this.nativeFpsHFov = 82.0;
+    this.nativeFpsVFov = 45.942;
+    this.nativeFpsHFov = 74.0;
 
     // Free 3D Orbit inspection camera
     this.orbitBaseFov = 45;
@@ -425,7 +425,7 @@ export class PlaytestViewport {
       this.fpsCamera.far = Math.max(20, camNode.far || 50);
 
       const camAspect = camNode.aspect && camNode.aspect > 0 ? camNode.aspect : 16 / 9;
-      this.nativeFpsVFov = camNode.fov || 52.115;
+      this.nativeFpsVFov = camNode.fov || 45.942;
       this.nativeFpsHFov = vFovToHFov(this.nativeFpsVFov, camAspect);
       this.hasCamFps = true;
     } else {
@@ -533,7 +533,7 @@ export class PlaytestViewport {
     const h = Math.max(1, this.container.clientHeight);
     const aspect = w / h;
 
-    // Preserve exact 82° horizontal FOV AND never drop below native vertical FOV
+    // Preserve exact native (74°) horizontal FOV AND never drop below native vertical FOV
     const requiredVFovForH = hFovToVFov(this.nativeFpsHFov, aspect);
     this.fpsCamera.fov = Math.min(110, Math.max(this.nativeFpsVFov, requiredVFovForH));
     this.fpsCamera.aspect = aspect;

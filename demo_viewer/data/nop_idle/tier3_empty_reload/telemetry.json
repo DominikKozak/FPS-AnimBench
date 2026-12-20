@@ -1,6 +1,6 @@
 {
   "schema": "fps_animbench_telemetry_v1",
-  "blender_version": "4.5.10 LTS",
+  "blender_version": "4.5.18 LTS",
   "scene": {
     "frame_start": 1,
     "frame_end": 2,
@@ -9,8 +9,8 @@
   },
   "glb": {
     "file": "animation.glb",
-    "size_bytes": 297180,
-    "export_sec": 0.5971,
+    "size_bytes": 297188,
+    "export_sec": 0.2533,
     "exported_objects": [
       "FPS_Rig",
       "mesh_wpn_frame",
@@ -36,6 +36,9 @@
     "max_trigger_pull_deg": 0.0,
     "max_abs_recoil_pitch_deg": 0.0,
     "min_index_to_trigger_m": 0.0421,
+    "min_left_hand_to_grip_m": 0.05564,
+    "start_left_hand_to_grip_m": 0.05564,
+    "end_left_hand_to_grip_m": 0.05564,
     "min_left_hand_to_mag_m": 0.0325,
     "min_left_hand_to_slide_grab_m": 0.09066,
     "idle_return_max_pos_err_m": 0.0,
@@ -70,25 +73,25 @@
   "renders": {
     "width": 640,
     "height": 360,
-    "samples": 8,
+    "samples": 16,
     "clip_step": 1,
     "contact_sheet_frames": [
       1,
       2
     ],
     "clip_frames": [],
-    "total_render_sec": 1.6627,
+    "total_render_sec": 4.4092,
     "raw_frames": {
       "1": {
         "fps_file": "frame_0001_xray_fps.png",
         "side_file": "frame_0001_xray_side.png",
-        "render_sec": 0.8043,
+        "render_sec": 2.3047,
         "sbs_file": "frame_0001_xray_sbs.png"
       },
       "2": {
         "fps_file": "frame_0002_xray_fps.png",
         "side_file": "frame_0002_xray_side.png",
-        "render_sec": 0.8499,
+        "render_sec": 2.0884,
         "sbs_file": "frame_0002_xray_sbs.png"
       }
     },
@@ -126,6 +129,7 @@
       },
       "contacts": {
         "index_to_trigger_m": 0.0421,
+        "left_hand_to_grip_m": 0.05564,
         "left_hand_to_mag_m": 0.0325,
         "left_hand_to_slide_grab_m": 0.09066
       }
@@ -159,6 +163,7 @@
       },
       "contacts": {
         "index_to_trigger_m": 0.0421,
+        "left_hand_to_grip_m": 0.05564,
         "left_hand_to_mag_m": 0.0325,
         "left_hand_to_slide_grab_m": 0.09066
       }

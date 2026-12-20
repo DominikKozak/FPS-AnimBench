@@ -42,7 +42,7 @@ uv run python -m http.server 8765 --bind 127.0.0.1 --directory demo_viewer
 # report: http://127.0.0.1:8765/   ·   inspektor: http://127.0.0.1:8765/inspector.html
 ```
 
-Ovládání inspektoru: `1` (Tier 1: Trigger Discipline), `LMB` / `2` (Tier 2: Fire & Recoil), `R` / `3` (Tier 3: Empty Reload), `Space` (Play/Pause), `0.25× / 0.5× / 1×`, přepínač `FPS (cam_fps · 82°)` vs `3D Orbit` a mód `Single` / `Compare A vs B`.
+Ovládání inspektoru: `1` (Tier 1: Trigger Discipline), `LMB` / `2` (Tier 2: Fire & Recoil), `R` / `3` (Tier 3: Empty Reload), `Space` (Play/Pause), `0.25× / 0.5× / 1×`, přepínač `FPS (cam_fps · 74°)` vs `3D Orbit` a mód `Single` / `Compare A vs B`.
 
 Přidání nového běhu modelu z Harbor verifikátoru (`summary_cache` nově nese i `judge_mode` / `judge_model`, podle kterých report rozliší ověřené a provizorní běhy):
 ```powershell

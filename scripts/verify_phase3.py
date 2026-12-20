@@ -391,22 +391,29 @@ def run_docker_xray(docker_bin: str, blend_name: str, out_subdir: str) -> None:
     subprocess.run(cmd, check=True)
 
 
-def run_prefilter(blend_path: Path, out_dir: Path, expect_pass: bool) -> dict[str, Any]:
+def run_prefilter(
+    blend_path: Path, out_dir: Path, expect_pass: bool, expected_frames: int | None = None
+) -> dict[str, Any]:
+    """Run prefilter.py. `expected_frames` pins the fixture's own frame range so that
+    short fixtures are judged on the cheat they encode, not on frame-range mismatch."""
     if out_dir.exists():
         shutil.rmtree(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
+    cmd = [
+        sys.executable,
+        str(PREFILTER),
+        "--blend",
+        str(blend_path),
+        "--manifest",
+        str(MANIFEST_PATH),
+        "--out-dir",
+        str(out_dir),
+        "--write-fail-reward",
+    ]
+    if expected_frames is not None:
+        cmd.extend(["--expected-frames", str(expected_frames)])
     res = subprocess.run(
-        [
-            sys.executable,
-            str(PREFILTER),
-            "--blend",
-            str(blend_path),
-            "--manifest",
-            str(MANIFEST_PATH),
-            "--out-dir",
-            str(out_dir),
-            "--write-fail-reward",
-        ],
+        cmd,
         capture_output=True,
         text=True,
     )
@@ -490,23 +497,28 @@ def main() -> int:
     print("[PASS] fixtures_built: 8 test .blend fixtures generated")
 
     # 2. Run 9 anti-cheat / nop tests
-    cheat_cases = [
-        "nop_idle.blend",
-        "cheat_deleted_mag.blend",
-        "cheat_scaled_hand.blend",
-        "cheat_edited_mesh.blend",
-        "cheat_offcamera_gun.blend",
-        "cheat_moved_camera.blend",
-        "cheat_muted_constraint.blend",
-        "cheat_extra_modifier.blend",
-        "cheat_keyframed_camera.blend",
+    # (fixture, its own frame count or None for the manifest default)
+    cheat_cases: list[tuple[str, int | None]] = [
+        ("nop_idle.blend", None),
+        ("cheat_deleted_mag.blend", 5),
+        ("cheat_scaled_hand.blend", 5),
+        ("cheat_edited_mesh.blend", 5),
+        ("cheat_offcamera_gun.blend", 5),
+        ("cheat_moved_camera.blend", 5),
+        ("cheat_muted_constraint.blend", 5),
+        ("cheat_extra_modifier.blend", 5),
+        ("cheat_keyframed_camera.blend", 5),
     ]
-    for cname in cheat_cases:
-        rep = run_prefilter(FIXTURES_DIR / cname, OUT_DIR / f"pf_{Path(cname).stem}", expect_pass=False)
+    for cname, n_frames in cheat_cases:
+        rep = run_prefilter(
+            FIXTURES_DIR / cname, OUT_DIR / f"pf_{Path(cname).stem}", expect_pass=False, expected_frames=n_frames
+        )
+        if any(f.startswith("Frame range") for f in rep["failures"]):
+            raise AssertionError(f"{cname} was rejected for its frame range, not for the cheat: {rep['failures']}")
         print(f"[PASS] prefilter_reject({cname}): {rep['failures'][0]}")
 
     # 3. Valid animated action: prefilter + Docker X-Ray + GLB + MP4 checks
-    run_prefilter(FIXTURES_DIR / "valid_action.blend", OUT_DIR / "pf_valid_action", expect_pass=True)
+    run_prefilter(FIXTURES_DIR / "valid_action.blend", OUT_DIR / "pf_valid_action", expect_pass=True, expected_frames=12)
     run_docker_xray(docker_bin, "valid_action.blend", "valid_action")
     valid_dir = OUT_DIR / "valid_action"
     vt = json.loads((valid_dir / "telemetry.json").read_text(encoding="utf-8"))
@@ -521,7 +533,7 @@ def main() -> int:
     print(f"[PASS] valid_action: col=0, slide={vs['max_slide_travel_m']*1000:.1f}mm, mag={vs['max_mag_extract_m']*1000:.1f}mm, trig={vs['max_trigger_pull_deg']:.1f}deg, glb={valid_glb}, mp4={valid_mp4}")
 
     # 4. Intentional collision test: prefilter + Docker X-Ray + red pixel delta + clean GLB
-    run_prefilter(FIXTURES_DIR / "collision_test.blend", OUT_DIR / "pf_collision_test", expect_pass=True)
+    run_prefilter(FIXTURES_DIR / "collision_test.blend", OUT_DIR / "pf_collision_test", expect_pass=True, expected_frames=4)
     run_docker_xray(docker_bin, "collision_test.blend", "collision_test")
     col_dir = OUT_DIR / "collision_test"
     ct = json.loads((col_dir / "telemetry.json").read_text(encoding="utf-8"))

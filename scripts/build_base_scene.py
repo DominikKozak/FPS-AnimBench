@@ -15,8 +15,9 @@ Generates a 100% procedural, CC0-clean, real-metric (~0.20 m pistol) scene:
     socket_trigger, socket_grip, socket_mag_well, socket_slide_grab
 - Matte anti-blowout materials differentiating pistol mechanics, warm (R) vs
   cool (L) hands/cuffs, and 3-step phalanx shading.
-- Fixed cameras (`cam_fps` ~70 deg H-FOV, `cam_side` perpendicular) guaranteed to keep
-  >= 1.5x magazine length clearance below the seated magazine bottom.
+- Fixed cameras: `cam_fps` (74 deg H-FOV hip-fire viewmodel, pistol slightly right of
+  centre with recoil headroom above the slide) and `cam_side` (perpendicular, keeps
+  >= 1.5x magazine length clearance below the seated magazine bottom).
 - Zero BVHTree mesh collisions across all hand/weapon pairs in Frame 1 idle pose.
 
 Usage:
@@ -1127,35 +1128,139 @@ def _create_camera(
     return cobj
 
 
+# Natural hip-fire viewmodel composition for cam_fps. The camera sits ~10 cm left of
+# and ~8 cm above the bore line and pitches down only ~10.7 deg, so the pistol lands
+# slightly right of centre in the lower half of the frame, the screen centre (crosshair)
+# stays on open background, and the forearms enter from the bottom edge.
+FPS_CAM_LOCATION = (-0.100, -0.410, 0.080)
+FPS_CAM_TARGET = (-0.095, 0.600, -0.110)
+FPS_CAM_FOV_DEG = 74.0
+SIDE_CAM_LOCATION = (0.98, -0.01, -0.115)
+SIDE_CAM_TARGET = (0.0, -0.01, -0.115)
+SIDE_CAM_LENS_MM = 36.0
+
+# cam_fps composition limits (NDC, 0..1 from bottom-left).
+FPS_MIN_SLIDE_HEADROOM_NDC = 0.25  # free space above the slide top for Tier 2 recoil
+FPS_WEAPON_CENTER_X_RANGE = (0.52, 0.75)  # "very slightly right of centre"
+FPS_MAX_PITCH_DOWN_DEG = 12.0
+
+
+def _ndc_box(scene: Any, cam: Any, pts: list[Any]) -> dict[str, float]:
+    nds = [world_to_camera_view(scene, cam, p) for p in pts]
+    return {
+        "x_min": round(float(min(p.x for p in nds)), 4),
+        "x_max": round(float(max(p.x for p in nds)), 4),
+        "y_min": round(float(min(p.y for p in nds)), 4),
+        "y_max": round(float(max(p.y for p in nds)), 4),
+        "z_min": round(float(min(p.z for p in nds)), 4),
+    }
+
+
+def _mesh_world_corners(name: str) -> list[Any]:
+    depsgraph = bpy.context.evaluated_depsgraph_get()
+    eval_obj = bpy.data.objects[name].evaluated_get(depsgraph)
+    return [eval_obj.matrix_world @ Vector(c) for c in eval_obj.bound_box]
+
+
+def _fps_composition_report(scene: Any, cam: Any) -> dict[str, Any]:
+    """Viewmodel readability checks for cam_fps (replaces the 1.5x mag-drop rule there)."""
+    boxes = {
+        "slide": _ndc_box(scene, cam, _mesh_world_corners("mesh_wpn_slide")),
+        "frame": _ndc_box(scene, cam, _mesh_world_corners("mesh_wpn_frame")),
+        "mag": _ndc_box(scene, cam, _mesh_world_corners("mesh_wpn_mag")),
+    }
+
+    def inside(b: dict[str, float], m: float = 0.02) -> bool:
+        return m <= b["x_min"] and b["x_max"] <= 1.0 - m and m <= b["y_min"] and b["y_max"] <= 1.0 - m and b["z_min"] > 0.0
+
+    weapon_x = 0.5 * (min(b["x_min"] for b in boxes.values()) + max(b["x_max"] for b in boxes.values()))
+    headroom = 1.0 - boxes["slide"]["y_max"]
+    mag = boxes["mag"]
+    center_on_mag = mag["x_min"] <= 0.5 <= mag["x_max"] and mag["y_min"] <= 0.5 <= mag["y_max"]
+    fwd = cam.matrix_world.to_3x3() @ Vector((0.0, 0.0, -1.0))
+    pitch_deg = math.degrees(math.asin(max(-1.0, min(1.0, fwd.z))))
+    checks = {
+        "weapon_fully_visible": all(inside(b) for b in boxes.values()),
+        "slide_headroom_ok": headroom >= FPS_MIN_SLIDE_HEADROOM_NDC,
+        "weapon_right_of_center": FPS_WEAPON_CENTER_X_RANGE[0] <= weapon_x <= FPS_WEAPON_CENTER_X_RANGE[1],
+        "crosshair_clear_of_mag": not center_on_mag,
+        "near_horizontal": -FPS_MAX_PITCH_DOWN_DEG <= pitch_deg <= 0.5,
+    }
+    return {
+        "mesh_ndc": boxes,
+        "weapon_center_x_ndc": round(weapon_x, 4),
+        "slide_headroom_ndc": round(headroom, 4),
+        "pitch_deg": round(pitch_deg, 3),
+        "checks": checks,
+        "ok": all(checks.values()),
+    }
+
+
+def _create_camera(
+    name: str,
+    location: tuple[float, float, float],
+    target: tuple[float, float, float],
+    collection: Any,
+    fov_deg: float | None = None,
+    lens_mm: float | None = None,
+) -> Any:
+    cdata = bpy.data.cameras.new(name)
+    cdata.clip_start = 0.01
+    cdata.clip_end = 50.0
+    cdata.sensor_fit = "HORIZONTAL"
+    cdata.sensor_width = 36.0
+    if fov_deg is not None:
+        cdata.lens_unit = "FOV"
+        cdata.angle = math.radians(fov_deg)
+    elif lens_mm is not None:
+        cdata.lens_unit = "MILLIMETERS"
+        cdata.lens = lens_mm
+    cobj = bpy.data.objects.new(name, cdata)
+    collection.objects.link(cobj)
+    cobj.location = Vector(location)
+    _look_at(cobj, Vector(target))
+    _lock_obj_scale(cobj)
+    return cobj
+
+
 def build_cameras_and_check_framing(scene: Any, collection: Any) -> dict[str, Any]:
-    # Authentic closer FPS viewmodel distance (~0.48 m from weapon center) while keeping >=1.5x mag + Frame 2 hand inside view
     cam_fps = _create_camera(
         FPS_CAM_NAME,
-        location=(0.065, -0.470, 0.010),
-        target=(0.0, 0.02, -0.130),
+        location=FPS_CAM_LOCATION,
+        target=FPS_CAM_TARGET,
         collection=collection,
-        fov_deg=82.0,
+        fov_deg=FPS_CAM_FOV_DEG,
     )
     cam_side = _create_camera(
         SIDE_CAM_NAME,
-        location=(0.98, -0.01, -0.115),
-        target=(0.0, -0.01, -0.115),
+        location=SIDE_CAM_LOCATION,
+        target=SIDE_CAM_TARGET,
         collection=collection,
-        lens_mm=36.0,
+        lens_mm=SIDE_CAM_LENS_MM,
     )
     scene.camera = cam_fps
     bpy.context.view_layer.update()
 
     mag_bottom_corner = grip_pt(0.0, -0.023, MAG_S_BOTTOM)
-    probe_points = {
+    idle_probes = {
         "sights_top_rear": Vector((0.0, -0.031, 0.059)),
         "sights_top_front": Vector((0.0, 0.119, 0.059)),
         "muzzle_tip": Vector((0.0, 0.133, 0.036)),
         "mag_bottom_seated": grip_pt(0.0, 0.0, MAG_S_BOTTOM),
+    }
+    reload_probes = {
         "mag_drop_1_0x": grip_pt(0.0, 0.0, MAG_S_BOTTOM + 1.0 * L_MAG),
         "mag_drop_1_5x": grip_pt(0.0, 0.0, MAG_S_BOTTOM + 1.5 * L_MAG),
         "mag_drop_1_5x_rear_corner": mag_bottom_corner + _grip_basis()[3] * (1.5 * L_MAG),
     }
+    # cam_side must show the full 1.5x magazine drop; cam_fps is a viewmodel camera
+    # where the dropped mag naturally leaves the bottom edge, so it is judged on
+    # weapon readability + recoil headroom instead.
+    required = {
+        FPS_CAM_NAME: set(idle_probes),
+        SIDE_CAM_NAME: set(idle_probes) | set(reload_probes),
+    }
+    probe_points = {**idle_probes, **reload_probes}
 
     report: dict[str, Any] = {}
     for cam in (cam_fps, cam_side):
@@ -1168,11 +1273,12 @@ def build_cameras_and_check_framing(scene: Any, collection: Any) -> dict[str, An
                 "y": round(float(ndc.y), 4),
                 "z_depth": round(float(ndc.z), 4),
                 "in_frame": in_bounds,
+                "required": pname in required[cam.name],
             }
         y_mag = pts_ndc["mag_bottom_seated"]["y"]
         y_drop = pts_ndc["mag_drop_1_5x_rear_corner"]["y"]
-        all_in = all(p["in_frame"] for p in pts_ndc.values())
-        report[cam.name] = {
+        all_in = all(p["in_frame"] for p in pts_ndc.values() if p["required"])
+        entry: dict[str, Any] = {
             "location": [round(float(v), 4) for v in cam.location],
             "rotation_euler_rad": [round(float(v), 5) for v in cam.rotation_euler],
             "lens_unit": cam.data.lens_unit,
@@ -1187,6 +1293,11 @@ def build_cameras_and_check_framing(scene: Any, collection: Any) -> dict[str, An
             "clearance_1_5x_visible": bool(y_drop >= 0.03),
             "vertical_span_mag_to_1_5x": round(float(y_mag - y_drop), 4),
         }
+        if cam.name == FPS_CAM_NAME:
+            comp = _fps_composition_report(scene, cam)
+            entry["fps_composition"] = comp
+            entry["all_probes_in_frame"] = all_in and comp["ok"]
+        report[cam.name] = entry
     return report
 
 

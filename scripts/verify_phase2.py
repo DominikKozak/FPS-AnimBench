@@ -13,14 +13,18 @@
      geometric curl check: from zero rest pose, rotating +10 deg around local +X bends tail strictly
      along expected world inward direction (-X for .R, +X for .L).
    - BVHTree 0 collisions across ALL weapon/hand mesh pairs on Frame 1 (idle).
-   - Both `cam_fps` and `cam_side` keep >= 1.5x magazine length clearance below seated mag,
+   - `cam_side` keeps >= 1.5x magazine length clearance below seated mag,
      AND `elbow_anchor.L/R` lie cleanly outside `cam_side` viewport (no floating severed tails).
+   - `cam_fps` is a natural hip-fire viewmodel: near-horizontal pitch, slide/frame/magazine
+     (grip + mag well) fully visible, pistol slightly right of centre, crosshair not on the
+     magazine, and >= 0.25 NDC free headroom above the slide for Tier 2 recoil.
 3. Creates `artifacts/phase2_verify/test_mag_pull.blend` exercising `ChildOf_hand_ik_L`
    to extract the blue magazine cleanly along `MAG_AXIS`:
    - zero-jump switch (< 1e-4 m)
    - exact pull distance & collinearity (cos_sim > 0.999)
    - BVHTree 0 collisions on Frame 2 as well
-   - full extracted mag AND grabbing hand (`mesh_hand_L` palm + fingers) inside BOTH cameras.
+   - full extracted mag AND grabbing hand (`mesh_hand_L` palm + fingers) inside `cam_side`
+     (reported, not enforced, for `cam_fps`: the dropped mag leaves the viewmodel frame).
 4. Checks LF line endings on scripts and manifest.
 """
 
@@ -301,10 +305,63 @@ for cname in ("cam_fps", "cam_side"):
         "seated_ndc": [round(ndc_seated.x, 4), round(ndc_seated.y, 4)],
         "drop_1_5x_ndc": [round(ndc_drop.x, 4), round(ndc_drop.y, 4)],
         "ok": ok,
+        "enforced": cname == "cam_side",
     }
-    if not ok:
+    if cname == "cam_side" and not ok:
         errors.append(f"Camera {cname} 1.5x mag drop out of frame: {ndc_drop}")
 checks["reload_framing_1_5x"] = framing_report
+
+# 7b. cam_fps viewmodel composition: clear view of weapon + grip/mag well, recoil headroom
+def ndc_box(cam, pts):
+    nds = [world_to_camera_view(scene, cam, p) for p in pts]
+    return {
+        "x": [round(min(p.x for p in nds), 4), round(max(p.x for p in nds), 4)],
+        "y": [round(min(p.y for p in nds), 4), round(max(p.y for p in nds), 4)],
+        "z_min": round(min(p.z for p in nds), 4),
+    }
+
+def eval_corners(name):
+    e = bpy.data.objects[name].evaluated_get(bpy.context.evaluated_depsgraph_get())
+    return [e.matrix_world @ Vector(c) for c in e.bound_box]
+
+cam_f = bpy.data.objects["cam_fps"]
+boxes = {k: ndc_box(cam_f, eval_corners(m)) for k, m in (
+    ("slide", "mesh_wpn_slide"), ("frame", "mesh_wpn_frame"), ("mag", "mesh_wpn_mag"))}
+def box_inside(b, m=0.02):
+    return m <= b["x"][0] and b["x"][1] <= 1 - m and m <= b["y"][0] and b["y"][1] <= 1 - m and b["z_min"] > 0
+bpy.context.view_layer.update()
+_deps = bpy.context.evaluated_depsgraph_get()
+grip_pt_world = bpy.data.objects["socket_grip"].evaluated_get(_deps).matrix_world.translation.copy()
+well_pt_world = bpy.data.objects["socket_mag_well"].evaluated_get(_deps).matrix_world.translation.copy()
+grip_ndc = world_to_camera_view(scene, cam_f, grip_pt_world)
+well_ndc = world_to_camera_view(scene, cam_f, well_pt_world)
+fwd = cam_f.matrix_world.to_3x3() @ Vector((0.0, 0.0, -1.0))
+pitch_deg = math.degrees(math.asin(max(-1.0, min(1.0, fwd.z))))
+weapon_x = 0.5 * (min(b["x"][0] for b in boxes.values()) + max(b["x"][1] for b in boxes.values()))
+headroom = 1.0 - boxes["slide"]["y"][1]
+mag_b = boxes["mag"]
+fps_checks = {
+    "weapon_fully_visible": all(box_inside(b) for b in boxes.values()),
+    "grip_socket_in_frame": 0.05 <= grip_ndc.x <= 0.95 and 0.05 <= grip_ndc.y <= 0.95 and grip_ndc.z > 0,
+    "mag_well_socket_in_frame": 0.05 <= well_ndc.x <= 0.95 and 0.05 <= well_ndc.y <= 0.95 and well_ndc.z > 0,
+    "slide_headroom_ge_0_25": headroom >= 0.25,
+    "weapon_right_of_center": 0.52 <= weapon_x <= 0.75,
+    "crosshair_clear_of_mag": not (mag_b["x"][0] <= 0.5 <= mag_b["x"][1] and mag_b["y"][0] <= 0.5 <= mag_b["y"][1]),
+    "near_horizontal_pitch": -12.0 <= pitch_deg <= 0.5,
+}
+checks["cam_fps_composition"] = {
+    "mesh_ndc": boxes,
+    "grip_ndc": [round(grip_ndc.x, 4), round(grip_ndc.y, 4)],
+    "mag_well_ndc": [round(well_ndc.x, 4), round(well_ndc.y, 4)],
+    "weapon_center_x_ndc": round(weapon_x, 4),
+    "slide_headroom_ndc": round(headroom, 4),
+    "pitch_deg": round(pitch_deg, 3),
+    "fov_x_deg": round(math.degrees(cam_f.data.angle_x), 3),
+    "checks": fps_checks,
+}
+for k, v in fps_checks.items():
+    if not v:
+        errors.append(f"cam_fps composition check failed: {k} ({checks['cam_fps_composition']})")
 
 # 8. Build test_mag_pull.blend testing ChildOf_hand_ik_L magazine extraction (Frame 1 idle -> Frame 2 extracted)
 pb_hand_l = rig.pose.bones["hand_ik.L"]
@@ -378,7 +435,10 @@ for cname in ("cam_fps", "cam_side"):
         "hand_y_range": [round(min(p.y for p in ndcs_hand), 4), round(max(p.y for p in ndcs_hand), 4)],
         "all_mag_in": all_mag,
         "all_hand_in": all_hand,
+        "enforced": cname == "cam_side",
     }
+    if cname != "cam_side":
+        continue
     if not all_mag:
         errors.append(f"Extracted mag out of frame in {cname}: {ext_framing[cname]}")
     if not all_hand:

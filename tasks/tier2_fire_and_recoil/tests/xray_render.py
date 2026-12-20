@@ -201,12 +201,14 @@ def composite_xray_outputs(telemetry: dict[str, Any], out_dir: Path, make_clip: 
         draw = ImageDraw.Draw(canvas)
 
         # Top HUD bar
-        accent = (239, 68, 68) if col_polys > 0 else (34, 197, 94)
+        # Collision state stays loud red; the clean state is a neutral grey so the
+        # HUD does not nudge the VLM judge toward a "perfect" verdict.
+        accent = (239, 68, 68) if col_polys > 0 else (100, 116, 139)
         draw.rectangle([0, 0, canvas_w - 1, HEADER_HEIGHT - 1], fill=(18, 23, 33))
         draw.rectangle([0, HEADER_HEIGHT - 2, canvas_w - 1, HEADER_HEIGHT - 1], fill=accent)
 
-        badge_text = f"COLLISION ({col_polys})" if col_polys > 0 else "OK (0 COL)"
-        badge_w = 136 if col_polys > 0 else 96
+        badge_text = f"COLLISION ({col_polys})" if col_polys > 0 else "0 COL"
+        badge_w = 136 if col_polys > 0 else 64
         draw.rectangle([10, 7, 10 + badge_w, HEADER_HEIGHT - 9], fill=accent)
         draw.text((18, 11), badge_text, fill=(255, 255, 255), font=font_badge)
 

@@ -3792,69 +3792,112 @@
   "camera_framing_idle": {
     "cam_fps": {
       "location": [
-        0.065,
-        -0.47,
-        0.01
+        -0.1,
+        -0.41,
+        0.08
       ],
       "rotation_euler_rad": [
-        1.29479,
+        1.38485,
         -0.0,
-        0.13188
+        -0.00495
       ],
       "lens_unit": "FOV",
-      "lens_mm": 20.707,
-      "fov_x_deg": 82.0,
+      "lens_mm": 23.887,
+      "fov_x_deg": 74.0,
       "sensor_fit": "HORIZONTAL",
       "sensor_width": 36.0,
       "clip_start": 0.01,
       "clip_end": 50.0,
       "points_ndc": {
         "sights_top_rear": {
-          "x": 0.4907,
-          "y": 0.9155,
-          "z_depth": 0.4136,
-          "in_frame": true
+          "x": 0.6728,
+          "y": 0.655,
+          "z_depth": 0.3768,
+          "in_frame": true,
+          "required": true
         },
         "sights_top_front": {
-          "x": 0.5135,
-          "y": 0.8832,
-          "z_depth": 0.5567,
-          "in_frame": true
+          "x": 0.6233,
+          "y": 0.6738,
+          "z_depth": 0.5242,
+          "in_frame": true,
+          "required": true
         },
         "muzzle_tip": {
-          "x": 0.5148,
-          "y": 0.8376,
-          "z_depth": 0.5763,
-          "in_frame": true
+          "x": 0.6191,
+          "y": 0.6245,
+          "z_depth": 0.5423,
+          "in_frame": true,
+          "required": true
         },
         "mag_bottom_seated": {
-          "x": 0.4884,
-          "y": 0.4945,
-          "z_depth": 0.4443,
-          "in_frame": true
+          "x": 0.6663,
+          "y": 0.1297,
+          "z_depth": 0.3919,
+          "in_frame": true,
+          "required": true
         },
         "mag_drop_1_0x": {
-          "x": 0.4834,
-          "y": 0.2507,
-          "z_depth": 0.4442,
-          "in_frame": true
+          "x": 0.6708,
+          "y": -0.2057,
+          "z_depth": 0.382,
+          "in_frame": false,
+          "required": false
         },
         "mag_drop_1_5x": {
-          "x": 0.4809,
-          "y": 0.1287,
-          "z_depth": 0.4441,
-          "in_frame": true
+          "x": 0.6732,
+          "y": -0.38,
+          "z_depth": 0.3771,
+          "in_frame": false,
+          "required": false
         },
         "mag_drop_1_5x_rear_corner": {
-          "x": 0.4759,
-          "y": 0.1089,
-          "z_depth": 0.4213,
-          "in_frame": true
+          "x": 0.6846,
+          "y": -0.4298,
+          "z_depth": 0.3542,
+          "in_frame": false,
+          "required": false
         }
       },
       "all_probes_in_frame": true,
-      "clearance_1_5x_visible": true,
-      "vertical_span_mag_to_1_5x": 0.3856
+      "clearance_1_5x_visible": false,
+      "vertical_span_mag_to_1_5x": 0.5595,
+      "fps_composition": {
+        "mesh_ndc": {
+          "slide": {
+            "x_min": 0.6014,
+            "x_max": 0.7031,
+            "y_min": 0.5453,
+            "y_max": 0.6741,
+            "z_min": 0.3699
+          },
+          "frame": {
+            "x_min": 0.5968,
+            "x_max": 0.716,
+            "y_min": 0.1403,
+            "y_max": 0.6376,
+            "z_min": 0.3463
+          },
+          "mag": {
+            "x_min": 0.6277,
+            "x_max": 0.7123,
+            "y_min": 0.0783,
+            "y_max": 0.4699,
+            "z_min": 0.3509
+          }
+        },
+        "weapon_center_x_ndc": 0.6564,
+        "slide_headroom_ndc": 0.3259,
+        "pitch_deg": -10.654,
+        "checks": {
+          "weapon_fully_visible": true,
+          "slide_headroom_ok": true,
+          "weapon_right_of_center": true,
+          "crosshair_clear_of_mag": true,
+          "near_horizontal": true
+        },
+        "ok": true
+      }
     },
     "cam_side": {
       "location": [
@@ -3879,43 +3922,50 @@
           "x": 0.4786,
           "y": 0.8156,
           "z_depth": 0.98,
-          "in_frame": true
+          "in_frame": true,
+          "required": true
         },
         "sights_top_front": {
           "x": 0.6316,
           "y": 0.8156,
           "z_depth": 0.98,
-          "in_frame": true
+          "in_frame": true,
+          "required": true
         },
         "muzzle_tip": {
           "x": 0.6459,
           "y": 0.7739,
           "z_depth": 0.98,
-          "in_frame": true
+          "in_frame": true,
+          "required": true
         },
         "mag_bottom_seated": {
           "x": 0.4611,
           "y": 0.503,
           "z_depth": 0.98,
-          "in_frame": true
+          "in_frame": true,
+          "required": true
         },
         "mag_drop_1_0x": {
           "x": 0.4313,
           "y": 0.3181,
           "z_depth": 0.98,
-          "in_frame": true
+          "in_frame": true,
+          "required": true
         },
         "mag_drop_1_5x": {
           "x": 0.4164,
           "y": 0.2257,
           "z_depth": 0.98,
-          "in_frame": true
+          "in_frame": true,
+          "required": true
         },
         "mag_drop_1_5x_rear_corner": {
           "x": 0.3939,
           "y": 0.2372,
           "z_depth": 0.98,
-          "in_frame": true
+          "in_frame": true,
+          "required": true
         }
       },
       "all_probes_in_frame": true,

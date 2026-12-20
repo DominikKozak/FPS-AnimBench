@@ -128,9 +128,10 @@ TASK_SPECS: list[dict[str, Any]] = [
             "Animate a complete **60-frame @ 30 FPS** empty pistol reload starting and ending at the neutral idle pose:\n"
             "1. Detach `hand_ik.L` and move it down to firmly grasp the blue magazine baseplate (`wpn_mag`).\n"
             "2. Enable `ChildOf_hand_ik_L` on `wpn_mag` (use `CONSTANT` interpolation on `influence`, snap `inverse_matrix = hand_ik.L.matrix.inverted()` with zero jump) and pull the magazine cleanly **straight down along the 16° magwell axis** (`>= 0.095 m`, minimal off-axis drift).\n"
-            "3. Pause briefly with the magazine clear below the grip (fully visible in `cam_fps` and `cam_side`), then re-insert the magazine cleanly straight up back into the magwell and switch `ChildOf_hand_ik_L.influence` back to `0.0` (`CONSTANT`).\n"
+            "3. Pause briefly with the magazine clear below the grip (fully visible in `cam_side`), then re-insert the magazine cleanly straight up back into the magwell and switch `ChildOf_hand_ik_L.influence` back to `0.0` (`CONSTANT`).\n"
             "4. Move `hand_ik.L` up to the rear slide serrations (`socket_slide_grab`), grip and rack `wpn_slide` rearward (`-0.035` to `-0.045 m`), then release so `wpn_slide` snaps forward to battery.\n"
-            "5. Return `hand_ik.L` smoothly back to the Frame 1 two-handed idle grip by Frame 60."
+            "5. Return `hand_ik.L` smoothly back to the Frame 1 two-handed idle grip by Frame 60.\n\n"
+            "`cam_fps` frames the idle pistol as a hip-fire viewmodel (slightly right of centre, lower half of the frame), so during the reload it is natural to raise and tilt the weapon slightly toward the centre of the shot (`wpn_root` together with both `hand_ik.R`/`hand_ik.L`) to keep the magwell and magazine readable, then settle back to idle."
         ),
         "rubric": {
             "task_id": "tier3_empty_reload",
@@ -142,7 +143,7 @@ TASK_SPECS: list[dict[str, Any]] = [
                 "contacts": "CRITICAL: left hand must physically hold mag during extraction/insertion (left_hand_to_mag_m <= 45mm) AND reach slide serrations during rack (left_hand_to_slide_grab_m <= 65mm).",
                 "collisions": "Minimal/zero red X-Ray overlaps between hands, grip, magwell walls, and slide.",
                 "anatomy": "Natural wrist/finger angles (idle wrist ~50-51 deg is normal; overbent only >85 deg) and clean joint limits.",
-                "readability": "Entire magazine drop, insertion, and slide rack clearly legible in cam_fps with clean return to idle on F60.",
+                "readability": "Magazine drop, insertion, and slide rack clearly legible (cam_side shows the full drop; in cam_fps the weapon may be raised/tilted toward centre) with clean return to idle on F60.",
             },
         },
         "custom_start": False,
