@@ -255,7 +255,7 @@ def export_run(args: argparse.Namespace) -> Path:
     # Resolve all sources before modifying destination
     resolved_sources: dict[str, Path] = {}
     for key, filename, group in ARTIFACT_SPECS:
-        candidates = [run_dir, fallback_dir] if group == "visual" else [run_dir, judge_dir]
+        candidates = [run_dir, fallback_dir] if group == "visual" else [judge_dir, run_dir]
         src = _find_source(filename, candidates)
         if src is not None:
             resolved_sources[key] = src

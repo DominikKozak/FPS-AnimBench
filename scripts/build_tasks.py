@@ -45,7 +45,7 @@ TASK_SPECS: list[dict[str, Any]] = [
         "task_type": "trigger_discipline",
         "frame_start": 1,
         "frame_end": 16,
-        "agent_timeout_sec": 600.0,
+        "agent_timeout_sec": 900.0,
         "verifier_timeout_sec": 300.0,
         "description": (
             "Transition from a relaxed/unsafe starting grip (left hand slightly dropped, right index curled "

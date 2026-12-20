@@ -128,27 +128,28 @@ def _compact_telemetry(telemetry: dict[str, Any], det_flags: list[str]) -> dict[
     key_rows = []
     for row in telemetry.get("frames", []):
         if int(row["frame"]) in cs_frames:
-            key_rows.append(
-                {
-                    "frame": row["frame"],
-                    "col_polys": row["collisions"]["total_colliding_polygons"],
-                    "hw_pairs": row["collisions"]["hand_weapon_overlap_pairs"],
-                    "slide_mm": round(float(row["mechanics"]["slide_travel_m"]) * 1000.0, 1),
-                    "slide_off_mm": round(float(row["mechanics"].get("slide_off_axis_m", 0.0)) * 1000.0, 1),
-                    "mag_mm": round(float(row["mechanics"]["mag_axis_disp_m"]) * 1000.0, 1),
-                    "mag_off_mm": round(float(row["mechanics"]["mag_off_axis_m"]) * 1000.0, 1),
-                    "trig_deg": round(float(row["mechanics"]["trigger_pull_deg"]), 1),
-                    "recoil_deg": round(float(row["mechanics"]["recoil_pitch_deg"]), 1),
-                    "child_of": row["mechanics"]["child_of_influence"],
-                    "idx_to_trig_mm": round(float(row["contacts"]["index_to_trigger_m"]) * 1000.0, 1),
-                    "lh_to_mag_mm": round(float(row["contacts"]["left_hand_to_mag_m"]) * 1000.0, 1),
-                    "lh_to_slide_mm": round(float(row["contacts"]["left_hand_to_slide_grab_m"]) * 1000.0, 1),
-                    "wrist_L_deg": row["anatomy"]["wrist_bend_deg"]["L"],
-                    "wrist_R_deg": row["anatomy"]["wrist_bend_deg"]["R"],
-                    "wrist_overbent": row["anatomy"]["wrist_overbent"],
-                    "joint_violations": len(row["anatomy"]["finger_limit_violations"]),
-                }
-            )
+            entry: dict[str, Any] = {
+                "frame": row["frame"],
+                "col_polys": row["collisions"]["total_colliding_polygons"],
+                "hw_pairs": row["collisions"]["hand_weapon_overlap_pairs"],
+                "slide_mm": round(float(row["mechanics"]["slide_travel_m"]) * 1000.0, 1),
+                "slide_off_mm": round(float(row["mechanics"].get("slide_off_axis_m", 0.0)) * 1000.0, 1),
+                "mag_mm": round(float(row["mechanics"]["mag_axis_disp_m"]) * 1000.0, 1),
+                "mag_off_mm": round(float(row["mechanics"]["mag_off_axis_m"]) * 1000.0, 1),
+                "trig_deg": round(float(row["mechanics"]["trigger_pull_deg"]), 1),
+                "recoil_deg": round(float(row["mechanics"]["recoil_pitch_deg"]), 1),
+                "child_of": row["mechanics"]["child_of_influence"],
+                "idx_to_trig_mm": round(float(row["contacts"]["index_to_trigger_m"]) * 1000.0, 1),
+                "lh_to_mag_mm": round(float(row["contacts"]["left_hand_to_mag_m"]) * 1000.0, 1),
+                "lh_to_slide_mm": round(float(row["contacts"]["left_hand_to_slide_grab_m"]) * 1000.0, 1),
+                "wrist_L_deg": row["anatomy"]["wrist_bend_deg"]["L"],
+                "wrist_R_deg": row["anatomy"]["wrist_bend_deg"]["R"],
+                "wrist_overbent": row["anatomy"]["wrist_overbent"],
+                "joint_violations": len(row["anatomy"]["finger_limit_violations"]),
+            }
+            if "left_hand_to_grip_m" in row["contacts"]:
+                entry["lh_to_grip_mm"] = round(float(row["contacts"]["left_hand_to_grip_m"]) * 1000.0, 1)
+            key_rows.append(entry)
     return {
         "scene": telemetry.get("scene", {}),
         "summary": telemetry.get("summary", {}),
@@ -183,6 +184,11 @@ def _build_prompts(
         "DO NOT flag telekinetic_magazine if `|mag_mm| <= 20`.\n"
         "   - telekinetic_slide_rack: ONLY when `slide_mm > 20` AND `trig_deg < 5` AND `|recoil_deg| < 2` "
         "AND `lh_to_slide_mm > 65`.\n"
+        "   - Support-grip grounding (trigger_discipline): ALWAYS compare the visual X-Ray frames AND `lh_to_grip_mm` "
+        "(`start_left_hand_to_grip_m` vs `end_left_hand_to_grip_m`)! The left support hand (`hand_ik.L`) MUST move UP "
+        "onto the pistol grip (distance to `socket_grip` decreases). If `hand_ik.L` drops DOWN away from the grip/below "
+        "the magazine (or `end_left_hand_to_grip_m` increases by >10mm), penalize `mechanics` and `contacts` strictly "
+        "(do NOT reward 0 collisions when the left hand abandoned the grip!).\n"
         "   - If 1 deterministic flag fires, cap `contacts <= 1`; if >= 2 flags fire, cap `contacts = 0`.\n"
         "3. collisions (0-2): Combine red X-Ray highlights and telemetry collision counts:\n"
         "   - 2: 0 collisions (or trivial 1-frame <=5 poly graze barely visible).\n"
@@ -257,8 +263,25 @@ def _score_dry_run(telemetry: dict[str, Any], rubric: dict[str, Any], det_flags:
 
     if task_type == "trigger_discipline":
         end_idx_mm = float(last_f.get("contacts", {}).get("index_to_trigger_m", 0.0)) * 1000.0
-        if trig_deg < 2.0 and end_idx_mm >= 30.0:
-            mechanics, m_reason = 2, f"Safe trigger discipline held (trig={trig_deg:.1f}deg, end Idx->Trig={end_idx_mm:.1f}mm)."
+        first_f = frames[0] if frames else {}
+        has_grip = (
+            "left_hand_to_grip_m" in first_f.get("contacts", {})
+            and "left_hand_to_grip_m" in last_f.get("contacts", {})
+        )
+        start_grip_mm = float(first_f.get("contacts", {}).get("left_hand_to_grip_m", 0.0)) * 1000.0
+        end_grip_mm = float(last_f.get("contacts", {}).get("left_hand_to_grip_m", 0.0)) * 1000.0
+        lh_moved_away = has_grip and (end_grip_mm > start_grip_mm + 10.0)
+        if trig_deg < 2.0 and end_idx_mm >= 30.0 and not lh_moved_away:
+            mechanics, m_reason = 2, (
+                f"Safe trigger discipline held (trig={trig_deg:.1f}deg, end Idx->Trig={end_idx_mm:.1f}mm"
+                + (f", LH->Grip {start_grip_mm:.1f}->{end_grip_mm:.1f}mm" if has_grip else "")
+                + ")."
+            )
+        elif lh_moved_away:
+            mechanics, m_reason = 0 if (end_grip_mm > start_grip_mm + 25.0) else 1, (
+                f"Left support hand moved AWAY from socket_grip "
+                f"(LH->Grip {start_grip_mm:.1f}->{end_grip_mm:.1f}mm, trig={trig_deg:.1f}deg)."
+            )
         elif trig_deg < 8.0 and end_idx_mm >= 20.0:
             mechanics, m_reason = 1, f"Partial trigger clearance (trig={trig_deg:.1f}deg, end Idx->Trig={end_idx_mm:.1f}mm)."
         else:
@@ -286,6 +309,20 @@ def _score_dry_run(telemetry: dict[str, Any], rubric: dict[str, Any], det_flags:
         contacts, c_reason = 1, f"Penalized for telekinetic contact mismatch: {det_flags[0]}"
     else:
         contacts, c_reason = 0, f"Multiple telekinetic contact mismatches: {'; '.join(det_flags)}"
+    if task_type == "trigger_discipline" and frames:
+        first_c = frames[0].get("contacts", {})
+        last_c = frames[-1].get("contacts", {})
+        if "left_hand_to_grip_m" in first_c and "left_hand_to_grip_m" in last_c:
+            sg_mm = float(first_c["left_hand_to_grip_m"]) * 1000.0
+            eg_mm = float(last_c["left_hand_to_grip_m"]) * 1000.0
+            if eg_mm > sg_mm + 10.0:
+                penalized = 0 if eg_mm > sg_mm + 25.0 else 1
+                if penalized < contacts:
+                    contacts = penalized
+                c_reason = (
+                    f"{c_reason} Left support hand abandoned grip "
+                    f"(LH->Grip {sg_mm:.1f}->{eg_mm:.1f}mm)."
+                )
 
     max_polys = int(summary.get("max_colliding_polygons", 0))
     col_frames = int(summary.get("frames_with_collisions", 0))

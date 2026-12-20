@@ -615,6 +615,7 @@ def run_xray_in_blender(args: argparse.Namespace) -> int:
 
         # Contacts using live evaluated sockets & true BVHTree.find_nearest surface distance
         sock_trig = _live_socket_pos(rig, manifest_sockets, "socket_trigger")
+        sock_grip = _live_socket_pos(rig, manifest_sockets, "socket_grip")
         sock_slide = _live_socket_pos(rig, manifest_sockets, "socket_slide_grab")
         idx_r_tail = (rig.matrix_world @ rig.pose.bones["index_03.R"].tail).copy()
         index_to_trigger_m = (idx_r_tail - sock_trig).length
@@ -629,6 +630,7 @@ def run_xray_in_blender(args: argparse.Namespace) -> int:
         ]
         mag_dists = [mag_bvh.find_nearest(pt)[3] for pt in hand_l_probes]
         left_hand_to_mag_m = min(d for d in mag_dists if d is not None)
+        left_hand_to_grip_m = (hand_l_probes[0] - sock_grip).length
         left_hand_to_slide_m = min((pt - sock_slide).length for pt in hand_l_probes)
 
         frames_data.append(
@@ -658,6 +660,7 @@ def run_xray_in_blender(args: argparse.Namespace) -> int:
                 },
                 "contacts": {
                     "index_to_trigger_m": round(float(index_to_trigger_m), 5),
+                    "left_hand_to_grip_m": round(float(left_hand_to_grip_m), 5),
                     "left_hand_to_mag_m": round(float(left_hand_to_mag_m), 5),
                     "left_hand_to_slide_grab_m": round(float(left_hand_to_slide_m), 5),
                 },
@@ -690,6 +693,9 @@ def run_xray_in_blender(args: argparse.Namespace) -> int:
         "max_trigger_pull_deg": max(r["mechanics"]["trigger_pull_deg"] for r in frames_data),
         "max_abs_recoil_pitch_deg": max(abs(r["mechanics"]["recoil_pitch_deg"]) for r in frames_data),
         "min_index_to_trigger_m": min(r["contacts"]["index_to_trigger_m"] for r in frames_data),
+        "min_left_hand_to_grip_m": min(r["contacts"]["left_hand_to_grip_m"] for r in frames_data),
+        "start_left_hand_to_grip_m": frames_data[0]["contacts"]["left_hand_to_grip_m"],
+        "end_left_hand_to_grip_m": frames_data[-1]["contacts"]["left_hand_to_grip_m"],
         "min_left_hand_to_mag_m": min(r["contacts"]["left_hand_to_mag_m"] for r in frames_data),
         "min_left_hand_to_slide_grab_m": min(r["contacts"]["left_hand_to_slide_grab_m"] for r in frames_data),
         "idle_return_max_pos_err_m": round(float(max_ret_pos), 5),
