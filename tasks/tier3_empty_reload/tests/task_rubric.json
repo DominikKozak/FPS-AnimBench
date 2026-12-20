@@ -1,0 +1,16 @@
+{
+  "task_id": "tier3_empty_reload",
+  "task_type": "empty_reload",
+  "frame_range": [
+    1,
+    60
+  ],
+  "fps": 30,
+  "criteria": {
+    "mechanics": "Ordered reload: mag extract along 16deg magwell axis (>=95mm, low off-axis error) -> mag insert -> slide rack rearward (~35-45mm) & release -> idle return.",
+    "contacts": "CRITICAL: left hand must physically hold mag during extraction/insertion (left_hand_to_mag_m <= 45mm) AND reach slide serrations during rack (left_hand_to_slide_grab_m <= 65mm).",
+    "collisions": "Minimal/zero red X-Ray overlaps between hands, grip, magwell walls, and slide.",
+    "anatomy": "Natural wrist/finger angles (idle wrist ~50-51 deg is normal; overbent only >85 deg) and clean joint limits.",
+    "readability": "Entire magazine drop, insertion, and slide rack clearly legible in cam_fps with clean return to idle on F60."
+  }
+}

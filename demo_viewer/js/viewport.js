@@ -1,0 +1,453 @@
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+
+const gltfLoader = new GLTFLoader();
+
+function degToRad(deg) {
+  return (deg * Math.PI) / 180;
+}
+
+function radToDeg(rad) {
+  return (rad * 180) / Math.PI;
+}
+
+function hFovToVFov(hFovDeg, aspect) {
+  const halfTan = Math.tan(degToRad(hFovDeg) * 0.5) / Math.max(aspect, 0.1);
+  return radToDeg(2 * Math.atan(halfTan));
+}
+
+function vFovToHFov(vFovDeg, aspect) {
+  const halfTan = Math.tan(degToRad(vFovDeg) * 0.5) * Math.max(aspect, 0.1);
+  return radToDeg(2 * Math.atan(halfTan));
+}
+
+function disposeObjectTree(root) {
+  if (!root) return;
+  const geometries = new Set();
+  const materials = new Set();
+  const textures = new Set();
+  const skeletons = new Set();
+
+  root.traverse((obj) => {
+    if (obj.geometry) {
+      geometries.add(obj.geometry);
+    }
+    if (obj.skeleton && typeof obj.skeleton.dispose === "function") {
+      skeletons.add(obj.skeleton);
+    }
+    if (obj.material) {
+      const matList = Array.isArray(obj.material) ? obj.material : [obj.material];
+      for (const mat of matList) {
+        if (!mat) continue;
+        materials.add(mat);
+        for (const key of Object.keys(mat)) {
+          const val = mat[key];
+          if (val && val.isTexture) {
+            textures.add(val);
+          }
+        }
+      }
+    }
+  });
+
+  for (const skel of skeletons) skel.dispose();
+  for (const tex of textures) tex.dispose();
+  for (const mat of materials) mat.dispose();
+  for (const geo of geometries) geo.dispose();
+}
+
+export class PlaytestViewport {
+  constructor(canvas, container, slotId) {
+    this.canvas = canvas;
+    this.container = container;
+    this.slotId = slotId;
+
+    this.renderer = new THREE.WebGLRenderer({
+      canvas,
+      antialias: true,
+      powerPreference: "high-performance",
+      preserveDrawingBuffer: true,
+    });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.renderer.toneMapping = THREE.NoToneMapping;
+    this.renderer.setClearColor(0x3b4454, 1);
+
+    this.scene = new THREE.Scene();
+    this.scene.background = new THREE.Color(0x3b4454);
+
+    // Balanced studio lighting matching our matte Blender shading
+    const hemi = new THREE.HemisphereLight(0xeef4ff, 0x2f3642, 1.35);
+    this.scene.add(hemi);
+
+    const keyLight = new THREE.DirectionalLight(0xfffaf0, 1.65);
+    keyLight.position.set(1.2, 1.8, 1.4);
+    this.scene.add(keyLight);
+
+    const fillLight = new THREE.DirectionalLight(0xdbeafe, 0.75);
+    fillLight.position.set(-1.6, 0.7, 0.9);
+    this.scene.add(fillLight);
+
+    const rimLight = new THREE.DirectionalLight(0xc7d2fe, 0.9);
+    rimLight.position.set(-0.4, 1.1, -1.8);
+    this.scene.add(rimLight);
+
+    // Subtle spatial reference grid visible strictly in 3D Orbit mode
+    this.gridHelper = new THREE.GridHelper(2.0, 20, 0x64748b, 0x475569);
+    this.gridHelper.position.y = -0.26;
+    this.gridHelper.visible = false;
+    this.scene.add(this.gridHelper);
+
+    // Default FPS camera (replaced/synced from GLB cam_fps on load)
+    this.fpsCamera = new THREE.PerspectiveCamera(52.115, 16 / 9, 0.01, 50);
+    this.fpsCamera.position.set(0, 0.06, 0.495);
+    this.hasCamFps = false;
+    this.nativeFpsVFov = 52.115;
+    this.nativeFpsHFov = 82.0;
+
+    // Free 3D Orbit inspection camera
+    this.orbitCamera = new THREE.PerspectiveCamera(45, 16 / 9, 0.01, 50);
+    this.controls = new OrbitControls(this.orbitCamera, this.canvas);
+    this.controls.enableDamping = true;
+    this.controls.dampingFactor = 0.08;
+    this.controls.minDistance = 0.14;
+    this.controls.maxDistance = 2.8;
+    this.controls.enabled = false;
+    this.defaultOrbitPos = new THREE.Vector3(0.46, 0.14, 0.36);
+    this.defaultOrbitTarget = new THREE.Vector3(0.0, -0.02, 0.0);
+    this.orbitSphereRadius = 0.25;
+    this.orbitBoxCenter = new THREE.Vector3(0.0, -0.02, 0.0);
+    this.orbitUserMoved = false;
+    this.orbitCamera.position.copy(this.defaultOrbitPos);
+    this.controls.target.copy(this.defaultOrbitTarget);
+    this.controls.addEventListener("start", () => {
+      this.orbitUserMoved = true;
+    });
+    this.controls.update();
+
+    this.cameraMode = "fps";
+    this.loadToken = 0;
+
+    this.modelRoot = null;
+    this.mixer = null;
+    this.clip = null;
+    this.action = null;
+    this.bonesByName = new Map();
+    this.boneCount = 0;
+
+    this.runMeta = null;
+    this.sourceFrameStart = 1;
+    this.sourceFrameEnd = 1;
+    this.clipFrameStart = 1;
+    this.clipFrameEnd = 1;
+    this.fps = 30;
+    this.currentFrame = 1;
+    this.lastProgress = 0;
+
+    this.resizeObserver = new ResizeObserver(() => this.resize());
+    this.resizeObserver.observe(this.container);
+    this.resize();
+  }
+
+  get activeCamera() {
+    return this.cameraMode === "orbit" ? this.orbitCamera : this.fpsCamera;
+  }
+
+  setCameraMode(mode) {
+    this.cameraMode = mode === "orbit" ? "orbit" : "fps";
+    const isOrbit = this.cameraMode === "orbit";
+    this.controls.enabled = isOrbit;
+    this.gridHelper.visible = isOrbit;
+    this.syncCameraProjection();
+    this.render();
+  }
+
+  computeDefaultOrbitPose() {
+    const aspect = Math.max(0.25, this.orbitCamera.aspect || 16 / 9);
+    const vFovRad = degToRad(this.orbitCamera.fov);
+    const hFovRad = 2 * Math.atan(Math.tan(vFovRad * 0.5) * aspect);
+    const minHalfFov = Math.max(0.18, Math.min(vFovRad, hFovRad) * 0.5);
+    const dist = (this.orbitSphereRadius / Math.sin(minHalfFov)) * 1.12;
+    // Crisp side-3/4 elevated view so forearms do not occlude the pistol grip/trigger
+    const dir = new THREE.Vector3(0.94, 0.30, 0.28).normalize();
+    this.defaultOrbitTarget.copy(this.orbitBoxCenter);
+    this.defaultOrbitPos.copy(this.defaultOrbitTarget).addScaledVector(dir, dist);
+  }
+
+  resetOrbit() {
+    this.orbitUserMoved = false;
+    this.computeDefaultOrbitPose();
+    this.orbitCamera.position.copy(this.defaultOrbitPos);
+    this.controls.target.copy(this.defaultOrbitTarget);
+    this.controls.update();
+    this.render();
+  }
+
+  clearModel() {
+    if (this.mixer) {
+      this.mixer.stopAllAction();
+      if (this.modelRoot) {
+        this.mixer.uncacheRoot(this.modelRoot);
+      }
+      this.mixer = null;
+    }
+    if (this.modelRoot) {
+      this.scene.remove(this.modelRoot);
+      disposeObjectTree(this.modelRoot);
+      this.modelRoot = null;
+    }
+    this.clip = null;
+    this.action = null;
+    this.bonesByName.clear();
+    this.boneCount = 0;
+    this.hasCamFps = false;
+    this.runMeta = null;
+  }
+
+  async loadRun(runRecord, telemetry) {
+    const token = ++this.loadToken;
+    if (!runRecord || !runRecord.glbUrl) {
+      this.clearModel();
+      this.render();
+      return { loaded: false, token };
+    }
+
+    const gltf = await gltfLoader.loadAsync(runRecord.glbUrl);
+    if (token !== this.loadToken) {
+      disposeObjectTree(gltf.scene);
+      return { loaded: false, stale: true, token };
+    }
+
+    this.clearModel();
+    this.runMeta = runRecord;
+    this.modelRoot = gltf.scene;
+
+    // Collect unique deform bones and disable frustum culling on animated skinned meshes
+    this.bonesByName.clear();
+    this.modelRoot.traverse((obj) => {
+      if (obj.isMesh || obj.isSkinnedMesh) {
+        obj.frustumCulled = false;
+      }
+      if (obj.isSkinnedMesh && obj.skeleton && Array.isArray(obj.skeleton.bones)) {
+        for (const bone of obj.skeleton.bones) {
+          if (bone && bone.name && !this.bonesByName.has(bone.name)) {
+            this.bonesByName.set(bone.name, bone);
+          }
+        }
+      }
+    });
+    this.boneCount = this.bonesByName.size;
+
+    this.scene.add(this.modelRoot);
+    this.modelRoot.updateMatrixWorld(true);
+
+    // Extract cam_fps exported from Blender with exact world transform & FOV
+    const camNode =
+      (gltf.cameras || []).find((c) => c.name === "cam_fps") ||
+      (gltf.cameras && gltf.cameras[0]) ||
+      null;
+    if (camNode && camNode.isPerspectiveCamera) {
+      const worldPos = new THREE.Vector3();
+      const worldQuat = new THREE.Quaternion();
+      camNode.getWorldPosition(worldPos);
+      camNode.getWorldQuaternion(worldQuat);
+
+      this.fpsCamera.position.copy(worldPos);
+      this.fpsCamera.quaternion.copy(worldQuat);
+      this.fpsCamera.near = Math.max(0.005, camNode.near || 0.01);
+      this.fpsCamera.far = Math.max(20, camNode.far || 50);
+
+      const camAspect = camNode.aspect && camNode.aspect > 0 ? camNode.aspect : 16 / 9;
+      this.nativeFpsVFov = camNode.fov || 52.115;
+      this.nativeFpsHFov = vFovToHFov(this.nativeFpsVFov, camAspect);
+      this.hasCamFps = true;
+    } else {
+      this.hasCamFps = false;
+    }
+
+    // Setup animation clip & deterministic frame range
+    const sceneInfo = (telemetry && telemetry.scene) || {};
+    this.fps = Number(sceneInfo.fps) || Number(runRecord.summary_cache?.fps) || 30;
+    this.sourceFrameStart = Number(sceneInfo.frame_start) || 1;
+    this.sourceFrameEnd =
+      Number(sceneInfo.frame_end) ||
+      Number(runRecord.summary_cache?.frame_count) ||
+      this.sourceFrameStart;
+
+    if (Array.isArray(runRecord.clip_range) && runRecord.clip_range.length === 2) {
+      this.clipFrameStart = Math.max(this.sourceFrameStart, Number(runRecord.clip_range[0]));
+      this.clipFrameEnd = Math.min(this.sourceFrameEnd, Number(runRecord.clip_range[1]));
+    } else {
+      this.clipFrameStart = this.sourceFrameStart;
+      this.clipFrameEnd = this.sourceFrameEnd;
+    }
+    if (this.clipFrameEnd < this.clipFrameStart) {
+      this.clipFrameEnd = this.clipFrameStart;
+    }
+
+    if (gltf.animations && gltf.animations.length > 0) {
+      this.mixer = new THREE.AnimationMixer(this.modelRoot);
+      this.clip = gltf.animations[0];
+      this.action = this.mixer.clipAction(this.clip);
+      this.action.clampWhenFinished = true;
+      this.action.loop = THREE.LoopOnce;
+      this.action.play();
+      this.setNormalizedProgress(0);
+    } else {
+      this.currentFrame = this.clipFrameStart;
+    }
+
+    // Auto-frame orbit camera cleanly on idle weapon+hands silhouette using bounding sphere & min FOV
+    this.modelRoot.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(this.modelRoot);
+    if (!box.isEmpty()) {
+      const sphere = new THREE.Sphere();
+      box.getBoundingSphere(sphere);
+      this.orbitBoxCenter.copy(sphere.center);
+      this.orbitSphereRadius = Math.max(sphere.radius, 0.14);
+      this.gridHelper.position.set(sphere.center.x, box.min.y - 0.06, sphere.center.z);
+      this.orbitUserMoved = false;
+      this.syncCameraProjection();
+      this.computeDefaultOrbitPose();
+      this.controls.target.copy(this.defaultOrbitTarget);
+      this.orbitCamera.position.copy(this.defaultOrbitPos);
+      this.controls.update();
+    }
+
+    this.syncCameraProjection();
+    this.render();
+    return {
+      loaded: true,
+      token,
+      boneCount: this.boneCount,
+      hasCamFps: this.hasCamFps,
+      clipFrameStart: this.clipFrameStart,
+      clipFrameEnd: this.clipFrameEnd,
+    };
+  }
+
+  getTotalFrames() {
+    return Math.max(1, this.clipFrameEnd - this.clipFrameStart + 1);
+  }
+
+  getDurationSec() {
+    return Math.max(1 / this.fps, (this.getTotalFrames() - 1) / this.fps);
+  }
+
+  setNormalizedProgress(p) {
+    const clamped = Math.max(0, Math.min(1, Number(p) || 0));
+    this.lastProgress = clamped;
+
+    const totalFrames = this.getTotalFrames();
+    const frameOffset = Math.round(clamped * (totalFrames - 1));
+    const exactFrameFloat = this.clipFrameStart + clamped * (totalFrames - 1);
+    this.currentFrame = this.clipFrameStart + frameOffset;
+
+    if (this.mixer && this.clip) {
+      const timeSec = Math.max(
+        0,
+        Math.min(this.clip.duration, (exactFrameFloat - this.sourceFrameStart) / this.fps)
+      );
+      this.mixer.setTime(timeSec);
+    }
+
+    if (this.modelRoot) {
+      this.modelRoot.updateMatrixWorld(true);
+    }
+    this.render();
+    return this.currentFrame;
+  }
+
+  syncCameraProjection() {
+    const w = Math.max(1, this.container.clientWidth);
+    const h = Math.max(1, this.container.clientHeight);
+    const aspect = w / h;
+
+    // Preserve exact 82° horizontal FOV AND never drop below native vertical FOV
+    const requiredVFovForH = hFovToVFov(this.nativeFpsHFov, aspect);
+    this.fpsCamera.fov = Math.min(110, Math.max(this.nativeFpsVFov, requiredVFovForH));
+    this.fpsCamera.aspect = aspect;
+    this.fpsCamera.updateProjectionMatrix();
+
+    this.orbitCamera.aspect = aspect;
+    this.orbitCamera.updateProjectionMatrix();
+  }
+
+  resize() {
+    const w = Math.max(1, this.container.clientWidth);
+    const h = Math.max(1, this.container.clientHeight);
+    this.renderer.setSize(w, h, false);
+    this.syncCameraProjection();
+    if (!this.orbitUserMoved && this.modelRoot) {
+      this.computeDefaultOrbitPose();
+      this.controls.target.copy(this.defaultOrbitTarget);
+      this.orbitCamera.position.copy(this.defaultOrbitPos);
+      this.controls.update();
+    }
+    this.render();
+  }
+
+  render() {
+    if (this.cameraMode === "orbit") {
+      this.controls.update();
+    }
+    this.renderer.render(this.scene, this.activeCamera);
+  }
+
+  getCameraReadout() {
+    const cam = this.activeCamera;
+    const hFov = vFovToHFov(cam.fov, cam.aspect);
+    return {
+      vFov: Number(cam.fov.toFixed(1)),
+      hFov: Number(hFov.toFixed(1)),
+      aspect: Number(cam.aspect.toFixed(3)),
+    };
+  }
+
+  sampleBoneWorldPositions() {
+    const out = {};
+    if (!this.modelRoot) return out;
+    this.modelRoot.updateMatrixWorld(true);
+    const v = new THREE.Vector3();
+    for (const [name, bone] of this.bonesByName.entries()) {
+      bone.getWorldPosition(v);
+      out[name] = [
+        Number(v.x.toFixed(5)),
+        Number(v.y.toFixed(5)),
+        Number(v.z.toFixed(5)),
+      ];
+    }
+    return out;
+  }
+
+  getDebugInfo() {
+    const readout = this.getCameraReadout();
+    return {
+      slot: this.slotId,
+      loaded: Boolean(this.modelRoot),
+      boneCount: this.boneCount,
+      hasCamFps: this.hasCamFps,
+      cameraMode: this.cameraMode,
+      cameraFovH: readout.hFov,
+      cameraFovV: readout.vFov,
+      nativeFpsHFov: Number(this.nativeFpsHFov.toFixed(2)),
+      nativeFpsVFov: Number(this.nativeFpsVFov.toFixed(2)),
+      sourceFrameStart: this.sourceFrameStart,
+      sourceFrameEnd: this.sourceFrameEnd,
+      clipFrameStart: this.clipFrameStart,
+      clipFrameEnd: this.clipFrameEnd,
+      currentFrame: this.currentFrame,
+      totalFrames: this.getTotalFrames(),
+      progress: Number(this.lastProgress.toFixed(4)),
+      clipDurationSec: this.clip ? Number(this.clip.duration.toFixed(4)) : 0,
+    };
+  }
+
+  dispose() {
+    this.resizeObserver.disconnect();
+    this.clearModel();
+    this.controls.dispose();
+    this.renderer.dispose();
+  }
+}

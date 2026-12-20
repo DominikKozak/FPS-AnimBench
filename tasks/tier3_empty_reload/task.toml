@@ -1,0 +1,39 @@
+schema_version = "1.4"
+
+[task]
+name = "fps-animbench/tier3_empty_reload"
+version = "0.1.0"
+description = "Animate a full 60-frame @ 30 FPS empty pistol reload: extract the blue magazine along the 16-deg magwell axis with hand_ik.L + ChildOf_hand_ik_L, insert a fresh magazine, rack the orange slide, and return to idle."
+keywords = ["blender", "3d-animation", "fps", "reload", "zero-ref"]
+
+[agent]
+timeout_sec = 1200.0
+
+[environment]
+network_mode = "no-network"
+cpus = 2
+memory_mb = 4096
+storage_mb = 10240
+
+[verifier]
+environment_mode = "separate"
+timeout_sec = 420.0
+network_mode = "public"
+
+[verifier.environment]
+network_mode = "public"
+cpus = 2
+memory_mb = 4096
+storage_mb = 10240
+
+[verifier.env]
+GEMINI_API_KEY = "${GEMINI_API_KEY:-}"
+OPENAI_API_KEY = "${OPENAI_API_KEY:-}"
+VLM_API_KEY = "${VLM_API_KEY:-}"
+VLM_API_BASE = "${VLM_API_BASE:-}"
+VLM_PROVIDER = "${VLM_PROVIDER:-auto}"
+VLM_MODEL = "${VLM_MODEL:-}"
+VLM_DRY_RUN = "${VLM_DRY_RUN:-0}"
+
+[[artifacts]]
+source = "/workspace/scene.blend"

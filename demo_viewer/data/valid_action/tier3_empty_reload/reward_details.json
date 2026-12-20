@@ -1,0 +1,58 @@
+{
+  "reward": 0.8,
+  "total_score": 8,
+  "stage": "vlm_judge",
+  "mode": "live",
+  "provider": "openai",
+  "model": "gpt-4o",
+  "telekinesis_flags": [
+    "telekinetic_trigger: 4 frame(s) trig_deg > 5 while idx_to_trig_mm > 25 (e.g. F2: trig_deg=5.7, idx_to_trig_mm=42.2)",
+    "telekinetic_magazine: 2 frame(s) |mag_mm| > 20 while lh_to_mag_mm > 45 (e.g. F9: mag_mm=94.8, lh_to_mag_mm=52.6)"
+  ],
+  "overall_summary": "The animation sequence is mechanically sound and collision-free, but suffers from telekinetic issues with the trigger and magazine. Anatomy and readability are well-executed.",
+  "telemetry_summary": {
+    "frames_with_collisions": 0,
+    "max_colliding_polygons": 0,
+    "max_hand_weapon_overlap_pairs": 0,
+    "worst_collision_frame": null,
+    "frames_with_joint_violations": 0,
+    "frames_with_wrist_overbend": 0,
+    "max_slide_travel_m": 0.042,
+    "max_slide_off_axis_m": 0.0,
+    "max_mag_extract_m": 0.115,
+    "max_mag_off_axis_m": 0.0,
+    "max_trigger_pull_deg": 22.0,
+    "max_abs_recoil_pitch_deg": 8.0,
+    "min_index_to_trigger_m": 0.0421,
+    "min_left_hand_to_mag_m": 0.0325,
+    "min_left_hand_to_slide_grab_m": 0.09066,
+    "idle_return_max_pos_err_m": 0.0,
+    "idle_return_max_rot_err_deg": 0.0,
+    "idle_return_by_bone": {
+      "wpn_root": {
+        "pos_err_m": 0.0,
+        "rot_err_deg": 0.0
+      },
+      "wpn_slide": {
+        "pos_err_m": 0.0,
+        "rot_err_deg": 0.0
+      },
+      "wpn_mag": {
+        "pos_err_m": 0.0,
+        "rot_err_deg": 0.0
+      },
+      "wpn_trigger": {
+        "pos_err_m": 0.0,
+        "rot_err_deg": 0.0
+      },
+      "hand_ik.L": {
+        "pos_err_m": 0.0,
+        "rot_err_deg": 0.0
+      },
+      "hand_ik.R": {
+        "pos_err_m": 0.0,
+        "rot_err_deg": 0.0
+      }
+    }
+  }
+}

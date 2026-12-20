@@ -1,0 +1,16 @@
+{
+  "task_id": "tier2_fire_and_recoil",
+  "task_type": "fire_and_recoil",
+  "frame_range": [
+    1,
+    24
+  ],
+  "fps": 30,
+  "criteria": {
+    "mechanics": "Logical sequence: trigger pull -> rearward slide cycle (~35-45mm) + recoil pitch (~6-12deg) -> slide forward & trigger release -> idle return.",
+    "contacts": "CRITICAL: index_03.R MUST move to contact wpn_trigger (index_to_trigger_m <= 25mm) whenever trigger_pull_deg > 5deg! Hands must track weapon during recoil.",
+    "collisions": "Minimal/zero red X-Ray collisions across all 24 frames.",
+    "anatomy": "Natural finger curl limits and wrist bend (idle wrist ~50-51 deg is valid; flag only >85 deg).",
+    "readability": "Sharp firing kick and slide reciprocation legible in cam_fps, smooth return to idle by Frame 24."
+  }
+}

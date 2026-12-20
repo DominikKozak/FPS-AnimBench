@@ -1,0 +1,279 @@
+{
+  "schema": "fps_animbench_telemetry_v1",
+  "blender_version": "4.5.18 LTS",
+  "scene": {
+    "frame_start": 1,
+    "frame_end": 4,
+    "frame_count": 4,
+    "fps": 30
+  },
+  "glb": {
+    "file": "animation.glb",
+    "size_bytes": 300108,
+    "export_sec": 0.2533,
+    "exported_objects": [
+      "FPS_Rig",
+      "mesh_wpn_frame",
+      "mesh_wpn_slide",
+      "mesh_wpn_mag",
+      "mesh_wpn_trigger",
+      "mesh_hand_R",
+      "mesh_hand_L",
+      "cam_fps"
+    ]
+  },
+  "summary": {
+    "frames_with_collisions": 2,
+    "max_colliding_polygons": 192,
+    "max_hand_weapon_overlap_pairs": 251,
+    "worst_collision_frame": 3,
+    "frames_with_joint_violations": 0,
+    "frames_with_wrist_overbend": 0,
+    "max_slide_travel_m": 0.0,
+    "max_slide_off_axis_m": 0.0,
+    "max_mag_extract_m": 0.0,
+    "max_mag_off_axis_m": 0.0,
+    "max_trigger_pull_deg": 0.0,
+    "max_abs_recoil_pitch_deg": 0.0,
+    "min_index_to_trigger_m": 0.0421,
+    "min_left_hand_to_mag_m": 0.01587,
+    "min_left_hand_to_slide_grab_m": 0.03001,
+    "idle_return_max_pos_err_m": 0.0,
+    "idle_return_max_rot_err_deg": 0.0,
+    "idle_return_by_bone": {
+      "wpn_root": {
+        "pos_err_m": 0.0,
+        "rot_err_deg": 0.0
+      },
+      "wpn_slide": {
+        "pos_err_m": 0.0,
+        "rot_err_deg": 0.0
+      },
+      "wpn_mag": {
+        "pos_err_m": 0.0,
+        "rot_err_deg": 0.0
+      },
+      "wpn_trigger": {
+        "pos_err_m": 0.0,
+        "rot_err_deg": 0.0
+      },
+      "hand_ik.L": {
+        "pos_err_m": 0.0,
+        "rot_err_deg": 0.0
+      },
+      "hand_ik.R": {
+        "pos_err_m": 0.0,
+        "rot_err_deg": 0.0
+      }
+    }
+  },
+  "renders": {
+    "width": 640,
+    "height": 360,
+    "samples": 16,
+    "clip_step": 1,
+    "contact_sheet_frames": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "clip_frames": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "total_render_sec": 7.6275,
+    "raw_frames": {
+      "1": {
+        "fps_file": "frame_0001_xray_fps.png",
+        "side_file": "frame_0001_xray_side.png",
+        "render_sec": 1.8548,
+        "sbs_file": "frame_0001_xray_sbs.png"
+      },
+      "2": {
+        "fps_file": "frame_0002_xray_fps.png",
+        "side_file": "frame_0002_xray_side.png",
+        "render_sec": 1.9832,
+        "sbs_file": "frame_0002_xray_sbs.png"
+      },
+      "3": {
+        "fps_file": "frame_0003_xray_fps.png",
+        "side_file": "frame_0003_xray_side.png",
+        "render_sec": 1.9291,
+        "sbs_file": "frame_0003_xray_sbs.png"
+      },
+      "4": {
+        "fps_file": "frame_0004_xray_fps.png",
+        "side_file": "frame_0004_xray_side.png",
+        "render_sec": 1.8472,
+        "sbs_file": "frame_0004_xray_sbs.png"
+      }
+    },
+    "outputs": {
+      "contact_sheet": "xray_contact_sheet.png",
+      "clip": "xray_clip.mp4"
+    }
+  },
+  "frames": [
+    {
+      "frame": 1,
+      "collisions": {
+        "total_overlap_pairs": 0,
+        "hand_weapon_overlap_pairs": 0,
+        "total_colliding_polygons": 0,
+        "by_mesh_poly_count": {},
+        "nonzero_pairs": {}
+      },
+      "anatomy": {
+        "finger_limit_violations": [],
+        "wrist_bend_deg": {
+          "L": 50.37,
+          "R": 51.27
+        },
+        "wrist_overbent": false
+      },
+      "mechanics": {
+        "slide_travel_m": 0.0,
+        "slide_off_axis_m": 0.0,
+        "mag_axis_disp_m": 0.0,
+        "mag_off_axis_m": 0.0,
+        "trigger_pull_deg": 0.0,
+        "recoil_pitch_deg": 0.0,
+        "wpn_root_z_delta_m": 0.0,
+        "child_of_influence": 0.0
+      },
+      "contacts": {
+        "index_to_trigger_m": 0.0421,
+        "left_hand_to_mag_m": 0.0325,
+        "left_hand_to_slide_grab_m": 0.09066
+      }
+    },
+    {
+      "frame": 2,
+      "collisions": {
+        "total_overlap_pairs": 263,
+        "hand_weapon_overlap_pairs": 231,
+        "total_colliding_polygons": 169,
+        "by_mesh_poly_count": {
+          "mesh_wpn_frame": 38,
+          "mesh_wpn_slide": 10,
+          "mesh_wpn_mag": 8,
+          "mesh_wpn_trigger": 15,
+          "mesh_hand_R": 18,
+          "mesh_hand_L": 80
+        },
+        "nonzero_pairs": {
+          "mesh_wpn_frame__mesh_hand_L": 137,
+          "mesh_wpn_slide__mesh_hand_L": 40,
+          "mesh_wpn_mag__mesh_hand_L": 18,
+          "mesh_wpn_trigger__mesh_hand_L": 36,
+          "mesh_hand_R__mesh_hand_L": 32
+        }
+      },
+      "anatomy": {
+        "finger_limit_violations": [],
+        "wrist_bend_deg": {
+          "L": 53.47,
+          "R": 51.27
+        },
+        "wrist_overbent": false
+      },
+      "mechanics": {
+        "slide_travel_m": 0.0,
+        "slide_off_axis_m": 0.0,
+        "mag_axis_disp_m": 0.0,
+        "mag_off_axis_m": 0.0,
+        "trigger_pull_deg": 0.0,
+        "recoil_pitch_deg": 0.0,
+        "wpn_root_z_delta_m": 0.0,
+        "child_of_influence": 0.0
+      },
+      "contacts": {
+        "index_to_trigger_m": 0.0421,
+        "left_hand_to_mag_m": 0.01587,
+        "left_hand_to_slide_grab_m": 0.03756
+      }
+    },
+    {
+      "frame": 3,
+      "collisions": {
+        "total_overlap_pairs": 299,
+        "hand_weapon_overlap_pairs": 251,
+        "total_colliding_polygons": 192,
+        "by_mesh_poly_count": {
+          "mesh_wpn_frame": 46,
+          "mesh_wpn_slide": 20,
+          "mesh_wpn_mag": 8,
+          "mesh_wpn_trigger": 8,
+          "mesh_hand_R": 30,
+          "mesh_hand_L": 80
+        },
+        "nonzero_pairs": {
+          "mesh_wpn_frame__mesh_hand_L": 150,
+          "mesh_wpn_slide__mesh_hand_L": 64,
+          "mesh_wpn_mag__mesh_hand_L": 29,
+          "mesh_wpn_trigger__mesh_hand_L": 8,
+          "mesh_hand_R__mesh_hand_L": 48
+        }
+      },
+      "anatomy": {
+        "finger_limit_violations": [],
+        "wrist_bend_deg": {
+          "L": 53.65,
+          "R": 51.27
+        },
+        "wrist_overbent": false
+      },
+      "mechanics": {
+        "slide_travel_m": 0.0,
+        "slide_off_axis_m": 0.0,
+        "mag_axis_disp_m": 0.0,
+        "mag_off_axis_m": 0.0,
+        "trigger_pull_deg": 0.0,
+        "recoil_pitch_deg": 0.0,
+        "wpn_root_z_delta_m": 0.0,
+        "child_of_influence": 0.0
+      },
+      "contacts": {
+        "index_to_trigger_m": 0.0421,
+        "left_hand_to_mag_m": 0.02258,
+        "left_hand_to_slide_grab_m": 0.03001
+      }
+    },
+    {
+      "frame": 4,
+      "collisions": {
+        "total_overlap_pairs": 0,
+        "hand_weapon_overlap_pairs": 0,
+        "total_colliding_polygons": 0,
+        "by_mesh_poly_count": {},
+        "nonzero_pairs": {}
+      },
+      "anatomy": {
+        "finger_limit_violations": [],
+        "wrist_bend_deg": {
+          "L": 50.37,
+          "R": 51.27
+        },
+        "wrist_overbent": false
+      },
+      "mechanics": {
+        "slide_travel_m": 0.0,
+        "slide_off_axis_m": 0.0,
+        "mag_axis_disp_m": 0.0,
+        "mag_off_axis_m": 0.0,
+        "trigger_pull_deg": 0.0,
+        "recoil_pitch_deg": 0.0,
+        "wpn_root_z_delta_m": 0.0,
+        "child_of_influence": 0.0
+      },
+      "contacts": {
+        "index_to_trigger_m": 0.0421,
+        "left_hand_to_mag_m": 0.0325,
+        "left_hand_to_slide_grab_m": 0.09066
+      }
+    }
+  ]
+}

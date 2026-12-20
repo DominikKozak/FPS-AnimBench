@@ -1,0 +1,457 @@
+#!/usr/bin/env python3
+"""Build all 3 complete pilot Harbor tasks for FPS-AnimBench.
+
+Generates self-contained Harbor task directories under `tasks/`:
+  1. `tasks/tier1_trigger_discipline` (16 frames @ 30 FPS; relaxed support hand + curled unsafe index)
+  2. `tasks/tier2_fire_and_recoil`    (24 frames @ 30 FPS; neutral FPS idle start)
+  3. `tasks/tier3_empty_reload`       (60 frames @ 30 FPS; neutral FPS idle start)
+
+Each task follows Harbor 0.30.0 (`schema_version = "1.4"`):
+  - `task.toml`       (verifier-only `${*_API_KEY:-}` templates; agent container has `no-network` & zero keys)
+  - `instruction.md`  (includes optional `/workspace/reference/` Video-Ref hook)
+  - `environment/`    (Dockerfile, pinned requirements.txt, render_preview.py, task-specific scene.blend, empty reference/)
+  - `tests/`          (test.sh, task_rubric.json, scene_manifest.json, prefilter.py, xray_render.py, vlm_judge.py)
+  - No `solution/` (oracle-free benchmark pilot).
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+from typing import Any
+
+ROOT = Path(__file__).resolve().parent.parent
+BASE_BLEND = ROOT / "environment" / "scene.blend"
+BASE_MANIFEST = ROOT / "environment" / "scene_manifest.json"
+BASE_REQ = ROOT / "environment" / "requirements.txt"
+BASE_RENDER_PREVIEW = ROOT / "environment" / "render_preview.py"
+BASE_DOCKERFILE = ROOT / "environment" / "Dockerfile"
+TASKS_ROOT = ROOT / "tasks"
+
+TEST_SCRIPTS = (
+    ROOT / "tests" / "prefilter.py",
+    ROOT / "tests" / "xray_render.py",
+    ROOT / "tests" / "vlm_judge.py",
+)
+
+TASK_SPECS: list[dict[str, Any]] = [
+    {
+        "slug": "tier1_trigger_discipline",
+        "title": "Tier 1: Trigger Discipline & Safe Two-Handed Grip",
+        "task_type": "trigger_discipline",
+        "frame_start": 1,
+        "frame_end": 16,
+        "agent_timeout_sec": 600.0,
+        "verifier_timeout_sec": 300.0,
+        "description": (
+            "Transition from a relaxed/unsafe starting grip (left hand slightly dropped, right index curled "
+            "toward the trigger guard) into a safe two-handed FPS grip with index.R straight along the frame."
+        ),
+        "keywords": ["blender", "3d-animation", "fps", "trigger-discipline", "zero-ref"],
+        "goal_md": (
+            "Animate a clean **16-frame @ 30 FPS** transition from the unsafe/relaxed starting pose on Frame 1:\n"
+            "1. Bring the left support hand (`hand_ik.L`) smoothly into a firm thumbs-forward support grip around the pistol grip/right knuckles.\n"
+            "2. Straighten the right index finger (`index_01.R` -> `index_03.R`) cleanly along the right side of the dark frame, "
+            "**completely outside the trigger guard** (`wpn_trigger` must NOT move: `trigger_pull_deg == 0`).\n"
+            "3. Hold the safe, steady two-handed grip through Frame 16 with **0 BVH mesh collisions**.\n"
+            "4. Keep all finger curls strictly around local `+X` within the existing `LIMIT_ROTATION` constraints."
+        ),
+        "rubric": {
+            "task_id": "tier1_trigger_discipline",
+            "task_type": "trigger_discipline",
+            "frame_range": [1, 16],
+            "fps": 30,
+            "criteria": {
+                "mechanics": "Transition smoothly from relaxed/unsafe start to safe two-handed grip without pulling wpn_trigger (0 deg).",
+                "contacts": "Hands cleanly wrap/support the grip without floating wildly or telekinetically moving weapon parts.",
+                "collisions": "0 BVH overlaps between hands and weapon (no red X-Ray highlights).",
+                "anatomy": "Natural finger curl angles within LOCAL limits; idle wrist ~50-51 deg is normal (overbent only >85 deg).",
+                "readability": "Clear straight index.R along the right frame outside trigger guard, clearly visible in cam_side/cam_fps and settled through F16.",
+            },
+        },
+        "custom_start": True,
+    },
+    {
+        "slug": "tier2_fire_and_recoil",
+        "title": "Tier 2: Fire, Slide Reciprocation & Recoil Recovery",
+        "task_type": "fire_and_recoil",
+        "frame_start": 1,
+        "frame_end": 24,
+        "agent_timeout_sec": 900.0,
+        "verifier_timeout_sec": 300.0,
+        "description": (
+            "Animate a 24-frame @ 30 FPS pistol shot: real index finger trigger pull, rearward slide cycle, "
+            "wrist/weapon recoil kick, and smooth return to neutral idle."
+        ),
+        "keywords": ["blender", "3d-animation", "fps", "recoil", "zero-ref"],
+        "goal_md": (
+            "Animate a crisp **24-frame @ 30 FPS** firing cycle starting and ending at the neutral idle pose:\n"
+            "1. Move/curl the right index finger (`index_01..03.R`) onto the red trigger (`socket_trigger`) and physically pull `wpn_trigger` "
+            "(positive local X, ~18°–26°). **Do NOT pull the trigger telekinetically while `index_03.R` stays parked outside the guard!**\n"
+            "2. Cycle the orange slide (`wpn_slide`) cleanly rearward (`-0.035` to `-0.045 m` along local Y) as the shot breaks.\n"
+            "3. Drive realistic upward recoil pitch (`wpn_root` + BOTH `hand_ik.R` and `hand_ik.L` moving together around the wrist so hands don't clip through the grip, ~+6° to +12° pitch).\n"
+            "4. Release `wpn_trigger`, return `wpn_slide` forward to battery, straighten `index.R` back to safe position, and settle smoothly back to the Frame 1 idle pose on Frame 24."
+        ),
+        "rubric": {
+            "task_id": "tier2_fire_and_recoil",
+            "task_type": "fire_and_recoil",
+            "frame_range": [1, 24],
+            "fps": 30,
+            "criteria": {
+                "mechanics": "Logical sequence: trigger pull -> rearward slide cycle (~35-45mm) + recoil pitch (~6-12deg) -> slide forward & trigger release -> idle return.",
+                "contacts": "CRITICAL: index_03.R MUST move to contact wpn_trigger (index_to_trigger_m <= 25mm) whenever trigger_pull_deg > 5deg! Hands must track weapon during recoil.",
+                "collisions": "Minimal/zero red X-Ray collisions across all 24 frames.",
+                "anatomy": "Natural finger curl limits and wrist bend (idle wrist ~50-51 deg is valid; flag only >85 deg).",
+                "readability": "Sharp firing kick and slide reciprocation legible in cam_fps, smooth return to idle by Frame 24.",
+            },
+        },
+        "custom_start": False,
+    },
+    {
+        "slug": "tier3_empty_reload",
+        "title": "Tier 3: Empty Magazine Reload & Slide Rack",
+        "task_type": "empty_reload",
+        "frame_start": 1,
+        "frame_end": 60,
+        "agent_timeout_sec": 1200.0,
+        "verifier_timeout_sec": 420.0,
+        "description": (
+            "Animate a full 60-frame @ 30 FPS empty pistol reload: extract the blue magazine along the 16-deg "
+            "magwell axis with hand_ik.L + ChildOf_hand_ik_L, insert a fresh magazine, rack the orange slide, and return to idle."
+        ),
+        "keywords": ["blender", "3d-animation", "fps", "reload", "zero-ref"],
+        "goal_md": (
+            "Animate a complete **60-frame @ 30 FPS** empty pistol reload starting and ending at the neutral idle pose:\n"
+            "1. Detach `hand_ik.L` and move it down to firmly grasp the blue magazine baseplate (`wpn_mag`).\n"
+            "2. Enable `ChildOf_hand_ik_L` on `wpn_mag` (use `CONSTANT` interpolation on `influence`, snap `inverse_matrix = hand_ik.L.matrix.inverted()` with zero jump) and pull the magazine cleanly **straight down along the 16° magwell axis** (`>= 0.095 m`, minimal off-axis drift).\n"
+            "3. Pause briefly with the magazine clear below the grip (fully visible in `cam_fps` and `cam_side`), then re-insert the magazine cleanly straight up back into the magwell and switch `ChildOf_hand_ik_L.influence` back to `0.0` (`CONSTANT`).\n"
+            "4. Move `hand_ik.L` up to the rear slide serrations (`socket_slide_grab`), grip and rack `wpn_slide` rearward (`-0.035` to `-0.045 m`), then release so `wpn_slide` snaps forward to battery.\n"
+            "5. Return `hand_ik.L` smoothly back to the Frame 1 two-handed idle grip by Frame 60."
+        ),
+        "rubric": {
+            "task_id": "tier3_empty_reload",
+            "task_type": "empty_reload",
+            "frame_range": [1, 60],
+            "fps": 30,
+            "criteria": {
+                "mechanics": "Ordered reload: mag extract along 16deg magwell axis (>=95mm, low off-axis error) -> mag insert -> slide rack rearward (~35-45mm) & release -> idle return.",
+                "contacts": "CRITICAL: left hand must physically hold mag during extraction/insertion (left_hand_to_mag_m <= 45mm) AND reach slide serrations during rack (left_hand_to_slide_grab_m <= 65mm).",
+                "collisions": "Minimal/zero red X-Ray overlaps between hands, grip, magwell walls, and slide.",
+                "anatomy": "Natural wrist/finger angles (idle wrist ~50-51 deg is normal; overbent only >85 deg) and clean joint limits.",
+                "readability": "Entire magazine drop, insertion, and slide rack clearly legible in cam_fps with clean return to idle on F60.",
+            },
+        },
+        "custom_start": False,
+    },
+]
+
+TASK_SCENE_PATCH_CODE = r"""
+import hashlib, json, math, sys
+from pathlib import Path
+import bmesh, bpy
+from mathutils import Euler, Matrix, Vector
+from mathutils.bvhtree import BVHTree
+
+argv = sys.argv[sys.argv.index("--") + 1:]
+base_blend = Path(argv[0])
+base_manifest = Path(argv[1])
+out_blend = Path(argv[2])
+out_manifest = Path(argv[3])
+f_start = int(argv[4])
+f_end = int(argv[5])
+custom_start = argv[6] == "1"
+
+bpy.ops.wm.open_mainfile(filepath=str(base_blend))
+scene = bpy.context.scene
+rig = bpy.data.objects["FPS_Rig"]
+manifest = json.loads(base_manifest.read_text(encoding="utf-8"))
+
+scene.frame_start = f_start
+scene.frame_end = f_end
+scene.frame_set(f_start)
+
+if custom_start:
+    # Tier 1 starting pose: relaxed dropped left hand + right index curled forward near trigger guard (0 collisions!)
+    pb = rig.pose.bones
+    M_rest_l = rig.data.bones["hand_ik.L"].matrix_local.copy()
+    pb["hand_ik.L"].matrix = Matrix.Translation((-0.035, -0.020, -0.052)) @ M_rest_l
+    for fn in ("index", "middle", "ring", "pinky"):
+        pb[f"{fn}_01.L"].rotation_euler = Euler((math.radians(26.0), 0.0, 0.0), "XYZ")
+        pb[f"{fn}_02.L"].rotation_euler = Euler((math.radians(22.0), 0.0, 0.0), "XYZ")
+        pb[f"{fn}_03.L"].rotation_euler = Euler((math.radians(12.0), 0.0, 0.0), "XYZ")
+    # Dip index.R downward & slightly curled alongside trigger guard (strictly inside LOCAL limits, 0 BVH overlap!)
+    pb["index_01.R"].rotation_euler = Euler((math.radians(4.0), 0.0, math.radians(12.0)), "XYZ")
+    pb["index_02.R"].rotation_euler = Euler((math.radians(4.0), 0.0, 0.0), "XYZ")
+    pb["index_03.R"].rotation_euler = Euler((math.radians(2.0), 0.0, 0.0), "XYZ")
+    bpy.context.view_layer.update()
+
+# Verify Frame 1 starting pose has strictly 0 BVH collisions
+names = ["mesh_wpn_frame", "mesh_wpn_slide", "mesh_wpn_mag", "mesh_wpn_trigger", "mesh_hand_R", "mesh_hand_L"]
+deps = bpy.context.evaluated_depsgraph_get()
+bvhs = {}
+for mn in names:
+    eo = bpy.data.objects[mn].evaluated_get(deps)
+    m = eo.to_mesh()
+    bm = bmesh.new()
+    bm.from_mesh(m)
+    bmesh.ops.transform(bm, matrix=eo.matrix_world, verts=bm.verts)
+    bvhs[mn] = BVHTree.FromBMesh(bm)
+    bm.free()
+    eo.to_mesh_clear()
+
+total_cols = 0
+for i in range(len(names)):
+    for j in range(i + 1, len(names)):
+        hits = len(bvhs[names[i]].overlap(bvhs[names[j]]))
+        if hits > 0:
+            print(f"START_POSE_COLLISION {names[i]}__{names[j]}: {hits}")
+        total_cols += hits
+
+if total_cols != 0:
+    raise RuntimeError(f"Task starting pose has {total_cols} BVH collision(s)!")
+
+# Refresh manifest animation range + idle_rot_xyz_deg
+manifest["animation"]["frame_start"] = f_start
+manifest["animation"]["frame_end"] = f_end
+manifest["animation"]["frame_current"] = f_start
+for bname, binfo in manifest["bones"].items():
+    pb = rig.pose.bones[bname]
+    binfo["idle_rot_xyz_deg"] = [round(math.degrees(float(a)), 3) for a in pb.rotation_euler]
+manifest["idle_total_collisions"] = 0
+
+out_blend.parent.mkdir(parents=True, exist_ok=True)
+bpy.ops.wm.save_as_mainfile(filepath=str(out_blend))
+out_manifest.parent.mkdir(parents=True, exist_ok=True)
+with open(out_manifest, "w", encoding="utf-8", newline="\n") as fh:
+    fh.write(json.dumps(manifest, indent=2, allow_nan=False) + "\n")
+print(f"TASK_SCENE_OK {out_blend.name} frames={f_start}..{f_end} cols=0")
+"""
+
+
+def write_lf(path: Path, text: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    content = text.replace("\r\n", "\n")
+    if not content.endswith("\n"):
+        content += "\n"
+    with open(path, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write(content)
+
+
+def render_task_dockerfile() -> str:
+    # Reuse root environment/Dockerfile verbatim for BuildKit cache hit, adding scene.blend + empty /workspace/reference
+    base = BASE_DOCKERFILE.read_text(encoding="utf-8").replace("\r\n", "\n").rstrip("\n")
+    extra = (
+        "\n\nRUN mkdir -p /workspace/reference\n"
+        "COPY scene.blend /workspace/scene.blend\n"
+    )
+    return base + extra + "\n"
+
+
+def render_task_toml(spec: dict[str, Any]) -> str:
+    kw_str = ", ".join(f'"{k}"' for k in spec["keywords"])
+    return f'''schema_version = "1.4"
+
+[task]
+name = "fps-animbench/{spec['slug']}"
+version = "0.1.0"
+description = "{spec['description']}"
+keywords = [{kw_str}]
+
+[agent]
+timeout_sec = {spec['agent_timeout_sec']}
+
+[environment]
+network_mode = "no-network"
+cpus = 2
+memory_mb = 4096
+storage_mb = 10240
+
+[verifier]
+environment_mode = "separate"
+timeout_sec = {spec['verifier_timeout_sec']}
+network_mode = "public"
+
+[verifier.environment]
+network_mode = "public"
+cpus = 2
+memory_mb = 4096
+storage_mb = 10240
+
+[verifier.env]
+GEMINI_API_KEY = "${{GEMINI_API_KEY:-}}"
+OPENAI_API_KEY = "${{OPENAI_API_KEY:-}}"
+VLM_API_KEY = "${{VLM_API_KEY:-}}"
+VLM_API_BASE = "${{VLM_API_BASE:-}}"
+VLM_PROVIDER = "${{VLM_PROVIDER:-auto}}"
+VLM_MODEL = "${{VLM_MODEL:-}}"
+VLM_DRY_RUN = "${{VLM_DRY_RUN:-0}}"
+
+[[artifacts]]
+source = "/workspace/scene.blend"
+'''
+
+
+def render_instruction_md(spec: dict[str, Any], has_reference: bool) -> str:
+    ref_section = (
+        "## Optional Reference Video\n"
+        "Reference media is provided inside `/workspace/reference/`. Match the timing, staging, and key mechanical beats closely while keeping zero collisions and anatomical joint angles.\n"
+        if has_reference
+        else "## Reference Track (Optional Video-Ref Hook)\n"
+        "This is a **Zero-Ref** pilot task: `/workspace/reference/` is intentionally empty (no reference video supplied). "
+        "If a future benchmark run mounts reference frames or videos into `/workspace/reference/`, consult them for timing and posing.\n"
+    )
+    child_of_tip = (
+        "- **ChildOf tip:** `ChildOf_hand_ik_L.inverse_matrix` is not keyframeable. For single-grab reloads, snap `hand_ik.L` to the mag baseplate, set `inverse_matrix = hand_ik.L.matrix.inverted()`, and use **`CONSTANT` interpolation** on `influence`.\n"
+        if spec["task_type"] == "empty_reload"
+        else ""
+    )
+    return f"""# {spec['title']}
+
+Edit `/workspace/scene.blend` in headless Blender 4.5 LTS and save your animated result back to **`/workspace/scene.blend`** (overwrite in place).
+
+## Objective ({spec['frame_start']}–{spec['frame_end']} @ 30 FPS)
+{spec['goal_md']}
+
+{ref_section}
+## Rig & Scene Contract (Enforced by Anti-Cheat Verifier)
+- **Armature:** `FPS_Rig` (scale `(1, 1, 1)`, locked).
+  - Weapon bones: `wpn_root` → `wpn_slide` (local Y `[-0.045, 0.0]`), `wpn_mag` (has pre-rigged `ChildOf_hand_ik_L` targeting `hand_ik.L` in `POSE/POSE` space), `wpn_trigger` (local X `[0°, 28°]`).
+  - Hand control bones: `hand_ik.R`, `hand_ik.L` (plus auto-tracked `forearm.R/L`).
+  - Finger bones (30 total): `thumb/index/middle/ring/pinky_01..03.L/R`. All bend **inward toward the palm with positive local `+X` rotation** within their `LOCAL LIMIT_ROTATION` constraints (`*_02`/`*_03` lock Y and Z; `*_01` allows small realistic Z splay).
+- **Hidden Reference Sockets** (bone-parented Empties): `socket_trigger`, `socket_grip`, `socket_mag_well`, `socket_slide_grab`.
+- **DO NOT** modify mesh geometry/vertex groups, remove/mute/alter constraints or locks, add modifiers or shape keys, scale bones or objects, hide meshes/materials, move `cam_fps`/`cam_side`, or change `frame_start`/`frame_end`/`fps`.
+{child_of_tip}
+## Self-Preview Command
+Before finishing, inspect your animation with dual-camera (`cam_fps` + `cam_side`) CPU renders:
+```bash
+python3 /workspace/render_preview.py --blend /workspace/scene.blend --start {spec['frame_start']} --end {spec['frame_end']} --step 2 --out-dir /workspace/preview
+```
+"""
+
+
+def render_test_sh() -> str:
+    return r"""#!/usr/bin/env bash
+set -euo pipefail
+
+TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+CANDIDATE_BLEND="${CANDIDATE_BLEND:-/workspace/scene.blend}"
+OUT_DIR="${VERIFIER_OUT_DIR:-/logs/verifier}"
+REFERENCE_DIR="${REFERENCE_DIR:-/workspace/reference}"
+
+mkdir -p "${OUT_DIR}"
+
+# Stage 1: Deterministic anti-cheat pre-filter (dynamic frame range from task manifest)
+if ! python3 "${TESTS_DIR}/prefilter.py" \
+    --blend "${CANDIDATE_BLEND}" \
+    --manifest "${TESTS_DIR}/scene_manifest.json" \
+    --out-dir "${OUT_DIR}" \
+    --write-fail-reward; then
+    echo "[verifier] Prefilter rejected submission; reward.json=0.0 written, skipping X-Ray & VLM."
+    exit 0
+fi
+
+# Stage 2: Clean baked GLB export + BVH telemetry + Red X-Ray renders
+python3 "${TESTS_DIR}/xray_render.py" \
+    --blend "${CANDIDATE_BLEND}" \
+    --manifest "${TESTS_DIR}/scene_manifest.json" \
+    --out-dir "${OUT_DIR}" \
+    --samples "${XRAY_SAMPLES:-16}"
+
+# Stage 3: Structured VLM Judge (API keys exist strictly in verifier runtime env)
+VLM_ARGS=(
+    --telemetry "${OUT_DIR}/telemetry.json"
+    --contact-sheet "${OUT_DIR}/xray_contact_sheet.png"
+    --rubric "${TESTS_DIR}/task_rubric.json"
+    --out-dir "${OUT_DIR}"
+)
+if [[ -d "${REFERENCE_DIR}" ]]; then
+    VLM_ARGS+=(--reference-dir "${REFERENCE_DIR}")
+fi
+if [[ "${VLM_DRY_RUN:-0}" == "1" || "${VLM_DRY_RUN:-0}" == "true" ]]; then
+    VLM_ARGS+=(--dry-run)
+fi
+
+python3 "${TESTS_DIR}/vlm_judge.py" "${VLM_ARGS[@]}"
+"""
+
+
+def resolve_blender_bin() -> str:
+    on_path = shutil.which("blender")
+    if on_path:
+        return on_path
+    win_default = Path(r"C:\Program Files\Blender Foundation\Blender 4.5\blender.exe")
+    if win_default.is_file():
+        return str(win_default)
+    raise FileNotFoundError("Blender 4.5 executable not found.")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Build 3 pilot Harbor tasks for FPS-AnimBench.")
+    parser.add_argument("--reference-dir", type=str, default=None, help="Optional media dir to copy into task /workspace/reference/.")
+    args = parser.parse_args()
+
+    blender_bin = resolve_blender_bin()
+    dockerfile_text = render_task_dockerfile()
+    test_sh_text = render_test_sh()
+    has_ref = bool(args.reference_dir and Path(args.reference_dir).is_dir())
+
+    for spec in TASK_SPECS:
+        tdir = TASKS_ROOT / spec["slug"]
+        env_dir = tdir / "environment"
+        tests_dir = tdir / "tests"
+        if tdir.exists():
+            shutil.rmtree(tdir)
+        env_dir.mkdir(parents=True, exist_ok=True)
+        tests_dir.mkdir(parents=True, exist_ok=True)
+
+        # environment/ (ZERO tests/, ZERO scene_manifest.json, ZERO API keys)
+        write_lf(env_dir / "Dockerfile", dockerfile_text)
+        shutil.copyfile(BASE_REQ, env_dir / "requirements.txt")
+        shutil.copyfile(BASE_RENDER_PREVIEW, env_dir / "render_preview.py")
+        if has_ref:
+            ref_dst = env_dir / "reference"
+            shutil.copytree(args.reference_dir, ref_dst)
+
+        # Build task-specific scene.blend + tests/scene_manifest.json
+        subprocess.run(
+            [
+                blender_bin,
+                "-b",
+                "--factory-startup",
+                "--python-exit-code",
+                "1",
+                "--python-expr",
+                TASK_SCENE_PATCH_CODE,
+                "--",
+                str(BASE_BLEND),
+                str(BASE_MANIFEST),
+                str(env_dir / "scene.blend"),
+                str(tests_dir / "scene_manifest.json"),
+                str(spec["frame_start"]),
+                str(spec["frame_end"]),
+                "1" if spec["custom_start"] else "0",
+            ],
+            check=True,
+        )
+
+        # tests/
+        write_lf(tests_dir / "test.sh", test_sh_text)
+        write_lf(tests_dir / "task_rubric.json", json.dumps(spec["rubric"], indent=2, allow_nan=False))
+        for src in TEST_SCRIPTS:
+            shutil.copyfile(src, tests_dir / src.name)
+
+        # task.toml + instruction.md
+        write_lf(tdir / "task.toml", render_task_toml(spec))
+        write_lf(tdir / "instruction.md", render_instruction_md(spec, has_ref))
+
+        print(f"[build_tasks] Built {tdir.relative_to(ROOT)} (frames {spec['frame_start']}..{spec['frame_end']})")
+
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

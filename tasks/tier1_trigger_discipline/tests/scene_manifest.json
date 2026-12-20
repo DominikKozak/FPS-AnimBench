@@ -1,0 +1,3944 @@
+{
+  "schema": "fps_animbench_scene_manifest_v2",
+  "blender_version": "4.5.10 LTS",
+  "animation": {
+    "frame_start": 1,
+    "frame_end": 16,
+    "frame_current": 1,
+    "fps": 30,
+    "resolution_x": 640,
+    "resolution_y": 360
+  },
+  "units": {
+    "system": "METRIC",
+    "scale_length": 1.0,
+    "pistol_length_m": 0.20277,
+    "mag_length_m": 0.106,
+    "mag_axis_world": [
+      0.0,
+      -0.275637,
+      -0.961262
+    ],
+    "mag_rake_deg": 16.0
+  },
+  "armature": "FPS_Rig",
+  "armature_matrix_world": [
+    [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    [
+      0.0,
+      1.0,
+      0.0,
+      0.0
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.0
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "child_of_contract": {
+    "bone": "wpn_mag",
+    "constraint": "ChildOf_hand_ik_L",
+    "target_bone": "hand_ik.L",
+    "space": "POSE/POSE",
+    "note": "inverse_matrix is not keyframeable in Blender. For single-grab reloads, snap hand_ik.L to mag baseplate, update inverse_matrix = hand_ik.L.matrix.inverted(), and use CONSTANT interpolation on influence. For multi-stage reloads (drop old + grab fresh), bake per-frame transforms to wpn_mag. Always export glTF with export_bake_animation=True and export_force_sampling=True."
+  },
+  "materials": {
+    "Mat_Wpn_Frame": {
+      "base_color_hex": "#23272F",
+      "roughness": 0.76,
+      "metallic": 0.1,
+      "specular_ior_level": 0.18
+    },
+    "Mat_Wpn_Barrel": {
+      "base_color_hex": "#5B6370",
+      "roughness": 0.52,
+      "metallic": 0.55,
+      "specular_ior_level": 0.25
+    },
+    "Mat_Wpn_Slide": {
+      "base_color_hex": "#E86418",
+      "roughness": 0.74,
+      "metallic": 0.05,
+      "specular_ior_level": 0.16
+    },
+    "Mat_Wpn_Sight": {
+      "base_color_hex": "#D8DCE3",
+      "roughness": 0.84,
+      "metallic": 0.0,
+      "specular_ior_level": 0.12
+    },
+    "Mat_Wpn_Mag": {
+      "base_color_hex": "#1E6EEB",
+      "roughness": 0.64,
+      "metallic": 0.05,
+      "specular_ior_level": 0.2
+    },
+    "Mat_Wpn_Trigger": {
+      "base_color_hex": "#DC2626",
+      "roughness": 0.58,
+      "metallic": 0.05,
+      "specular_ior_level": 0.2
+    },
+    "Mat_Hand_R_Palm": {
+      "base_color_hex": "#5E6454",
+      "roughness": 0.8,
+      "metallic": 0.0,
+      "specular_ior_level": 0.14
+    },
+    "Mat_Hand_R_Mid": {
+      "base_color_hex": "#7A836E",
+      "roughness": 0.78,
+      "metallic": 0.0,
+      "specular_ior_level": 0.15
+    },
+    "Mat_Hand_R_Tip": {
+      "base_color_hex": "#ADB296",
+      "roughness": 0.76,
+      "metallic": 0.0,
+      "specular_ior_level": 0.15
+    },
+    "Mat_Hand_R_Cuff": {
+      "base_color_hex": "#8A8172",
+      "roughness": 0.82,
+      "metallic": 0.0,
+      "specular_ior_level": 0.12
+    },
+    "Mat_Hand_L_Palm": {
+      "base_color_hex": "#3A4F63",
+      "roughness": 0.8,
+      "metallic": 0.0,
+      "specular_ior_level": 0.14
+    },
+    "Mat_Hand_L_Mid": {
+      "base_color_hex": "#567999",
+      "roughness": 0.78,
+      "metallic": 0.0,
+      "specular_ior_level": 0.15
+    },
+    "Mat_Hand_L_Tip": {
+      "base_color_hex": "#8AB4D6",
+      "roughness": 0.76,
+      "metallic": 0.0,
+      "specular_ior_level": 0.15
+    },
+    "Mat_Hand_L_Cuff": {
+      "base_color_hex": "#6F87A3",
+      "roughness": 0.82,
+      "metallic": 0.0,
+      "specular_ior_level": 0.12
+    },
+    "Mat_Studio_Floor": {
+      "base_color_hex": "#4B5563",
+      "roughness": 0.92,
+      "metallic": 0.0,
+      "specular_ior_level": 0.1
+    },
+    "Mat_Studio_Grid": {
+      "base_color_hex": "#3B4452",
+      "roughness": 0.92,
+      "metallic": 0.0,
+      "specular_ior_level": 0.1
+    }
+  },
+  "meshes": {
+    "mesh_wpn_frame": {
+      "vertex_count": 128,
+      "polygon_count": 116,
+      "vertices_sha256": "b6170b79f46bb5b59ced487a4d5bcdf172f5b739a154c3b9d7b3a0efbf1ee85e",
+      "vg_weights_sha256": "83a85fa47af7dbd0ea7bdee70b1ef30f07d9e67744143db8d98406c17710e49d",
+      "materials": [
+        "Mat_Wpn_Frame",
+        "Mat_Wpn_Barrel"
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "lock_scale": [
+        true,
+        true,
+        true
+      ]
+    },
+    "mesh_wpn_slide": {
+      "vertex_count": 208,
+      "polygon_count": 204,
+      "vertices_sha256": "782b402696646b1a4108b3227b0d2b4fcb923c3743fbf20b923d7d3c9b0861e8",
+      "vg_weights_sha256": "03a2c7756043da30efde7d004550a7bf12bdec8bd8e1209aa8ac59681327d2d3",
+      "materials": [
+        "Mat_Wpn_Slide",
+        "Mat_Wpn_Sight"
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "lock_scale": [
+        true,
+        true,
+        true
+      ]
+    },
+    "mesh_wpn_mag": {
+      "vertex_count": 48,
+      "polygon_count": 52,
+      "vertices_sha256": "9547d14abc92b4ef9666019a7500f86e24fb7c91bd8c0ad69d2cbf717e734bd2",
+      "vg_weights_sha256": "ee761fd89945189477a1ac3320dd3f2ab5b306a0bbe3dfa35c440b15a48b6f05",
+      "materials": [
+        "Mat_Wpn_Mag"
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "lock_scale": [
+        true,
+        true,
+        true
+      ]
+    },
+    "mesh_wpn_trigger": {
+      "vertex_count": 24,
+      "polygon_count": 26,
+      "vertices_sha256": "49ed495cda98081f2f8c76aefb34f9f9132ad116938d6aa67325f8a813273af3",
+      "vg_weights_sha256": "0c03eb4fa5da33d9209d383b9e1cf13540e9818f8e68d6b76ea412d28a1ba76a",
+      "materials": [
+        "Mat_Wpn_Trigger"
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "lock_scale": [
+        true,
+        true,
+        true
+      ]
+    },
+    "mesh_hand_R": {
+      "vertex_count": 512,
+      "polygon_count": 538,
+      "vertices_sha256": "3ddf116c93e5e9d9186b0a436ec6a9a40bdc414610a0354c86dc1ddaf568c0fd",
+      "vg_weights_sha256": "6976e1bf46190a39af86a72aa86d315965b17a19679f0e4090c69e5e36bcf4d7",
+      "materials": [
+        "Mat_Hand_R_Palm",
+        "Mat_Hand_R_Mid",
+        "Mat_Hand_R_Tip",
+        "Mat_Hand_R_Cuff"
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "lock_scale": [
+        true,
+        true,
+        true
+      ]
+    },
+    "mesh_hand_L": {
+      "vertex_count": 488,
+      "polygon_count": 512,
+      "vertices_sha256": "ebca99b299b065740d35da9d6e13c871352f2cc12e4fd9258b16c4521486db41",
+      "vg_weights_sha256": "b321d9354afd56e2dc5c0798b91efdf38e7c38858458dcb60f916b8586ab6f99",
+      "materials": [
+        "Mat_Hand_L_Palm",
+        "Mat_Hand_L_Mid",
+        "Mat_Hand_L_Tip",
+        "Mat_Hand_L_Cuff"
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "lock_scale": [
+        true,
+        true,
+        true
+      ]
+    }
+  },
+  "bone_count": 40,
+  "bones": {
+    "wpn_root": {
+      "parent": null,
+      "use_deform": true,
+      "use_connect": false,
+      "length": 0.12,
+      "true_roll_rad": 0.0,
+      "head_rest": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "tail_rest": [
+        0.0,
+        0.12,
+        0.0
+      ],
+      "matrix_local": [
+        [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "rotation_mode": "XYZ",
+      "lock_location": [
+        false,
+        false,
+        false
+      ],
+      "lock_rotation": [
+        false,
+        false,
+        false
+      ],
+      "lock_scale": [
+        true,
+        true,
+        true
+      ],
+      "idle_rot_xyz_deg": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "constraints": []
+    },
+    "wpn_slide": {
+      "parent": "wpn_root",
+      "use_deform": true,
+      "use_connect": false,
+      "length": 0.08,
+      "true_roll_rad": 0.0,
+      "head_rest": [
+        0.0,
+        0.04,
+        0.038
+      ],
+      "tail_rest": [
+        0.0,
+        0.12,
+        0.038
+      ],
+      "matrix_local": [
+        [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0,
+          0.04
+        ],
+        [
+          0.0,
+          0.0,
+          1.0,
+          0.038
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "rotation_mode": "XYZ",
+      "lock_location": [
+        true,
+        false,
+        true
+      ],
+      "lock_rotation": [
+        true,
+        true,
+        true
+      ],
+      "lock_scale": [
+        true,
+        true,
+        true
+      ],
+      "idle_rot_xyz_deg": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "constraints": [
+        {
+          "name": "Limit_Slide_Travel",
+          "type": "LIMIT_LOCATION",
+          "owner_space": "LOCAL",
+          "influence": 1.0,
+          "use_transform_limit": true,
+          "limits_m": {
+            "x": [
+              0.0,
+              0.0
+            ],
+            "y": [
+              -0.045,
+              0.0
+            ],
+            "z": [
+              0.0,
+              0.0
+            ]
+          }
+        }
+      ]
+    },
+    "wpn_mag": {
+      "parent": "wpn_root",
+      "use_deform": true,
+      "use_connect": false,
+      "length": 0.106,
+      "true_roll_rad": 0.0,
+      "head_rest": [
+        0.0,
+        -0.01886,
+        -0.01146
+      ],
+      "tail_rest": [
+        0.0,
+        -0.04808,
+        -0.11335
+      ],
+      "matrix_local": [
+        [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          -0.0,
+          -0.275637,
+          0.961262,
+          -0.018859
+        ],
+        [
+          0.0,
+          -0.961262,
+          -0.275638,
+          -0.011458
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "rotation_mode": "XYZ",
+      "lock_location": [
+        false,
+        false,
+        false
+      ],
+      "lock_rotation": [
+        false,
+        false,
+        false
+      ],
+      "lock_scale": [
+        true,
+        true,
+        true
+      ],
+      "idle_rot_xyz_deg": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "constraints": [
+        {
+          "name": "ChildOf_hand_ik_L",
+          "type": "CHILD_OF",
+          "owner_space": "POSE",
+          "influence": 0.0,
+          "target": "FPS_Rig",
+          "subtarget": "hand_ik.L",
+          "target_space": "POSE",
+          "use_scale": [
+            false,
+            false,
+            false
+          ]
+        }
+      ]
+    },
+    "wpn_trigger": {
+      "parent": "wpn_root",
+      "use_deform": true,
+      "use_connect": false,
+      "length": 0.02,
+      "true_roll_rad": 3.141593,
+      "head_rest": [
+        0.0,
+        0.045,
+        -0.002
+      ],
+      "tail_rest": [
+        0.0,
+        0.045,
+        -0.022
+      ],
+      "matrix_local": [
+        [
+          -1.0,
+          0.0,
+          -0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          -1.0,
+          0.045
+        ],
+        [
+          0.0,
+          -1.0,
+          0.0,
+          -0.002
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "rotation_mode": "XYZ",
+      "lock_location": [
+        true,
+        true,
+        true
+      ],
+      "lock_rotation": [
+        false,
+        true,
+        true
+      ],
+      "lock_scale": [
+        true,
+        true,
+        true
+      ],
+      "idle_rot_xyz_deg": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "constraints": [
+        {
+          "name": "Limit_Trigger_Pull",
+          "type": "LIMIT_ROTATION",
+          "owner_space": "LOCAL",
+          "influence": 1.0,
+          "use_transform_limit": true,
+          "limits_rad": {
+            "x": [
+              0.0,
+              0.488692
+            ],
+            "y": [
+              0.0,
+              0.0
+            ],
+            "z": [
+              0.0,
+              0.0
+            ]
+          }
+        }
+      ]
+    },
+    "hand_ik.R": {
+      "parent": null,
+      "use_deform": true,
+      "use_connect": false,
+      "length": 0.044,
+      "true_roll_rad": -1.570796,
+      "head_rest": [
+        0.03,
+        -0.06778,
+        -0.03696
+      ],
+      "tail_rest": [
+        0.03,
+        -0.02549,
+        -0.04909
+      ],
+      "matrix_local": [
+        [
+          0.0,
+          0.0,
+          -1.0,
+          0.03
+        ],
+        [
+          0.275637,
+          0.961262,
+          0.0,
+          -0.067784
+        ],
+        [
+          0.961262,
+          -0.275637,
+          0.0,
+          -0.03696
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "rotation_mode": "XYZ",
+      "lock_location": [
+        false,
+        false,
+        false
+      ],
+      "lock_rotation": [
+        false,
+        false,
+        false
+      ],
+      "lock_scale": [
+        true,
+        true,
+        true
+      ],
+      "idle_rot_xyz_deg": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "constraints": []
+    },
+    "forearm.R": {
+      "parent": "hand_ik.R",
+      "use_deform": true,
+      "use_connect": false,
+      "length": 0.27,
+      "true_roll_rad": 1.564467,
+      "head_rest": [
+        0.03496,
+        -0.07719,
+        -0.04252
+      ],
+      "tail_rest": [
+        0.14651,
+        -0.28881,
+        -0.16772
+      ],
+      "matrix_local": [
+        [
+          -0.884624,
+          0.413142,
+          0.216224,
+          0.034958
+        ],
+        [
+          -0.466304,
+          -0.783771,
+          -0.410199,
+          -0.077189
+        ],
+        [
+          -0.0,
+          -0.463699,
+          0.885993,
+          -0.042524
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "rotation_mode": "XYZ",
+      "lock_location": [
+        true,
+        true,
+        true
+      ],
+      "lock_rotation": [
+        false,
+        false,
+        false
+      ],
+      "lock_scale": [
+        true,
+        true,
+        true
+      ],
+      "idle_rot_xyz_deg": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "constraints": [
+        {
+          "name": "Track_Elbow_R",
+          "type": "DAMPED_TRACK",
+          "owner_space": "WORLD",
+          "influence": 1.0,
+          "target": "FPS_Rig",
+          "subtarget": "elbow_anchor.R",
+          "track_axis": "TRACK_Y"
+        }
+      ]
+    },
+    "thumb_01.R": {
+      "parent": "hand_ik.R",
+      "use_deform": true,
+      "use_connect": false,
+      "length": 0.022,
+      "true_roll_rad": -1.570796,
+      "head_rest": [
+        0.0305,
+        -0.03685,
+        -0.01254
+      ],
+      "tail_rest": [
+        0.0305,
+        -0.01617,
+        -0.00506
+      ],
+      "matrix_local": [
+        [
+          0.0,
+          0.0,
+          -1.0,
+          0.0305
+        ],
+        [
+          -0.340136,
+          0.940376,
+          -0.0,
+          -0.036854
+        ],
+        [
+          0.940376,
+          0.340136,
+          0.0,
+          -0.012539
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "rotation_mode": "XYZ",
+      "lock_location": [
+        true,
+        true,
+        true
+      ],
+      "lock_rotation": [
+        false,
+        true,
+        false
+      ],
+      "lock_scale": [
+        true,
+        true,
+        true
+      ],
+      "idle_rot_xyz_deg": [
+        3.0,
+        0.0,
+        0.0
+      ],
+      "constraints": [
+        {
+          "name": "Limit_Finger_Curl",
+          "type": "LIMIT_ROTATION",
+          "owner_space": "LOCAL",
+          "influence": 1.0,
+          "use_transform_limit": true,
+          "limits_rad": {
+            "x": [
+              -0.261799,
+              1.134464
+            ],
+            "y": [
+              0.0,
+              0.0
+            ],
+            "z": [
+              -0.436332,
+              0.436332
+            ]
+          }
+        }
+      ]
+    },
+    "thumb_02.R": {
+      "parent": "thumb_01.R",
+      "use_deform": true,
+      "use_connect": true,
+      "length": 0.019,
+      "true_roll_rad": -1.570796,
+      "head_rest": [
+        0.0305,
+        -0.01617,
+        -0.00506
+      ],
+      "tail_rest": [
+        0.0305,
+        0.0017,
+        0.00141
+      ],
+      "matrix_local": [
+        [
+          0.0,
+          -0.0,
+          -1.0,
+          0.0305
+        ],
+        [
+          -0.340136,
+          0.940376,
+          -0.0,
+          -0.016166
+        ],
+        [
+          0.940376,
+          0.340136,
+          0.0,
+          -0.005056
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "rotation_mode": "XYZ",
+      "lock_location": [
+        true,
+        true,
+        true
+      ],
+      "lock_rotation": [
+        false,
+        true,
+        true
+      ],
+      "lock_scale": [
+        true,
+        true,
+        true
+      ],
+      "idle_rot_xyz_deg": [
+        2.0,
+        0.0,
+        0.0
+      ],
+      "constraints": [
+        {
+          "name": "Limit_Finger_Curl",
+          "type": "LIMIT_ROTATION",
+          "owner_space": "LOCAL",
+          "influence": 1.0,
+          "use_transform_limit": true,
+          "limits_rad": {
+            "x": [
+              -0.087266,
+              1.308997
+            ],
+            "y": [
+              0.0,
+              0.0
+            ],
+            "z": [
+              -0.0,
+              0.0
+            ]
+          }
+        }
+      ]
+    },
+    "thumb_03.R": {
+      "parent": "thumb_02.R",
+      "use_deform": true,
+      "use_connect": true,
+      "length": 0.015,
+      "true_roll_rad": -1.570796,
+      "head_rest": [
+        0.0305,
+        0.0017,
+        0.00141
+      ],
+      "tail_rest": [
+        0.0305,
+        0.01581,
+        0.00651
+      ],
+      "matrix_local": [
+        [
+          0.0,
+          0.0,
+          -1.0,
+          0.0305
+        ],
+        [
+          -0.340136,
+          0.940376,
+          -0.0,
+          0.001701
+        ],
+        [
+          0.940376,
+          0.340136,
+          0.0,
+          0.001406
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "rotation_mode": "XYZ",
+      "lock_location": [
+        true,
+        true,
+        true
+      ],
+      "lock_rotation": [
+        false,
+        true,
+        true
+      ],
+      "lock_scale": [
+        true,
+        true,
+        true
+      ],
+      "idle_rot_xyz_deg": [
+        2.0,
+        0.0,
+        0.0
+      ],
+      "constraints": [
+        {
+          "name": "Limit_Finger_Curl",
+          "type": "LIMIT_ROTATION",
+          "owner_space": "LOCAL",
+          "influence": 1.0,
+          "use_transform_limit": true,
+          "limits_rad": {
+            "x": [
+              -0.087266,
+              1.396263
+            ],
+            "y": [
+              0.0,
+              0.0
+            ],
+            "z": [
+              -0.0,
+              0.0
+            ]
+          }
+        }
+      ]
+    },
+    "index_01.R": {
+      "parent": "hand_ik.R",
+      "use_deform": true,
+      "use_connect": false,
+      "length": 0.03,
+      "true_roll_rad": -1.570796,
+      "head_rest": [
+        0.0235,
+        0.012,
+        -0.006
+      ],
+      "tail_rest": [
+        0.0235,
+        0.042,
+        -0.006
+      ],
+      "matrix_local": [
+        [
+          0.0,
+          0.0,
+          -1.0,
+          0.0235
+        ],
+        [
+          0.0,
+          1.0,
+          0.0,
+          0.012
+        ],
+        [
+          1.0,
+          0.0,
+          0.0,
+          -0.006
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "rotation_mode": "XYZ",
+      "lock_location": [
+        true,
+        true,
+        true
+      ],
+      "lock_rotation": [
+        false,
+        true,
+        false
+      ],
+      "lock_scale": [
+        true,
+        true,
+        true
+      ],
+      "idle_rot_xyz_deg": [
+        4.0,
+        0.0,
+        12.0
+      ],
+      "constraints": [
+        {
+          "name": "Limit_Finger_Curl",
+          "type": "LIMIT_ROTATION",
+          "owner_space": "LOCAL",
+          "influence": 1.0,
+          "use_transform_limit": true,
+          "limits_rad": {
+            "x": [
+              -0.174533,
+              1.658063
+            ],
+            "y": [
+              0.0,
+              0.0
+            ],
+            "z": [
+              -0.20944,
+              0.20944
+            ]
+          }
+        }
+      ]
+    },
+    "index_02.R": {
+      "parent": "index_01.R",
+      "use_deform": true,
+      "use_connect": true,
+      "length": 0.022,
+      "true_roll_rad": -1.570796,
+      "head_rest": [
+        0.0235,
+        0.042,
+        -0.006
+      ],
+      "tail_rest": [
+        0.0235,
+        0.064,
+        -0.006
+      ],
+      "matrix_local": [
+        [
+          0.0,
+          0.0,
+          -1.0,
+          0.0235
+        ],
+        [
+          0.0,
+          1.0,
+          0.0,
+          0.042
+        ],
+        [
+          1.0,
+          0.0,
+          0.0,
+          -0.006
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "rotation_mode": "XYZ",
+      "lock_location": [
+        true,
+        true,
+        true
+      ],
+      "lock_rotation": [
+        false,
+        true,
+        true
+      ],
+      "lock_scale": [
+        true,
+        true,
+        true
+      ],
+      "idle_rot_xyz_deg": [
+        4.0,
+        0.0,
+        0.0
+      ],
+      "constraints": [
+        {
+          "name": "Limit_Finger_Curl",
+          "type": "LIMIT_ROTATION",
+          "owner_space": "LOCAL",
+          "influence": 1.0,
+          "use_transform_limit": true,
+          "limits_rad": {
+            "x": [
+              0.0,
+              1.832596
+            ],
+            "y": [
+              0.0,
+              0.0
+            ],
+            "z": [
+              -0.0,
+              0.0
+            ]
+          }
+        }
+      ]
+    },
+    "index_03.R": {
+      "parent": "index_02.R",
+      "use_deform": true,
+      "use_connect": true,
+      "length": 0.017,
+      "true_roll_rad": -1.570796,
+      "head_rest": [
+        0.0235,
+        0.064,
+        -0.006
+      ],
+      "tail_rest": [
+        0.0235,
+        0.081,
+        -0.006
+      ],
+      "matrix_local": [
+        [
+          0.0,
+          0.0,
+          -1.0,
+          0.0235
+        ],
+        [
+          0.0,
+          1.0,
+          0.0,
+          0.064
+        ],
+        [
+          1.0,
+          -0.0,
+          0.0,
+          -0.006
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "rotation_mode": "XYZ",
+      "lock_location": [
+        true,
+        true,
+        true
+      ],
+      "lock_rotation": [
+        false,
+        true,
+        true
+      ],
+      "lock_scale": [
+        true,
+        true,
+        true
+      ],
+      "idle_rot_xyz_deg": [
+        2.0,
+        0.0,
+        0.0
+      ],
+      "constraints": [
+        {
+          "name": "Limit_Finger_Curl",
+          "type": "LIMIT_ROTATION",
+          "owner_space": "LOCAL",
+          "influence": 1.0,
+          "use_transform_limit": true,
+          "limits_rad": {
+            "x": [
+              0.0,
+              1.396263
+            ],
+            "y": [
+              0.0,
+              0.0
+            ],
+            "z": [
+              -0.0,
+              0.0
+            ]
+          }
+        }
+      ]
+    },
+    "middle_01.R": {
+      "parent": "hand_ik.R",
+      "use_deform": true,
+      "use_connect": false,
+      "length": 0.029,
+      "true_roll_rad": -1.570796,
+      "head_rest": [
+        0.024,
+        0.00583,
+        -0.04871
+      ],
+      "tail_rest": [
+        0.024,
+        0.03371,
+        -0.0567
+      ],
+      "matrix_local": [
+        [
+          0.0,
+          -0.0,
+          -1.0,
+          0.024
+        ],
+        [
+          0.275637,
+          0.961262,
+          0.0,
+          0.00583
+        ],
+        [
+          0.961262,
+          -0.275637,
+          0.0,
+          -0.048706
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "rotation_mode": "XYZ",
+      "lock_location": [
+        true,
+        true,
+        true
+      ],
+      "lock_rotation": [
+        false,
+        true,
+        false
+      ],
+      "lock_scale": [
+        true,
+        true,
+        true
+      ],
+      "idle_rot_xyz_deg": [
+        66.0,
+        0.0,
+        0.0
+      ],
+      "constraints": [
+        {
+          "name": "Limit_Finger_Curl",
+          "type": "LIMIT_ROTATION",
+          "owner_space": "LOCAL",
+          "influence": 1.0,
+          "use_transform_limit": true,
+          "limits_rad": {
+            "x": [
+              -0.174533,
+              1.658063
+            ],
+            "y": [
+              0.0,
+              0.0
+            ],
+            "z": [
+              -0.20944,
+              0.20944
+            ]
+          }
+        }
+      ]
+    },
+    "middle_02.R": {
+      "parent": "middle_01.R",
+      "use_deform": true,
+      "use_connect": true,
+      "length": 0.016,
+      "true_roll_rad": -1.570796,
+      "head_rest": [
+        0.024,
+        0.03371,
+        -0.0567
+      ],
+      "tail_rest": [
+        0.024,
+        0.04909,
+        -0.06111
+      ],
+      "matrix_local": [
+        [
+          0.0,
+          0.0,
+          -1.0,
+          0.024
+        ],
+        [
+          0.275637,
+          0.961262,
+          0.0,
+          0.033707
+        ],
+        [
+          0.961262,
+          -0.275637,
+          0.0,
+          -0.056699
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "rotation_mode": "XYZ",
+      "lock_location": [
+        true,
+        true,
+        true
+      ],
+      "lock_rotation": [
+        false,
+        true,
+        true
+      ],
+      "lock_scale": [
+        true,
+        true,
+        true
+      ],
+      "idle_rot_xyz_deg": [
+        34.0,
+        0.0,
+        0.0
+      ],
+      "constraints": [
+        {
+          "name": "Limit_Finger_Curl",
+          "type": "LIMIT_ROTATION",
+          "owner_space": "LOCAL",
+          "influence": 1.0,
+          "use_transform_limit": true,
+          "limits_rad": {
+            "x": [
+              0.0,
+              1.832596
+            ],
+            "y": [
+              0.0,
+              0.0
+            ],
+            "z": [
+              -0.0,
+              0.0
+            ]
+          }
+        }
+      ]
+    },
+    "middle_03.R": {
+      "parent": "middle_02.R",
+      "use_deform": true,
+      "use_connect": true,
+      "length": 0.012,
+      "true_roll_rad": -1.570796,
+      "head_rest": [
+        0.024,
+        0.04909,
+        -0.06111
+      ],
+      "tail_rest": [
+        0.024,
+        0.06062,
+        -0.06442
+      ],
+      "matrix_local": [
+        [
+          0.0,
+          0.0,
+          -1.0,
+          0.024
+        ],
+        [
+          0.275637,
+          0.961262,
+          0.0,
+          0.049087
+        ],
+        [
+          0.961262,
+          -0.275637,
+          0.0,
+          -0.06111
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "rotation_mode": "XYZ",
+      "lock_location": [
+        true,
+        true,
+        true
+      ],
+      "lock_rotation": [
+        false,
+        true,
+        true
+      ],
+      "lock_scale": [
+        true,
+        true,
+        true
+      ],
+      "idle_rot_xyz_deg": [
+        20.0,
+        0.0,
+        0.0
+      ],
+      "constraints": [
+        {
+          "name": "Limit_Finger_Curl",
+          "type": "LIMIT_ROTATION",
+          "owner_space": "LOCAL",
+          "influence": 1.0,
+          "use_transform_limit": true,
+          "limits_rad": {
+            "x": [
+              0.0,
+              1.396263
+            ],
+            "y": [
+              0.0,
+              0.0
+            ],
+            "z": [
+              -0.0,
+              0.0
+            ]
+          }
+        }
+      ]
+    },
+    "ring_01.R": {
+      "parent": "hand_ik.R",
+      "use_deform": true,
+      "use_connect": false,
+      "length": 0.028,
+      "true_roll_rad": -1.570796,
+      "head_rest": [
+        0.024,
+        0.00114,
+        -0.06505
+      ],
+      "tail_rest": [
+        0.024,
+        0.02806,
+        -0.07277
+      ],
+      "matrix_local": [
+        [
+          0.0,
+          0.0,
+          -1.0,
+          0.024
+        ],
+        [
+          0.275637,
+          0.961262,
+          0.0,
+          0.001145
+        ],
+        [
+          0.961262,
+          -0.275637,
+          0.0,
+          -0.065047
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "rotation_mode": "XYZ",
+      "lock_location": [
+        true,
+        true,
+        true
+      ],
+      "lock_rotation": [
+        false,
+        true,
+        false
+      ],
+      "lock_scale": [
+        true,
+        true,
+        true
+      ],
+      "idle_rot_xyz_deg": [
+        66.0,
+        0.0,
+        0.0
+      ],
+      "constraints": [
+        {
+          "name": "Limit_Finger_Curl",
+          "type": "LIMIT_ROTATION",
+          "owner_space": "LOCAL",
+          "influence": 1.0,
+          "use_transform_limit": true,
+          "limits_rad": {
+            "x": [
+              -0.174533,
+              1.658063
+            ],
+            "y": [
+              0.0,
+              0.0
+            ],
+            "z": [
+              -0.20944,
+              0.20944
+            ]
+          }
+        }
+      ]
+    },
+    "ring_02.R": {
+      "parent": "ring_01.R",
+      "use_deform": true,
+      "use_connect": true,
+      "length": 0.015,
+      "true_roll_rad": -1.570796,
+      "head_rest": [
+        0.024,
+        0.02806,
+        -0.07277
+      ],
+      "tail_rest": [
+        0.024,
+        0.04248,
+        -0.0769
+      ],
+      "matrix_local": [
+        [
+          0.0,
+          0.0,
+          -1.0,
+          0.024
+        ],
+        [
+          0.275637,
+          0.961262,
+          0.0,
+          0.02806
+        ],
+        [
+          0.961262,
+          -0.275637,
+          0.0,
+          -0.072765
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "rotation_mode": "XYZ",
+      "lock_location": [
+        true,
+        true,
+        true
+      ],
+      "lock_rotation": [
+        false,
+        true,
+        true
+      ],
+      "lock_scale": [
+        true,
+        true,
+        true
+      ],
+      "idle_rot_xyz_deg": [
+        34.0,
+        0.0,
+        0.0
+      ],
+      "constraints": [
+        {
+          "name": "Limit_Finger_Curl",
+          "type": "LIMIT_ROTATION",
+          "owner_space": "LOCAL",
+          "influence": 1.0,
+          "use_transform_limit": true,
+          "limits_rad": {
+            "x": [
+              0.0,
+              1.832596
+            ],
+            "y": [
+              0.0,
+              0.0
+            ],
+            "z": [
+              -0.0,
+              0.0
+            ]
+          }
+        }
+      ]
+    },
+    "ring_03.R": {
+      "parent": "ring_02.R",
+      "use_deform": true,
+      "use_connect": true,
+      "length": 0.011,
+      "true_roll_rad": -1.570796,
+      "head_rest": [
+        0.024,
+        0.04248,
+        -0.0769
+      ],
+      "tail_rest": [
+        0.024,
+        0.05305,
+        -0.07993
+      ],
+      "matrix_local": [
+        [
+          0.0,
+          0.0,
+          -1.0,
+          0.024
+        ],
+        [
+          0.275638,
+          0.961261,
+          0.0,
+          0.042479
+        ],
+        [
+          0.961262,
+          -0.275638,
+          0.0,
+          -0.0769
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "rotation_mode": "XYZ",
+      "lock_location": [
+        true,
+        true,
+        true
+      ],
+      "lock_rotation": [
+        false,
+        true,
+        true
+      ],
+      "lock_scale": [
+        true,
+        true,
+        true
+      ],
+      "idle_rot_xyz_deg": [
+        20.0,
+        0.0,
+        0.0
+      ],
+      "constraints": [
+        {
+          "name": "Limit_Finger_Curl",
+          "type": "LIMIT_ROTATION",
+          "owner_space": "LOCAL",
+          "influence": 1.0,
+          "use_transform_limit": true,
+          "limits_rad": {
+            "x": [
+              0.0,
+              1.396263
+            ],
+            "y": [
+              0.0,
+              0.0
+            ],
+            "z": [
+              -0.0,
+              0.0
+            ]
+          }
+        }
+      ]
+    },
+    "pinky_01.R": {
+      "parent": "hand_ik.R",
+      "use_deform": true,
+      "use_connect": false,
+      "length": 0.025,
+      "true_roll_rad": -1.570796,
+      "head_rest": [
+        0.0235,
+        -0.00354,
+        -0.08139
+      ],
+      "tail_rest": [
+        0.0235,
+        0.02049,
+        -0.08828
+      ],
+      "matrix_local": [
+        [
+          0.0,
+          -0.0,
+          -1.0,
+          0.0235
+        ],
+        [
+          0.275637,
+          0.961262,
+          0.0,
+          -0.003541
+        ],
+        [
+          0.961262,
+          -0.275637,
+          0.0,
+          -0.081389
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "rotation_mode": "XYZ",
+      "lock_location": [
+        true,
+        true,
+        true
+      ],
+      "lock_rotation": [
+        false,
+        true,
+        false
+      ],
+      "lock_scale": [
+        true,
+        true,
+        true
+      ],
+      "idle_rot_xyz_deg": [
+        66.0,
+        0.0,
+        0.0
+      ],
+      "constraints": [
+        {
+          "name": "Limit_Finger_Curl",
+          "type": "LIMIT_ROTATION",
+          "owner_space": "LOCAL",
+          "influence": 1.0,
+          "use_transform_limit": true,
+          "limits_rad": {
+            "x": [
+              -0.174533,
+              1.658063
+            ],
+            "y": [
+              0.0,
+              0.0
+            ],
+            "z": [
+              -0.20944,
+              0.20944
+            ]
+          }
+        }
+      ]
+    },
+    "pinky_02.R": {
+      "parent": "pinky_01.R",
+      "use_deform": true,
+      "use_connect": true,
+      "length": 0.014,
+      "true_roll_rad": -1.570796,
+      "head_rest": [
+        0.0235,
+        0.02049,
+        -0.08828
+      ],
+      "tail_rest": [
+        0.0235,
+        0.03395,
+        -0.09214
+      ],
+      "matrix_local": [
+        [
+          0.0,
+          0.0,
+          -1.0,
+          0.0235
+        ],
+        [
+          0.275637,
+          0.961262,
+          0.0,
+          0.02049
+        ],
+        [
+          0.961262,
+          -0.275637,
+          0.0,
+          -0.08828
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "rotation_mode": "XYZ",
+      "lock_location": [
+        true,
+        true,
+        true
+      ],
+      "lock_rotation": [
+        false,
+        true,
+        true
+      ],
+      "lock_scale": [
+        true,
+        true,
+        true
+      ],
+      "idle_rot_xyz_deg": [
+        32.0,
+        0.0,
+        0.0
+      ],
+      "constraints": [
+        {
+          "name": "Limit_Finger_Curl",
+          "type": "LIMIT_ROTATION",
+          "owner_space": "LOCAL",
+          "influence": 1.0,
+          "use_transform_limit": true,
+          "limits_rad": {
+            "x": [
+              0.0,
+              1.832596
+            ],
+            "y": [
+              0.0,
+              0.0
+            ],
+            "z": [
+              -0.0,
+              0.0
+            ]
+          }
+        }
+      ]
+    },
+    "pinky_03.R": {
+      "parent": "pinky_02.R",
+      "use_deform": true,
+      "use_connect": true,
+      "length": 0.01,
+      "true_roll_rad": -1.570796,
+      "head_rest": [
+        0.0235,
+        0.03395,
+        -0.09214
+      ],
+      "tail_rest": [
+        0.0235,
+        0.04356,
+        -0.0949
+      ],
+      "matrix_local": [
+        [
+          0.0,
+          0.0,
+          -1.0,
+          0.0235
+        ],
+        [
+          0.275637,
+          0.961262,
+          0.0,
+          0.033948
+        ],
+        [
+          0.961262,
+          -0.275637,
+          0.0,
+          -0.092139
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "rotation_mode": "XYZ",
+      "lock_location": [
+        true,
+        true,
+        true
+      ],
+      "lock_rotation": [
+        false,
+        true,
+        true
+      ],
+      "lock_scale": [
+        true,
+        true,
+        true
+      ],
+      "idle_rot_xyz_deg": [
+        20.0,
+        0.0,
+        0.0
+      ],
+      "constraints": [
+        {
+          "name": "Limit_Finger_Curl",
+          "type": "LIMIT_ROTATION",
+          "owner_space": "LOCAL",
+          "influence": 1.0,
+          "use_transform_limit": true,
+          "limits_rad": {
+            "x": [
+              0.0,
+              1.396263
+            ],
+            "y": [
+              0.0,
+              0.0
+            ],
+            "z": [
+              -0.0,
+              0.0
+            ]
+          }
+        }
+      ]
+    },
+    "hand_ik.L": {
+      "parent": null,
+      "use_deform": true,
+      "use_connect": false,
+      "length": 0.044,
+      "true_roll_rad": 1.570796,
+      "head_rest": [
+        -0.042,
+        -0.06559,
+        -0.04383
+      ],
+      "tail_rest": [
+        -0.042,
+        -0.0233,
+        -0.05596
+      ],
+      "matrix_local": [
+        [
+          0.0,
+          0.0,
+          1.0,
+          -0.042
+        ],
+        [
+          -0.275637,
+          0.961262,
+          0.0,
+          -0.065592
+        ],
+        [
+          -0.961262,
+          -0.275637,
+          0.0,
+          -0.04383
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "rotation_mode": "XYZ",
+      "lock_location": [
+        false,
+        false,
+        false
+      ],
+      "lock_rotation": [
+        false,
+        false,
+        false
+      ],
+      "lock_scale": [
+        true,
+        true,
+        true
+      ],
+      "idle_rot_xyz_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "constraints": []
+    },
+    "forearm.L": {
+      "parent": "hand_ik.L",
+      "use_deform": true,
+      "use_connect": false,
+      "length": 0.27,
+      "true_roll_rad": -1.59378,
+      "head_rest": [
+        -0.04678,
+        -0.07513,
+        -0.04932
+      ],
+      "tail_rest": [
+        -0.15441,
+        -0.28972,
+        -0.17287
+      ],
+      "matrix_local": [
+        [
+          -0.893873,
+          -0.398627,
+          -0.205152,
+          -0.046784
+        ],
+        [
+          0.44832,
+          -0.794794,
+          -0.409038,
+          -0.07513
+        ],
+        [
+          0.0,
+          -0.457602,
+          0.889157,
+          -0.049321
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "rotation_mode": "XYZ",
+      "lock_location": [
+        true,
+        true,
+        true
+      ],
+      "lock_rotation": [
+        false,
+        false,
+        false
+      ],
+      "lock_scale": [
+        true,
+        true,
+        true
+      ],
+      "idle_rot_xyz_deg": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "constraints": [
+        {
+          "name": "Track_Elbow_L",
+          "type": "DAMPED_TRACK",
+          "owner_space": "WORLD",
+          "influence": 1.0,
+          "target": "FPS_Rig",
+          "subtarget": "elbow_anchor.L",
+          "track_axis": "TRACK_Y"
+        }
+      ]
+    },
+    "thumb_01.L": {
+      "parent": "hand_ik.L",
+      "use_deform": true,
+      "use_connect": false,
+      "length": 0.024,
+      "true_roll_rad": 1.570796,
+      "head_rest": [
+        -0.0285,
+        0.006,
+        0.008
+      ],
+      "tail_rest": [
+        -0.0285,
+        0.03,
+        0.008
+      ],
+      "matrix_local": [
+        [
+          0.0,
+          -0.0,
+          1.0,
+          -0.0285
+        ],
+        [
+          -0.0,
+          1.0,
+          0.0,
+          0.006
+        ],
+        [
+          -1.0,
+          -0.0,
+          0.0,
+          0.008
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "rotation_mode": "XYZ",
+      "lock_location": [
+        true,
+        true,
+        true
+      ],
+      "lock_rotation": [
+        false,
+        true,
+        false
+      ],
+      "lock_scale": [
+        true,
+        true,
+        true
+      ],
+      "idle_rot_xyz_deg": [
+        2.0,
+        0.0,
+        0.0
+      ],
+      "constraints": [
+        {
+          "name": "Limit_Finger_Curl",
+          "type": "LIMIT_ROTATION",
+          "owner_space": "LOCAL",
+          "influence": 1.0,
+          "use_transform_limit": true,
+          "limits_rad": {
+            "x": [
+              -0.261799,
+              1.134464
+            ],
+            "y": [
+              0.0,
+              0.0
+            ],
+            "z": [
+              -0.436332,
+              0.436332
+            ]
+          }
+        }
+      ]
+    },
+    "thumb_02.L": {
+      "parent": "thumb_01.L",
+      "use_deform": true,
+      "use_connect": true,
+      "length": 0.021,
+      "true_roll_rad": 1.570796,
+      "head_rest": [
+        -0.0285,
+        0.03,
+        0.008
+      ],
+      "tail_rest": [
+        -0.0285,
+        0.051,
+        0.008
+      ],
+      "matrix_local": [
+        [
+          0.0,
+          0.0,
+          1.0,
+          -0.0285
+        ],
+        [
+          0.0,
+          1.0,
+          0.0,
+          0.03
+        ],
+        [
+          -1.0,
+          0.0,
+          0.0,
+          0.008
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "rotation_mode": "XYZ",
+      "lock_location": [
+        true,
+        true,
+        true
+      ],
+      "lock_rotation": [
+        false,
+        true,
+        true
+      ],
+      "lock_scale": [
+        true,
+        true,
+        true
+      ],
+      "idle_rot_xyz_deg": [
+        2.0,
+        0.0,
+        0.0
+      ],
+      "constraints": [
+        {
+          "name": "Limit_Finger_Curl",
+          "type": "LIMIT_ROTATION",
+          "owner_space": "LOCAL",
+          "influence": 1.0,
+          "use_transform_limit": true,
+          "limits_rad": {
+            "x": [
+              -0.087266,
+              1.308997
+            ],
+            "y": [
+              0.0,
+              0.0
+            ],
+            "z": [
+              -0.0,
+              0.0
+            ]
+          }
+        }
+      ]
+    },
+    "thumb_03.L": {
+      "parent": "thumb_02.L",
+      "use_deform": true,
+      "use_connect": true,
+      "length": 0.016,
+      "true_roll_rad": 1.570796,
+      "head_rest": [
+        -0.0285,
+        0.051,
+        0.008
+      ],
+      "tail_rest": [
+        -0.0285,
+        0.067,
+        0.008
+      ],
+      "matrix_local": [
+        [
+          0.0,
+          0.0,
+          1.0,
+          -0.0285
+        ],
+        [
+          -0.0,
+          1.0,
+          0.0,
+          0.051
+        ],
+        [
+          -1.0,
+          -0.0,
+          0.0,
+          0.008
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "rotation_mode": "XYZ",
+      "lock_location": [
+        true,
+        true,
+        true
+      ],
+      "lock_rotation": [
+        false,
+        true,
+        true
+      ],
+      "lock_scale": [
+        true,
+        true,
+        true
+      ],
+      "idle_rot_xyz_deg": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "constraints": [
+        {
+          "name": "Limit_Finger_Curl",
+          "type": "LIMIT_ROTATION",
+          "owner_space": "LOCAL",
+          "influence": 1.0,
+          "use_transform_limit": true,
+          "limits_rad": {
+            "x": [
+              -0.087266,
+              1.396263
+            ],
+            "y": [
+              0.0,
+              0.0
+            ],
+            "z": [
+              -0.0,
+              0.0
+            ]
+          }
+        }
+      ]
+    },
+    "index_01.L": {
+      "parent": "hand_ik.L",
+      "use_deform": true,
+      "use_connect": false,
+      "length": 0.036,
+      "true_roll_rad": 1.570796,
+      "head_rest": [
+        -0.0365,
+        0.02795,
+        -0.04777
+      ],
+      "tail_rest": [
+        -0.0365,
+        0.06255,
+        -0.05769
+      ],
+      "matrix_local": [
+        [
+          0.0,
+          0.0,
+          1.0,
+          -0.0365
+        ],
+        [
+          -0.275637,
+          0.961262,
+          0.0,
+          0.027946
+        ],
+        [
+          -0.961262,
+          -0.275637,
+          0.0,
+          -0.047765
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "rotation_mode": "XYZ",
+      "lock_location": [
+        true,
+        true,
+        true
+      ],
+      "lock_rotation": [
+        false,
+        true,
+        false
+      ],
+      "lock_scale": [
+        true,
+        true,
+        true
+      ],
+      "idle_rot_xyz_deg": [
+        26.0,
+        0.0,
+        0.0
+      ],
+      "constraints": [
+        {
+          "name": "Limit_Finger_Curl",
+          "type": "LIMIT_ROTATION",
+          "owner_space": "LOCAL",
+          "influence": 1.0,
+          "use_transform_limit": true,
+          "limits_rad": {
+            "x": [
+              -0.174533,
+              1.658063
+            ],
+            "y": [
+              0.0,
+              0.0
+            ],
+            "z": [
+              -0.20944,
+              0.20944
+            ]
+          }
+        }
+      ]
+    },
+    "index_02.L": {
+      "parent": "index_01.L",
+      "use_deform": true,
+      "use_connect": true,
+      "length": 0.02,
+      "true_roll_rad": 1.570796,
+      "head_rest": [
+        -0.0365,
+        0.06255,
+        -0.05769
+      ],
+      "tail_rest": [
+        -0.0365,
+        0.08178,
+        -0.0632
+      ],
+      "matrix_local": [
+        [
+          0.0,
+          0.0,
+          1.0,
+          -0.0365
+        ],
+        [
+          -0.275637,
+          0.961262,
+          0.0,
+          0.062552
+        ],
+        [
+          -0.961262,
+          -0.275637,
+          0.0,
+          -0.057688
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "rotation_mode": "XYZ",
+      "lock_location": [
+        true,
+        true,
+        true
+      ],
+      "lock_rotation": [
+        false,
+        true,
+        true
+      ],
+      "lock_scale": [
+        true,
+        true,
+        true
+      ],
+      "idle_rot_xyz_deg": [
+        22.0,
+        0.0,
+        0.0
+      ],
+      "constraints": [
+        {
+          "name": "Limit_Finger_Curl",
+          "type": "LIMIT_ROTATION",
+          "owner_space": "LOCAL",
+          "influence": 1.0,
+          "use_transform_limit": true,
+          "limits_rad": {
+            "x": [
+              0.0,
+              1.832596
+            ],
+            "y": [
+              0.0,
+              0.0
+            ],
+            "z": [
+              -0.0,
+              0.0
+            ]
+          }
+        }
+      ]
+    },
+    "index_03.L": {
+      "parent": "index_02.L",
+      "use_deform": true,
+      "use_connect": true,
+      "length": 0.015,
+      "true_roll_rad": 1.570796,
+      "head_rest": [
+        -0.0365,
+        0.08178,
+        -0.0632
+      ],
+      "tail_rest": [
+        -0.0365,
+        0.0962,
+        -0.06734
+      ],
+      "matrix_local": [
+        [
+          0.0,
+          0.0,
+          1.0,
+          -0.0365
+        ],
+        [
+          -0.275637,
+          0.961262,
+          0.0,
+          0.081777
+        ],
+        [
+          -0.961262,
+          -0.275637,
+          0.0,
+          -0.063201
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "rotation_mode": "XYZ",
+      "lock_location": [
+        true,
+        true,
+        true
+      ],
+      "lock_rotation": [
+        false,
+        true,
+        true
+      ],
+      "lock_scale": [
+        true,
+        true,
+        true
+      ],
+      "idle_rot_xyz_deg": [
+        12.0,
+        0.0,
+        0.0
+      ],
+      "constraints": [
+        {
+          "name": "Limit_Finger_Curl",
+          "type": "LIMIT_ROTATION",
+          "owner_space": "LOCAL",
+          "influence": 1.0,
+          "use_transform_limit": true,
+          "limits_rad": {
+            "x": [
+              0.0,
+              1.396263
+            ],
+            "y": [
+              0.0,
+              0.0
+            ],
+            "z": [
+              -0.0,
+              0.0
+            ]
+          }
+        }
+      ]
+    },
+    "middle_01.L": {
+      "parent": "hand_ik.L",
+      "use_deform": true,
+      "use_connect": false,
+      "length": 0.038,
+      "true_roll_rad": 1.570796,
+      "head_rest": [
+        -0.0365,
+        0.02436,
+        -0.0639
+      ],
+      "tail_rest": [
+        -0.0365,
+        0.06089,
+        -0.07438
+      ],
+      "matrix_local": [
+        [
+          0.0,
+          -0.0,
+          1.0,
+          -0.0365
+        ],
+        [
+          -0.275637,
+          0.961262,
+          0.0,
+          0.02436
+        ],
+        [
+          -0.961262,
+          -0.275637,
+          0.0,
+          -0.063902
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "rotation_mode": "XYZ",
+      "lock_location": [
+        true,
+        true,
+        true
+      ],
+      "lock_rotation": [
+        false,
+        true,
+        false
+      ],
+      "lock_scale": [
+        true,
+        true,
+        true
+      ],
+      "idle_rot_xyz_deg": [
+        26.0,
+        0.0,
+        0.0
+      ],
+      "constraints": [
+        {
+          "name": "Limit_Finger_Curl",
+          "type": "LIMIT_ROTATION",
+          "owner_space": "LOCAL",
+          "influence": 1.0,
+          "use_transform_limit": true,
+          "limits_rad": {
+            "x": [
+              -0.174533,
+              1.658063
+            ],
+            "y": [
+              0.0,
+              0.0
+            ],
+            "z": [
+              -0.20944,
+              0.20944
+            ]
+          }
+        }
+      ]
+    },
+    "middle_02.L": {
+      "parent": "middle_01.L",
+      "use_deform": true,
+      "use_connect": true,
+      "length": 0.021,
+      "true_roll_rad": 1.570796,
+      "head_rest": [
+        -0.0365,
+        0.06089,
+        -0.07438
+      ],
+      "tail_rest": [
+        -0.0365,
+        0.08107,
+        -0.08016
+      ],
+      "matrix_local": [
+        [
+          0.0,
+          0.0,
+          1.0,
+          -0.0365
+        ],
+        [
+          -0.275637,
+          0.961262,
+          0.0,
+          0.060888
+        ],
+        [
+          -0.961262,
+          -0.275637,
+          0.0,
+          -0.074376
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "rotation_mode": "XYZ",
+      "lock_location": [
+        true,
+        true,
+        true
+      ],
+      "lock_rotation": [
+        false,
+        true,
+        true
+      ],
+      "lock_scale": [
+        true,
+        true,
+        true
+      ],
+      "idle_rot_xyz_deg": [
+        22.0,
+        0.0,
+        0.0
+      ],
+      "constraints": [
+        {
+          "name": "Limit_Finger_Curl",
+          "type": "LIMIT_ROTATION",
+          "owner_space": "LOCAL",
+          "influence": 1.0,
+          "use_transform_limit": true,
+          "limits_rad": {
+            "x": [
+              0.0,
+              1.832596
+            ],
+            "y": [
+              0.0,
+              0.0
+            ],
+            "z": [
+              -0.0,
+              0.0
+            ]
+          }
+        }
+      ]
+    },
+    "middle_03.L": {
+      "parent": "middle_02.L",
+      "use_deform": true,
+      "use_connect": true,
+      "length": 0.015,
+      "true_roll_rad": 1.570796,
+      "head_rest": [
+        -0.0365,
+        0.08107,
+        -0.08016
+      ],
+      "tail_rest": [
+        -0.0365,
+        0.09549,
+        -0.0843
+      ],
+      "matrix_local": [
+        [
+          0.0,
+          0.0,
+          1.0,
+          -0.0365
+        ],
+        [
+          -0.275637,
+          0.961262,
+          0.0,
+          0.081074
+        ],
+        [
+          -0.961262,
+          -0.275637,
+          0.0,
+          -0.080165
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "rotation_mode": "XYZ",
+      "lock_location": [
+        true,
+        true,
+        true
+      ],
+      "lock_rotation": [
+        false,
+        true,
+        true
+      ],
+      "lock_scale": [
+        true,
+        true,
+        true
+      ],
+      "idle_rot_xyz_deg": [
+        12.0,
+        0.0,
+        0.0
+      ],
+      "constraints": [
+        {
+          "name": "Limit_Finger_Curl",
+          "type": "LIMIT_ROTATION",
+          "owner_space": "LOCAL",
+          "influence": 1.0,
+          "use_transform_limit": true,
+          "limits_rad": {
+            "x": [
+              0.0,
+              1.396263
+            ],
+            "y": [
+              0.0,
+              0.0
+            ],
+            "z": [
+              -0.0,
+              0.0
+            ]
+          }
+        }
+      ]
+    },
+    "ring_01.L": {
+      "parent": "hand_ik.L",
+      "use_deform": true,
+      "use_connect": false,
+      "length": 0.036,
+      "true_roll_rad": 1.570796,
+      "head_rest": [
+        -0.0365,
+        0.01981,
+        -0.07976
+      ],
+      "tail_rest": [
+        -0.0365,
+        0.05442,
+        -0.08969
+      ],
+      "matrix_local": [
+        [
+          0.0,
+          0.0,
+          1.0,
+          -0.0365
+        ],
+        [
+          -0.275637,
+          0.961262,
+          0.0,
+          0.019812
+        ],
+        [
+          -0.961262,
+          -0.275637,
+          0.0,
+          -0.079763
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "rotation_mode": "XYZ",
+      "lock_location": [
+        true,
+        true,
+        true
+      ],
+      "lock_rotation": [
+        false,
+        true,
+        false
+      ],
+      "lock_scale": [
+        true,
+        true,
+        true
+      ],
+      "idle_rot_xyz_deg": [
+        26.0,
+        0.0,
+        0.0
+      ],
+      "constraints": [
+        {
+          "name": "Limit_Finger_Curl",
+          "type": "LIMIT_ROTATION",
+          "owner_space": "LOCAL",
+          "influence": 1.0,
+          "use_transform_limit": true,
+          "limits_rad": {
+            "x": [
+              -0.174533,
+              1.658063
+            ],
+            "y": [
+              0.0,
+              0.0
+            ],
+            "z": [
+              -0.20944,
+              0.20944
+            ]
+          }
+        }
+      ]
+    },
+    "ring_02.L": {
+      "parent": "ring_01.L",
+      "use_deform": true,
+      "use_connect": true,
+      "length": 0.019,
+      "true_roll_rad": 1.570796,
+      "head_rest": [
+        -0.0365,
+        0.05442,
+        -0.08969
+      ],
+      "tail_rest": [
+        -0.0365,
+        0.07268,
+        -0.09492
+      ],
+      "matrix_local": [
+        [
+          0.0,
+          -0.0,
+          1.0,
+          -0.0365
+        ],
+        [
+          -0.275637,
+          0.961262,
+          0.0,
+          0.054417
+        ],
+        [
+          -0.961262,
+          -0.275637,
+          0.0,
+          -0.089686
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "rotation_mode": "XYZ",
+      "lock_location": [
+        true,
+        true,
+        true
+      ],
+      "lock_rotation": [
+        false,
+        true,
+        true
+      ],
+      "lock_scale": [
+        true,
+        true,
+        true
+      ],
+      "idle_rot_xyz_deg": [
+        22.0,
+        0.0,
+        0.0
+      ],
+      "constraints": [
+        {
+          "name": "Limit_Finger_Curl",
+          "type": "LIMIT_ROTATION",
+          "owner_space": "LOCAL",
+          "influence": 1.0,
+          "use_transform_limit": true,
+          "limits_rad": {
+            "x": [
+              0.0,
+              1.832596
+            ],
+            "y": [
+              0.0,
+              0.0
+            ],
+            "z": [
+              -0.0,
+              0.0
+            ]
+          }
+        }
+      ]
+    },
+    "ring_03.L": {
+      "parent": "ring_02.L",
+      "use_deform": true,
+      "use_connect": true,
+      "length": 0.014,
+      "true_roll_rad": 1.570796,
+      "head_rest": [
+        -0.0365,
+        0.07268,
+        -0.09492
+      ],
+      "tail_rest": [
+        -0.0365,
+        0.08614,
+        -0.09878
+      ],
+      "matrix_local": [
+        [
+          0.0,
+          0.0,
+          1.0,
+          -0.0365
+        ],
+        [
+          -0.275637,
+          0.961262,
+          0.0,
+          0.072681
+        ],
+        [
+          -0.961262,
+          -0.275637,
+          0.0,
+          -0.094923
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "rotation_mode": "XYZ",
+      "lock_location": [
+        true,
+        true,
+        true
+      ],
+      "lock_rotation": [
+        false,
+        true,
+        true
+      ],
+      "lock_scale": [
+        true,
+        true,
+        true
+      ],
+      "idle_rot_xyz_deg": [
+        12.0,
+        0.0,
+        0.0
+      ],
+      "constraints": [
+        {
+          "name": "Limit_Finger_Curl",
+          "type": "LIMIT_ROTATION",
+          "owner_space": "LOCAL",
+          "influence": 1.0,
+          "use_transform_limit": true,
+          "limits_rad": {
+            "x": [
+              0.0,
+              1.396263
+            ],
+            "y": [
+              0.0,
+              0.0
+            ],
+            "z": [
+              -0.0,
+              0.0
+            ]
+          }
+        }
+      ]
+    },
+    "pinky_01.L": {
+      "parent": "hand_ik.L",
+      "use_deform": true,
+      "use_connect": false,
+      "length": 0.031,
+      "true_roll_rad": 1.570796,
+      "head_rest": [
+        -0.0355,
+        0.01444,
+        -0.09487
+      ],
+      "tail_rest": [
+        -0.0355,
+        0.04424,
+        -0.10341
+      ],
+      "matrix_local": [
+        [
+          0.0,
+          0.0,
+          1.0,
+          -0.0355
+        ],
+        [
+          -0.275637,
+          0.961262,
+          0.0,
+          0.01444
+        ],
+        [
+          -0.961262,
+          -0.275637,
+          0.0,
+          -0.094867
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "rotation_mode": "XYZ",
+      "lock_location": [
+        true,
+        true,
+        true
+      ],
+      "lock_rotation": [
+        false,
+        true,
+        false
+      ],
+      "lock_scale": [
+        true,
+        true,
+        true
+      ],
+      "idle_rot_xyz_deg": [
+        26.0,
+        0.0,
+        0.0
+      ],
+      "constraints": [
+        {
+          "name": "Limit_Finger_Curl",
+          "type": "LIMIT_ROTATION",
+          "owner_space": "LOCAL",
+          "influence": 1.0,
+          "use_transform_limit": true,
+          "limits_rad": {
+            "x": [
+              -0.174533,
+              1.658063
+            ],
+            "y": [
+              0.0,
+              0.0
+            ],
+            "z": [
+              -0.20944,
+              0.20944
+            ]
+          }
+        }
+      ]
+    },
+    "pinky_02.L": {
+      "parent": "pinky_01.L",
+      "use_deform": true,
+      "use_connect": true,
+      "length": 0.018,
+      "true_roll_rad": 1.570796,
+      "head_rest": [
+        -0.0355,
+        0.04424,
+        -0.10341
+      ],
+      "tail_rest": [
+        -0.0355,
+        0.06154,
+        -0.10837
+      ],
+      "matrix_local": [
+        [
+          0.0,
+          -0.0,
+          1.0,
+          -0.0355
+        ],
+        [
+          -0.275638,
+          0.961262,
+          0.0,
+          0.044239
+        ],
+        [
+          -0.961262,
+          -0.275638,
+          0.0,
+          -0.103412
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "rotation_mode": "XYZ",
+      "lock_location": [
+        true,
+        true,
+        true
+      ],
+      "lock_rotation": [
+        false,
+        true,
+        true
+      ],
+      "lock_scale": [
+        true,
+        true,
+        true
+      ],
+      "idle_rot_xyz_deg": [
+        22.0,
+        0.0,
+        0.0
+      ],
+      "constraints": [
+        {
+          "name": "Limit_Finger_Curl",
+          "type": "LIMIT_ROTATION",
+          "owner_space": "LOCAL",
+          "influence": 1.0,
+          "use_transform_limit": true,
+          "limits_rad": {
+            "x": [
+              0.0,
+              1.832596
+            ],
+            "y": [
+              0.0,
+              0.0
+            ],
+            "z": [
+              -0.0,
+              0.0
+            ]
+          }
+        }
+      ]
+    },
+    "pinky_03.L": {
+      "parent": "pinky_02.L",
+      "use_deform": true,
+      "use_connect": true,
+      "length": 0.013,
+      "true_roll_rad": 1.570796,
+      "head_rest": [
+        -0.0355,
+        0.06154,
+        -0.10837
+      ],
+      "tail_rest": [
+        -0.0355,
+        0.07404,
+        -0.11196
+      ],
+      "matrix_local": [
+        [
+          0.0,
+          0.0,
+          1.0,
+          -0.0355
+        ],
+        [
+          -0.275637,
+          0.961262,
+          0.0,
+          0.061542
+        ],
+        [
+          -0.961262,
+          -0.275637,
+          0.0,
+          -0.108374
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "rotation_mode": "XYZ",
+      "lock_location": [
+        true,
+        true,
+        true
+      ],
+      "lock_rotation": [
+        false,
+        true,
+        true
+      ],
+      "lock_scale": [
+        true,
+        true,
+        true
+      ],
+      "idle_rot_xyz_deg": [
+        12.0,
+        0.0,
+        0.0
+      ],
+      "constraints": [
+        {
+          "name": "Limit_Finger_Curl",
+          "type": "LIMIT_ROTATION",
+          "owner_space": "LOCAL",
+          "influence": 1.0,
+          "use_transform_limit": true,
+          "limits_rad": {
+            "x": [
+              0.0,
+              1.396263
+            ],
+            "y": [
+              0.0,
+              0.0
+            ],
+            "z": [
+              -0.0,
+              0.0
+            ]
+          }
+        }
+      ]
+    },
+    "elbow_anchor.R": {
+      "parent": null,
+      "use_deform": false,
+      "use_connect": false,
+      "length": 0.05,
+      "true_roll_rad": 0.0,
+      "head_rest": [
+        0.3,
+        -0.58,
+        -0.34
+      ],
+      "tail_rest": [
+        0.3,
+        -0.63,
+        -0.34
+      ],
+      "matrix_local": [
+        [
+          -1.0,
+          0.0,
+          0.0,
+          0.3
+        ],
+        [
+          0.0,
+          -1.0,
+          0.0,
+          -0.58
+        ],
+        [
+          0.0,
+          0.0,
+          1.0,
+          -0.34
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "rotation_mode": "XYZ",
+      "lock_location": [
+        false,
+        false,
+        false
+      ],
+      "lock_rotation": [
+        false,
+        false,
+        false
+      ],
+      "lock_scale": [
+        true,
+        true,
+        true
+      ],
+      "idle_rot_xyz_deg": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "constraints": []
+    },
+    "elbow_anchor.L": {
+      "parent": null,
+      "use_deform": false,
+      "use_connect": false,
+      "length": 0.05,
+      "true_roll_rad": 0.0,
+      "head_rest": [
+        -0.3,
+        -0.58,
+        -0.34
+      ],
+      "tail_rest": [
+        -0.3,
+        -0.63,
+        -0.34
+      ],
+      "matrix_local": [
+        [
+          -1.0,
+          0.0,
+          0.0,
+          -0.3
+        ],
+        [
+          0.0,
+          -1.0,
+          0.0,
+          -0.58
+        ],
+        [
+          0.0,
+          0.0,
+          1.0,
+          -0.34
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "rotation_mode": "XYZ",
+      "lock_location": [
+        false,
+        false,
+        false
+      ],
+      "lock_rotation": [
+        false,
+        false,
+        false
+      ],
+      "lock_scale": [
+        true,
+        true,
+        true
+      ],
+      "idle_rot_xyz_deg": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "constraints": []
+    }
+  },
+  "sockets": {
+    "socket_trigger": {
+      "parent_bone": "wpn_root",
+      "world_pos": [
+        0.0,
+        0.044,
+        -0.012
+      ],
+      "world_rot_quat_wxyz": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "bone_local_matrix": [
+        [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0,
+          0.044
+        ],
+        [
+          0.0,
+          0.0,
+          1.0,
+          -0.012
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "hide_viewport": true,
+      "hide_render": true
+    },
+    "socket_grip": {
+      "parent_bone": "wpn_root",
+      "world_pos": [
+        0.0,
+        -0.02933,
+        -0.04799
+      ],
+      "world_rot_quat_wxyz": [
+        0.990268,
+        -0.139173,
+        0.0,
+        0.0
+      ],
+      "bone_local_matrix": [
+        [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.961262,
+          0.275637,
+          -0.029333
+        ],
+        [
+          0.0,
+          -0.275637,
+          0.961262,
+          -0.047986
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "hide_viewport": true,
+      "hide_render": true
+    },
+    "socket_mag_well": {
+      "parent_bone": "wpn_root",
+      "world_pos": [
+        0.0,
+        -0.04256,
+        -0.09413
+      ],
+      "world_rot_quat_wxyz": [
+        0.990268,
+        -0.139173,
+        0.0,
+        0.0
+      ],
+      "bone_local_matrix": [
+        [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.961262,
+          0.275637,
+          -0.042564
+        ],
+        [
+          0.0,
+          -0.275637,
+          0.961262,
+          -0.094126
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "hide_viewport": true,
+      "hide_render": true
+    },
+    "socket_slide_grab": {
+      "parent_bone": "wpn_slide",
+      "world_pos": [
+        0.0,
+        -0.015,
+        0.038
+      ],
+      "world_rot_quat_wxyz": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "bone_local_matrix": [
+        [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0,
+          -0.055
+        ],
+        [
+          0.0,
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "hide_viewport": true,
+      "hide_render": true
+    }
+  },
+  "camera_framing_idle": {
+    "cam_fps": {
+      "location": [
+        0.065,
+        -0.47,
+        0.01
+      ],
+      "rotation_euler_rad": [
+        1.29479,
+        -0.0,
+        0.13188
+      ],
+      "lens_unit": "FOV",
+      "lens_mm": 20.707,
+      "fov_x_deg": 82.0,
+      "sensor_fit": "HORIZONTAL",
+      "sensor_width": 36.0,
+      "clip_start": 0.01,
+      "clip_end": 50.0,
+      "points_ndc": {
+        "sights_top_rear": {
+          "x": 0.4907,
+          "y": 0.9155,
+          "z_depth": 0.4136,
+          "in_frame": true
+        },
+        "sights_top_front": {
+          "x": 0.5135,
+          "y": 0.8832,
+          "z_depth": 0.5567,
+          "in_frame": true
+        },
+        "muzzle_tip": {
+          "x": 0.5148,
+          "y": 0.8376,
+          "z_depth": 0.5763,
+          "in_frame": true
+        },
+        "mag_bottom_seated": {
+          "x": 0.4884,
+          "y": 0.4945,
+          "z_depth": 0.4443,
+          "in_frame": true
+        },
+        "mag_drop_1_0x": {
+          "x": 0.4834,
+          "y": 0.2507,
+          "z_depth": 0.4442,
+          "in_frame": true
+        },
+        "mag_drop_1_5x": {
+          "x": 0.4809,
+          "y": 0.1287,
+          "z_depth": 0.4441,
+          "in_frame": true
+        },
+        "mag_drop_1_5x_rear_corner": {
+          "x": 0.4759,
+          "y": 0.1089,
+          "z_depth": 0.4213,
+          "in_frame": true
+        }
+      },
+      "all_probes_in_frame": true,
+      "clearance_1_5x_visible": true,
+      "vertical_span_mag_to_1_5x": 0.3856
+    },
+    "cam_side": {
+      "location": [
+        0.98,
+        -0.01,
+        -0.115
+      ],
+      "rotation_euler_rad": [
+        1.5708,
+        -0.0,
+        1.5708
+      ],
+      "lens_unit": "MILLIMETERS",
+      "lens_mm": 36.0,
+      "fov_x_deg": 53.13,
+      "sensor_fit": "HORIZONTAL",
+      "sensor_width": 36.0,
+      "clip_start": 0.01,
+      "clip_end": 50.0,
+      "points_ndc": {
+        "sights_top_rear": {
+          "x": 0.4786,
+          "y": 0.8156,
+          "z_depth": 0.98,
+          "in_frame": true
+        },
+        "sights_top_front": {
+          "x": 0.6316,
+          "y": 0.8156,
+          "z_depth": 0.98,
+          "in_frame": true
+        },
+        "muzzle_tip": {
+          "x": 0.6459,
+          "y": 0.7739,
+          "z_depth": 0.98,
+          "in_frame": true
+        },
+        "mag_bottom_seated": {
+          "x": 0.4611,
+          "y": 0.503,
+          "z_depth": 0.98,
+          "in_frame": true
+        },
+        "mag_drop_1_0x": {
+          "x": 0.4313,
+          "y": 0.3181,
+          "z_depth": 0.98,
+          "in_frame": true
+        },
+        "mag_drop_1_5x": {
+          "x": 0.4164,
+          "y": 0.2257,
+          "z_depth": 0.98,
+          "in_frame": true
+        },
+        "mag_drop_1_5x_rear_corner": {
+          "x": 0.3939,
+          "y": 0.2372,
+          "z_depth": 0.98,
+          "in_frame": true
+        }
+      },
+      "all_probes_in_frame": true,
+      "clearance_1_5x_visible": true,
+      "vertical_span_mag_to_1_5x": 0.2658
+    }
+  },
+  "idle_bvh_collisions": {
+    "mesh_wpn_frame__mesh_wpn_slide": 0,
+    "mesh_wpn_frame__mesh_wpn_mag": 0,
+    "mesh_wpn_frame__mesh_wpn_trigger": 0,
+    "mesh_wpn_frame__mesh_hand_R": 0,
+    "mesh_wpn_frame__mesh_hand_L": 0,
+    "mesh_wpn_slide__mesh_wpn_mag": 0,
+    "mesh_wpn_slide__mesh_wpn_trigger": 0,
+    "mesh_wpn_slide__mesh_hand_R": 0,
+    "mesh_wpn_slide__mesh_hand_L": 0,
+    "mesh_wpn_mag__mesh_wpn_trigger": 0,
+    "mesh_wpn_mag__mesh_hand_R": 0,
+    "mesh_wpn_mag__mesh_hand_L": 0,
+    "mesh_wpn_trigger__mesh_hand_R": 0,
+    "mesh_wpn_trigger__mesh_hand_L": 0,
+    "mesh_hand_R__mesh_hand_L": 0
+  },
+  "idle_total_collisions": 0
+}
