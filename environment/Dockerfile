@@ -66,3 +66,17 @@ RUN mkdir -p /workspace /logs/verifier
 WORKDIR /workspace
 
 COPY render_preview.py /workspace/render_preview.py
+
+# Optional local-dev subscription CLI layer (disabled by default: 0 extra bytes/pkgs in Kaggle prod builds)
+ARG INSTALL_DEV_AGENTS=0
+RUN if [ "$INSTALL_DEV_AGENTS" = "1" ]; then \
+        apt-get update && apt-get install -y --no-install-recommends procps gnupg \
+        && curl -fsSL https://deb.nodesource.com/setup_22.x | bash - \
+        && apt-get install -y --no-install-recommends nodejs \
+        && rm -rf /var/lib/apt/lists/* \
+        && curl -fsSL https://downloads.claude.ai/claude-code-releases/bootstrap.sh | bash -s -- latest \
+        && ln -sf /root/.local/bin/claude /usr/local/bin/claude \
+        && npm install -g @google/gemini-cli \
+        && claude --version \
+        && gemini --version; \
+    fi
