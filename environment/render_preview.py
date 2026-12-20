@@ -104,6 +104,17 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         action="store_true",
         help="Internal flag: render raw camera PNGs and metadata only, skip compositing.",
     )
+    parser.add_argument(
+        "--verbose",
+        action="store_true",
+        help="Stream raw Blender/Cycles output directly to stdout instead of writing a log file.",
+    )
+    parser.add_argument(
+        "--log-file",
+        type=str,
+        default=None,
+        help="Path for raw Blender/Cycles stdout/stderr when --verbose is not set (default: <tempdir>/render_preview.log).",
+    )
     args = parser.parse_args(argv)
     if args.width <= 0 or args.height <= 0:
         parser.error("--width and --height must be > 0.")
@@ -750,7 +761,26 @@ def wrapper_main(args: argparse.Namespace) -> None:
     else:
         cmd.extend(["--start", str(args.start), "--end", str(args.end), "--step", str(args.step)])
 
-    subprocess.run(cmd, check=True)
+    if args.verbose:
+        subprocess.run(cmd, check=True)
+        log_path: Path | None = None
+    else:
+        log_path = (
+            Path(args.log_file).resolve()
+            if args.log_file
+            else Path(tempfile.gettempdir()) / "render_preview.log"
+        )
+        log_path.parent.mkdir(parents=True, exist_ok=True)
+        with open(log_path, "w", encoding="utf-8", newline="\n") as log_fh:
+            proc = subprocess.run(cmd, stdout=log_fh, stderr=subprocess.STDOUT, check=False)
+        if proc.returncode != 0:
+            tail = log_path.read_text(encoding="utf-8", errors="replace").splitlines()[-40:]
+            print(
+                f"[render_preview] ERROR (exit {proc.returncode}); full log: {log_path}\n"
+                + "\n".join(tail),
+                file=sys.stderr,
+            )
+            raise SystemExit(proc.returncode)
 
     meta_path = out_dir / "render_meta.json"
     meta = json.loads(meta_path.read_text(encoding="utf-8"))
@@ -758,10 +788,23 @@ def wrapper_main(args: argparse.Namespace) -> None:
     meta["outputs"] = outputs
     with open(meta_path, "w", encoding="utf-8", newline="\n") as fh:
         fh.write(json.dumps(meta, indent=2) + "\n")
+    frames = meta.get("frames", [])
+    key_paths = [str(out_dir / name) for name in outputs.values()]
+    sbs_files = [str(out_dir / f["sbs_file"]) for f in frames if "sbs_file" in f]
     print(
-        f"[render_preview] Done: {len(meta['frames'])} frame(s), "
-        f"render={meta['total_render_sec']:.2f}s, outputs={list(outputs.values())}"
+        f"[render_preview] OK: {len(frames)} frame(s) in {meta['total_render_sec']:.2f}s "
+        f"({meta.get('engine', 'CYCLES')} {meta.get('device', 'CPU')} "
+        f"{meta.get('width')}x{meta.get('height')} @ {meta.get('samples')}spp)"
     )
+    if key_paths:
+        print(f"[render_preview] Key outputs: {', '.join(key_paths)}")
+    if sbs_files:
+        if len(sbs_files) == 1:
+            print(f"[render_preview] SBS frames: {sbs_files[0]} (1 file)")
+        else:
+            print(f"[render_preview] SBS frames: {sbs_files[0]} .. {sbs_files[-1]} ({len(sbs_files)} files)")
+    if log_path is not None:
+        print(f"[render_preview] Raw Cycles log: {log_path}")
 
 
 def main() -> None:
