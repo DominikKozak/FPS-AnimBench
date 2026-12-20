@@ -707,9 +707,20 @@ async function init() {
       ? "collision_test"
       : manifest.models[Math.min(1, manifest.models.length - 1)].id;
 
+    // Optional deep link from the research report: ?model=<id>&b=<id>&tier=<id>&mode=compare
+    const params = new URLSearchParams(window.location.search);
+    const tierIds = (manifest.tiers || []).map((t) => t.id);
+    const linkModel = params.get("model");
+    const linkModelB = params.get("b");
+    const linkTier = params.get("tier");
+    if (linkModel && getModelById(linkModel)) state.modelAId = linkModel;
+    if (linkModelB && getModelById(linkModelB)) state.modelBId = linkModelB;
+    if (linkTier && tierIds.includes(linkTier)) state.activeTier = linkTier;
+
     populateModelSelects();
     updateTierButtons();
     await reloadVisibleSlots(true);
+    if (params.get("mode") === "compare") setMode("compare");
     state.ready = true;
     state.lastTickMs = performance.now();
     requestAnimationFrame(tick);

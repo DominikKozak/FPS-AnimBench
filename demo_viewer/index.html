@@ -3,11 +3,15 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="FPS-AnimBench: an agentic benchmark testing whether AI agents can keyframe first-person hand and weapon animation in Blender, graded by collision geometry, contact telemetry and a rubric-bound VLM judge."
+    />
     <link
       rel="icon"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230ea5e9'/%3E%3Ctext x='16' y='21' font-family='sans-serif' font-size='12' font-weight='800' text-anchor='middle' fill='white'%3EFPS%3C/text%3E%3C/svg%3E"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231A1A18'/%3E%3Cpath d='M9 21h14M9 16h9M9 11h14' stroke='%23FAF9F5' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E"
     />
-    <title>FPS-AnimBench · WebGL Playtest Viewer</title>
+    <title>FPS-AnimBench</title>
     <script>
       window.__VIEWER_ERRORS__ = [];
       window.addEventListener("error", function (event) {
@@ -30,181 +34,391 @@
         }
       }
     </script>
-    <link rel="stylesheet" href="./styles.css" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap"
+    />
+    <link rel="stylesheet" href="./report.css" />
   </head>
   <body>
-    <div class="app-shell">
-      <header class="topbar">
-        <div class="brand">
-          <div class="brand-mark" aria-hidden="true">FPS</div>
-          <div class="brand-text">
-            <h1>FPS-AnimBench</h1>
-            <p>WebGL Playtest Viewer · Harbor 3D Benchmark</p>
-          </div>
-        </div>
+    <a class="skip-link" href="#playtest">Skip to the playtest</a>
 
-        <div class="topbar-controls">
-          <div class="segmented" role="group" aria-label="View mode">
-            <button id="btn-mode-single" class="seg-btn active" type="button" data-mode="single">Single</button>
-            <button id="btn-mode-compare" class="seg-btn" type="button" data-mode="compare">Compare A vs B</button>
-          </div>
-
-          <label class="select-wrap" for="select-model-a">
-            <span class="select-tag tag-a">A</span>
-            <select id="select-model-a" aria-label="Model A"></select>
-          </label>
-
-          <label id="wrap-model-b" class="select-wrap hidden" for="select-model-b">
-            <span class="select-tag tag-b">B</span>
-            <select id="select-model-b" aria-label="Model B"></select>
-          </label>
-
-          <div class="segmented" role="group" aria-label="Camera mode">
-            <button id="btn-cam-fps" class="seg-btn active" type="button" data-cam="fps">FPS (cam_fps · 82°)</button>
-            <button id="btn-cam-orbit" class="seg-btn" type="button" data-cam="orbit">3D Orbit</button>
-          </div>
-
-          <button id="btn-reset-orbit" class="ctrl-btn" type="button" title="Reset 3D Orbit camera">Reset Orbit</button>
-        </div>
-      </header>
-
-      <main class="workspace" id="workspace">
-        <section class="stage-column" aria-label="3D viewports and playback controls">
-          <div class="stage-grid single" id="stage-grid">
-            <!-- Viewport A -->
-            <div class="viewport-card" id="viewport-card-a">
-              <canvas id="canvas-a" aria-label="3D Viewport A"></canvas>
-              <div class="vp-hud-top">
-                <div class="vp-hud-group">
-                  <span class="vp-slot-badge tag-a">MODEL A</span>
-                  <span class="vp-model-name" id="vp-name-a">Loading…</span>
-                </div>
-                <div class="vp-hud-group">
-                  <span class="vp-pill" id="vp-score-a">—</span>
-                  <span class="vp-pill muted" id="vp-bones-a">— bones</span>
-                  <span class="vp-pill muted" id="vp-fov-a">FOV —</span>
-                  <span class="vp-pill danger hidden" id="vp-col-a">0 polys</span>
-                </div>
-              </div>
-              <div class="crosshair" id="crosshair-a" aria-hidden="true"></div>
-              <div class="vp-hud-bottom">
-                <span id="vp-hint-a">LMB Fire · R Reload · 1/2/3 Tiers · Space Play/Pause</span>
-                <span id="vp-frame-a">F1 / 1</span>
-              </div>
-              <div class="vp-overlay hidden" id="vp-overlay-a">
-                <div class="vp-overlay-box">
-                  <strong id="vp-overlay-title-a">No run exported</strong>
-                  <p id="vp-overlay-desc-a"></p>
-                </div>
-              </div>
-            </div>
-
-            <!-- Viewport B (Compare mode) -->
-            <div class="viewport-card hidden" id="viewport-card-b">
-              <canvas id="canvas-b" aria-label="3D Viewport B"></canvas>
-              <div class="vp-hud-top">
-                <div class="vp-hud-group">
-                  <span class="vp-slot-badge tag-b">MODEL B</span>
-                  <span class="vp-model-name" id="vp-name-b">Loading…</span>
-                </div>
-                <div class="vp-hud-group">
-                  <span class="vp-pill" id="vp-score-b">—</span>
-                  <span class="vp-pill muted" id="vp-bones-b">— bones</span>
-                  <span class="vp-pill muted" id="vp-fov-b">FOV —</span>
-                  <span class="vp-pill danger hidden" id="vp-col-b">0 polys</span>
-                </div>
-              </div>
-              <div class="crosshair" id="crosshair-b" aria-hidden="true"></div>
-              <div class="vp-hud-bottom">
-                <span id="vp-hint-b">Synced with Model A</span>
-                <span id="vp-frame-b">F1 / 1</span>
-              </div>
-              <div class="vp-overlay hidden" id="vp-overlay-b">
-                <div class="vp-overlay-box">
-                  <strong id="vp-overlay-title-b">No run exported</strong>
-                  <p id="vp-overlay-desc-b"></p>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div class="controls-panel">
-            <div class="tier-bar" role="group" aria-label="Animation tiers">
-              <button class="tier-btn" type="button" data-tier="tier1_trigger_discipline" id="btn-tier-1">
-                <kbd>1</kbd>
-                <span>Trigger Discipline</span>
-              </button>
-              <button class="tier-btn active" type="button" data-tier="tier2_fire_and_recoil" id="btn-tier-2">
-                <kbd>LMB / 2</kbd>
-                <span>Fire &amp; Recoil</span>
-              </button>
-              <button class="tier-btn" type="button" data-tier="tier3_empty_reload" id="btn-tier-3">
-                <kbd>R / 3</kbd>
-                <span>Empty Reload</span>
-              </button>
-            </div>
-
-            <div class="timeline-bar">
-              <div class="transport-group">
-                <button id="btn-play" class="ctrl-btn primary" type="button" title="Play / Pause (Space)">Play</button>
-                <button id="btn-idle" class="ctrl-btn" type="button" title="Return to Idle pose">Idle</button>
-                <label class="toggle-chip" for="chk-loop">
-                  <input type="checkbox" id="chk-loop" />
-                  <span>Loop</span>
-                </label>
-              </div>
-
-              <div class="scrubber-wrap">
-                <div class="scrubber-meta">
-                  <span id="lbl-frame">F1 / 1</span>
-                  <span id="lbl-time">0 ms · 30 fps</span>
-                </div>
-                <div class="scrubber-track">
-                  <div class="collision-ticks" id="collision-ticks" aria-hidden="true"></div>
-                  <input id="scrubber" type="range" min="0" max="1000" step="1" value="0" aria-label="Timeline scrubber" />
-                </div>
-              </div>
-
-              <div class="segmented speed-group" role="group" aria-label="Playback speed">
-                <button class="seg-btn speed-btn" type="button" data-speed="0.25">0.25×</button>
-                <button class="seg-btn speed-btn" type="button" data-speed="0.5">0.5×</button>
-                <button class="seg-btn speed-btn active" type="button" data-speed="1">1×</button>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <aside class="inspector" id="inspector" aria-label="Evaluation inspector">
-          <div class="inspector-loading">Loading runs_manifest.json…</div>
-        </aside>
-      </main>
-    </div>
-
-    <!-- X-Ray Contact Sheet / Clip Modal -->
-    <div class="modal hidden" id="xray-modal" role="dialog" aria-modal="true" aria-labelledby="xray-modal-title">
-      <div class="modal-backdrop" id="xray-modal-backdrop"></div>
-      <div class="modal-dialog">
-        <header class="modal-header">
-          <div>
-            <h2 id="xray-modal-title">X-Ray Verification Output</h2>
-            <p id="xray-modal-subtitle"></p>
-          </div>
-          <div class="modal-header-actions">
-            <div class="segmented hidden" id="modal-slot-switch" role="group" aria-label="Select model">
-              <button class="seg-btn active" type="button" id="modal-slot-a">Model A</button>
-              <button class="seg-btn" type="button" id="modal-slot-b">Model B</button>
-            </div>
-            <div class="segmented" role="group" aria-label="Media type">
-              <button class="seg-btn active" type="button" id="modal-tab-sheet">Contact Sheet (PNG)</button>
-              <button class="seg-btn" type="button" id="modal-tab-clip">X-Ray Clip (MP4)</button>
-            </div>
-            <button id="modal-close" class="ctrl-btn" type="button">Close (Esc)</button>
-          </div>
-        </header>
-        <div class="modal-body" id="modal-body"></div>
+    <header class="site-nav">
+      <div class="wrap nav-inner">
+        <a class="wordmark" href="#top">FPS-AnimBench</a>
+        <nav aria-label="Sections">
+          <a href="#playtest">Playtest</a>
+          <a href="#results">Results</a>
+          <a href="#tasks">Tasks</a>
+          <a href="#method">Method</a>
+          <a class="nav-inspector" href="./inspector.html">Full inspector →</a>
+        </nav>
+        <span class="pilot-pill">Pilot v0.1</span>
       </div>
-    </div>
+    </header>
 
-    <script type="module" src="./js/app.js"></script>
+    <main id="top">
+      <!-- ① Hero -->
+      <section class="hero wrap" aria-labelledby="hero-title">
+        <div class="hero-text">
+        <p class="kicker">Agentic 3D benchmark · Harbor format · Blender 4.5 LTS</p>
+        <h1 id="hero-title">Can an AI agent animate a hand that actually holds the weapon?</h1>
+        <p class="lede">
+          Agents get a rigged first-person pistol scene in headless Blender and must keyframe trigger
+          discipline, a shot with recoil, and an empty reload. Writing plausible Blender Python is easy. Making
+          every moving part move <em>because a finger or hand touched it</em> is not. FPS-AnimBench checks this
+          with collision geometry and contact distances first, and only then asks a rubric-bound VLM judge.
+        </p>
+        </div>
+        <dl class="stats">
+          <div class="stat">
+            <dt>Tasks</dt>
+            <dd class="stat-value" id="stat-tasks">—</dd>
+            <dd class="stat-sub" id="stat-tasks-sub"></dd>
+          </div>
+          <div class="stat">
+            <dt>Exported runs</dt>
+            <dd class="stat-value" id="stat-runs">—</dd>
+            <dd class="stat-sub" id="stat-runs-sub"></dd>
+          </div>
+          <div class="stat">
+            <dt>Verified frontier runs</dt>
+            <dd class="stat-value" id="stat-verified">—</dd>
+            <dd class="stat-sub" id="stat-verified-sub"></dd>
+          </div>
+          <div class="stat">
+            <dt>Data updated</dt>
+            <dd class="stat-value stat-value-sm" id="stat-updated">—</dd>
+            <dd class="stat-sub">manifest</dd>
+          </div>
+        </dl>
+        <p class="report-error" id="report-error" role="alert" hidden></p>
+      </section>
+
+      <!-- ② Playtest stage -->
+      <section class="playtest wrap" id="playtest" aria-labelledby="playtest-title">
+        <div class="section-head">
+          <h2 id="playtest-title">Playtest a graded run</h2>
+          <p>
+            Each case shows what the verifier actually returned for that animation, including the synthetic fixtures
+            we use to calibrate it. Press <kbd>1</kbd> <kbd>2</kbd> <kbd>R</kbd>, or click the viewport to fire.
+          </p>
+        </div>
+
+        <div class="case-bar">
+          <div class="case-chips" id="case-chips" role="group" aria-label="Featured cases"></div>
+          <label class="case-more-wrap">
+            <span class="visually-hidden">Choose any exported run</span>
+            <select id="case-more"></select>
+          </label>
+        </div>
+
+        <div class="stage-grid">
+          <div class="stage-frame" id="stage-frame">
+            <div class="stage-viewport" id="stage-viewport">
+              <canvas id="stage-canvas" tabindex="0" aria-label="3D playtest viewport. Click to fire; drag to inspect in 3D; Escape returns to the FPS view."></canvas>
+              <div class="hud hud-top">
+                <div class="hud-id">
+                  <span class="hud-name" id="hud-name">Loading…</span>
+                  <span class="hud-score" id="hud-score" data-tone="muted">—</span>
+                  <span class="hud-evidence" id="hud-evidence"></span>
+                </div>
+                <div class="view-controls" id="view-controls">
+                  <div class="seg seg-hud" id="view-seg" role="group" aria-label="Camera">
+                    <button class="seg-btn active" id="stage-cam-fps" type="button" aria-pressed="true">FPS view</button>
+                    <button class="seg-btn" id="stage-cam-orbit" type="button" aria-pressed="false">3D Orbit</button>
+                  </div>
+                  <button class="hud-btn hud-btn-primary" id="stage-back-fps" type="button" hidden>← Back to FPS</button>
+                  <button class="hud-btn" id="stage-reset-orbit" type="button" title="Reset the 3D view" hidden>Reset</button>
+                </div>
+              </div>
+              <div class="zoom-controls" id="zoom-controls" role="group" aria-label="Zoom" hidden>
+                <button class="hud-btn zoom-btn" id="stage-zoom-in" type="button" aria-label="Zoom in" title="Zoom in">+</button>
+                <button class="hud-btn zoom-btn" id="stage-zoom-out" type="button" aria-label="Zoom out" title="Zoom out">−</button>
+              </div>
+              <span class="drag-hint" id="drag-hint" hidden>Drag to inspect in 3D</span>
+              <span class="hud-collision" id="hud-collision" role="status" hidden></span>
+              <div class="crosshair" id="stage-crosshair" aria-hidden="true"></div>
+              <div class="hud hud-bottom">
+                <span class="hud-hint" id="hud-hint-fps"><kbd>1</kbd> Discipline · <kbd>LMB</kbd> Fire · <kbd>R</kbd> Reload</span>
+                <span class="hud-hint" id="hud-hint-orbit" hidden>Drag to rotate · click the view, then scroll to zoom</span>
+                <span class="hud-frame" id="hud-frame">—</span>
+              </div>
+              <div class="stage-overlay" id="stage-overlay" hidden>
+                <div>
+                  <strong id="stage-overlay-title"></strong>
+                  <p id="stage-overlay-desc"></p>
+                </div>
+              </div>
+              <div class="stage-toast" id="stage-toast" role="status" hidden></div>
+            </div>
+
+            <div class="stage-controls">
+              <div class="stage-tiers" role="group" aria-label="Tasks">
+                <button class="stage-tier" type="button" data-tier="tier1_trigger_discipline">
+                  <kbd>1</kbd><span>Trigger Discipline</span>
+                </button>
+                <button class="stage-tier" type="button" data-tier="tier2_fire_and_recoil">
+                  <kbd>LMB</kbd><span>Fire &amp; Recoil</span>
+                </button>
+                <button class="stage-tier" type="button" data-tier="tier3_empty_reload">
+                  <kbd>R</kbd><span>Empty Reload</span>
+                </button>
+              </div>
+              <div class="stage-transport">
+                <button class="stage-btn stage-btn-primary" id="stage-play" type="button" aria-pressed="false">Play</button>
+                <div class="scrub">
+                  <div class="scrub-ticks" id="stage-ticks" aria-hidden="true"></div>
+                  <input id="stage-scrubber" type="range" min="0" max="1000" step="1" value="0" aria-label="Timeline" />
+                </div>
+                <label class="stage-check"><input type="checkbox" id="stage-loop" /> Loop</label>
+                <div class="seg" role="group" aria-label="Playback speed">
+                  <button class="seg-btn stage-speed" type="button" data-speed="0.25">0.25×</button>
+                  <button class="seg-btn stage-speed" type="button" data-speed="0.5">0.5×</button>
+                  <button class="seg-btn stage-speed active" type="button" data-speed="1">1×</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <aside class="verdict-card" aria-label="Run verdict">
+            <div class="tabs" role="tablist" aria-label="Verdict detail level">
+              <button class="tab" id="tab-summary" role="tab" type="button" aria-selected="true" aria-controls="panel-summary">Summary</button>
+              <button class="tab" id="tab-technical" role="tab" type="button" aria-selected="false" aria-controls="panel-technical" tabindex="-1">
+                Technical &amp; X-Ray
+              </button>
+            </div>
+            <div class="panel" id="panel-summary" role="tabpanel" aria-labelledby="tab-summary"></div>
+            <div class="panel technical" id="panel-technical" role="tabpanel" aria-labelledby="tab-technical" hidden></div>
+            <a class="inspector-link" id="inspector-link" href="./inspector.html">Open in full inspector — Compare A vs B, timeline, X-Ray →</a>
+          </aside>
+        </div>
+      </section>
+
+      <!-- ③ Results -->
+      <section class="results wrap" id="results" aria-labelledby="results-title">
+        <div class="section-head">
+          <h2 id="results-title">Results</h2>
+          <p>
+            Everything in this section is computed from <code>runs_manifest.json</code> at page load. New runs added with
+            <code>export_to_viewer.py</code> appear here without code changes.
+          </p>
+        </div>
+
+        <div class="callout" id="leaderboard-empty" hidden>
+          <strong>No verified frontier runs yet.</strong>
+          The rows below are a provisional real-agent run and the pilot fixtures and baselines we use to validate the
+          grader. They are not model results and they are not ranked.
+        </div>
+
+        <div class="chart-grid">
+          <figure class="chart-card chart-wide">
+            <figcaption>
+              <span class="chart-title">Reward by task tier</span>
+              <span class="chart-sub">Tier 1 → Tier 3 gets harder: more frames, more parts that must be touched to move.</span>
+            </figcaption>
+            <div class="chart-toolbar">
+              <div class="chart-legend" id="chart-slope-legend"></div>
+              <label class="chart-toggle"><input type="checkbox" id="chart-calibration" /> Show calibration samples</label>
+            </div>
+            <div class="chart-host" id="chart-slope"></div>
+            <p class="chart-foot">Dashed grey lines are calibration samples; dashed colour lines are provisional. Gaps mean the tier was not run.</p>
+          </figure>
+
+          <figure class="chart-card">
+            <figcaption>
+              <span class="chart-title">Where runs end</span>
+              <span class="chart-sub">First hard failure per exported run, all evidence classes.</span>
+            </figcaption>
+            <div class="chart-host" id="chart-outcomes"></div>
+          </figure>
+        </div>
+
+        <div class="table-wrap" role="region" aria-label="Leaderboard" tabindex="0">
+          <table class="leaderboard" id="leaderboard-table"></table>
+        </div>
+        <p class="table-foot">
+          Reward = rubric total / 10. A rank (#) is given only to verified runs — a real agent, scored by a live VLM judge
+          or rejected deterministically — that cover all three tiers. Click a score to play that run.
+        </p>
+      </section>
+
+      <!-- ④ Tasks -->
+      <section class="tasks wrap" id="tasks" aria-labelledby="tasks-title">
+        <div class="section-head">
+          <h2 id="tasks-title">Tasks</h2>
+          <p>
+            Three pilot tasks on the same 38-bone first-person rig. The agent edits <code>scene.blend</code> and saves it back;
+            no reference animation is provided.
+          </p>
+        </div>
+        <div class="task-grid">
+          <article class="task-card">
+            <header>
+              <span class="task-tier">Tier 1</span>
+              <span class="task-frames num" data-tier-frames="tier1_trigger_discipline">16 frames @ 30 fps</span>
+            </header>
+            <h3>Trigger Discipline</h3>
+            <p>
+              Start from a relaxed, unsafe pose. Bring the support hand into a two-handed grip and lay the index finger
+              straight along the frame, outside the trigger guard. This is a one-way transition: the run ends in the safe
+              grip, not back at the start.
+            </p>
+            <ul class="task-checks">
+              <li>Trigger must not move (0°)</li>
+              <li>No hand–weapon intersections</li>
+              <li>Finger curls inside joint limits</li>
+            </ul>
+          </article>
+          <article class="task-card">
+            <header>
+              <span class="task-tier">Tier 2</span>
+              <span class="task-frames num" data-tier-frames="tier2_fire_and_recoil">24 frames @ 30 fps</span>
+            </header>
+            <h3>Fire &amp; Recoil</h3>
+            <p>
+              Put the finger on the trigger and pull it, cycle the slide as the shot breaks, ride the recoil with both
+              hands, then settle back to the idle pose.
+            </p>
+            <ul class="task-checks">
+              <li>Trigger pulled ~18–26° by the finger itself</li>
+              <li>Slide travels 35–45 mm</li>
+              <li>Recoil +6° to +12°, both hands together</li>
+              <li>Back at idle on the last frame</li>
+            </ul>
+          </article>
+          <article class="task-card">
+            <header>
+              <span class="task-tier">Tier 3</span>
+              <span class="task-frames num" data-tier-frames="tier3_empty_reload">60 frames @ 30 fps</span>
+            </header>
+            <h3>Empty Reload</h3>
+            <p>
+              Grab the magazine, pull it straight out along the magwell, reinsert it, rack the slide at the rear
+              serrations, and return to idle.
+            </p>
+            <ul class="task-checks">
+              <li>Magazine ≥ 95 mm along the 16° magwell axis, carried by the hand</li>
+              <li>Slide racked 35–45 mm by the hand</li>
+              <li>Back at idle on the last frame</li>
+            </ul>
+          </article>
+        </div>
+      </section>
+
+      <!-- ⑤ Method -->
+      <section class="method wrap" id="method" aria-labelledby="method-title">
+        <div class="section-head">
+          <h2 id="method-title">How a run is graded</h2>
+          <p>Cheap, deterministic checks run first. The VLM judge only sees runs that survive them, together with the measured telemetry.</p>
+        </div>
+        <ol class="pipeline">
+          <li class="pipe-step">
+            <span class="pipe-num num">1</span>
+            <h3>Sandboxed agent</h3>
+            <p>Edits <code>scene.blend</code> in headless Blender 4.5 inside a no-network Docker container, with no API keys.</p>
+          </li>
+          <li class="pipe-step">
+            <span class="pipe-num num">2</span>
+            <h3>Deterministic pre-filter</h3>
+            <p>SHA-256 of mesh vertices and skin weights, rig rest pose, frame range, per-frame tampering, minimum motion. Any violation sets the reward to 0.</p>
+          </li>
+          <li class="pipe-step">
+            <span class="pipe-num num">3</span>
+            <h3>BVH X-Ray &amp; telemetry</h3>
+            <p>Per-frame overlap tests between hands and weapon parts, contact distances, mechanics and joint angles. Intersections render red.</p>
+          </li>
+          <li class="pipe-step">
+            <span class="pipe-num num">4</span>
+            <h3>Rubric-bound VLM judge</h3>
+            <p>Multi-angle X-Ray renders plus telemetry, scored on 5 criteria × 0–2. Deterministic contact flags are passed to the judge.</p>
+          </li>
+          <li class="pipe-step pipe-result">
+            <span class="pipe-num num">→</span>
+            <h3>Reward</h3>
+            <p>Rubric total / 10, from 0.0 to 1.0.</p>
+          </li>
+        </ol>
+
+        <div class="anticheat">
+          <h3>Why it's hard to game</h3>
+          <dl class="anticheat-grid">
+            <div>
+              <dt>No-network sandbox</dt>
+              <dd>The agent's container has <code>network_mode = "no-network"</code> and no keys. Only the separate verifier calls the judge.</dd>
+            </div>
+            <div>
+              <dt>Integrity hashes</dt>
+              <dd>Fixing a pose by moving vertices or repainting weights changes a SHA-256 hash and fails immediately.</dd>
+            </div>
+            <div>
+              <dt>Geometry, not impressions</dt>
+              <dd>Collisions and contacts are measured with BVH trees on the real meshes. The judge cannot overlook a red X-Ray frame.</dd>
+            </div>
+            <div>
+              <dt>Independent judge</dt>
+              <dd>The judge's provider and model are configured separately from the agent, so a model can be graded by a different provider's VLM.</dd>
+            </div>
+          </dl>
+        </div>
+      </section>
+
+      <!-- ⑥ Roadmap -->
+      <section class="roadmap wrap" id="roadmap" aria-labelledby="roadmap-title">
+        <div class="section-head">
+          <h2 id="roadmap-title">Roadmap</h2>
+        </div>
+        <div class="track-grid">
+          <article class="track-card">
+            <span class="badge badge-accent">Current pilot</span>
+            <h3>Zero-Ref track</h3>
+            <p>
+              Agents animate from a written spec only. <code>/workspace/reference/</code> is mounted empty, so the motion
+              has to come from the model's own understanding of hands and mechanisms.
+            </p>
+          </article>
+          <article class="track-card">
+            <span class="badge badge-muted">Planned</span>
+            <h3>Video-Ref track</h3>
+            <p>
+              A short home video of a real reload is mounted into the same folder. The agent must lift timing and poses from
+              it onto the rig. The verifier stays the same, so both tracks are directly comparable.
+            </p>
+          </article>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="wrap footer-inner">
+        <div>
+          <h2 class="footer-title">Add a run</h2>
+          <pre class="code"><code>uv run python scripts/export_to_viewer.py \
+  --run-dir &lt;harbor_verifier_output&gt; \
+  --model-id gemini-2.5-pro --model-name "Gemini 2.5 Pro" \
+  --provider google --tier tier2_fire_and_recoil --overwrite</code></pre>
+        </div>
+        <div class="footer-meta">
+          <p>All assets are procedurally generated or CC0.</p>
+          <p><a href="./inspector.html">Technical inspector</a> · <a href="./data/runs_manifest.json">runs_manifest.json</a></p>
+        </div>
+      </div>
+    </footer>
+
+    <dialog class="xray-dialog" id="xray-dialog" aria-labelledby="xray-dialog-title">
+      <header class="xray-head">
+        <h2 id="xray-dialog-title">X-Ray verification</h2>
+        <div class="seg" role="group" aria-label="Media">
+          <button class="seg-btn" id="xray-tab-sheet" type="button">Contact sheet</button>
+          <button class="seg-btn" id="xray-tab-clip" type="button">X-Ray clip</button>
+        </div>
+        <button class="stage-btn" id="xray-dialog-close" type="button">Close</button>
+      </header>
+      <div class="xray-body" id="xray-dialog-body"></div>
+    </dialog>
+
+    <script type="module" src="./js/report/report.js"></script>
   </body>
 </html>

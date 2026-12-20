@@ -58,10 +58,17 @@ function disposeObjectTree(root) {
 }
 
 export class PlaytestViewport {
-  constructor(canvas, container, slotId) {
+  constructor(canvas, container, slotId, options = {}) {
     this.canvas = canvas;
     this.container = container;
     this.slotId = slotId;
+    // Optional stage styling; defaults keep the technical inspector look unchanged
+    const background = Number.isFinite(options.background) ? options.background : 0x3b4454;
+    const gridMajor = Number.isFinite(options.gridMajor) ? options.gridMajor : 0x64748b;
+    const gridMinor = Number.isFinite(options.gridMinor) ? options.gridMinor : 0x475569;
+    // Optional per-model zoom limits (factors of the rig's bounding radius / default orbit
+    // distance). Without them the inspector keeps its fixed 0.14–2.8 m range.
+    this.zoomLimits = options.zoomLimits || null;
 
     this.renderer = new THREE.WebGLRenderer({
       canvas,
@@ -72,10 +79,10 @@ export class PlaytestViewport {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.NoToneMapping;
-    this.renderer.setClearColor(0x3b4454, 1);
+    this.renderer.setClearColor(background, 1);
 
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x3b4454);
+    this.scene.background = new THREE.Color(background);
 
     // Balanced studio lighting matching our matte Blender shading
     const hemi = new THREE.HemisphereLight(0xeef4ff, 0x2f3642, 1.35);
@@ -94,7 +101,7 @@ export class PlaytestViewport {
     this.scene.add(rimLight);
 
     // Subtle spatial reference grid visible strictly in 3D Orbit mode
-    this.gridHelper = new THREE.GridHelper(2.0, 20, 0x64748b, 0x475569);
+    this.gridHelper = new THREE.GridHelper(2.0, 20, gridMajor, gridMinor);
     this.gridHelper.position.y = -0.26;
     this.gridHelper.visible = false;
     this.scene.add(this.gridHelper);
@@ -107,7 +114,9 @@ export class PlaytestViewport {
     this.nativeFpsHFov = 82.0;
 
     // Free 3D Orbit inspection camera
-    this.orbitCamera = new THREE.PerspectiveCamera(45, 16 / 9, 0.01, 50);
+    this.orbitBaseFov = 45;
+    this.orbitCamera = new THREE.PerspectiveCamera(this.orbitBaseFov, 16 / 9, 0.01, 50);
+    this.camAnim = null; // optional smooth orbit-camera transition (see animateOrbit)
     this.controls = new OrbitControls(this.orbitCamera, this.canvas);
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.08;
@@ -165,7 +174,7 @@ export class PlaytestViewport {
 
   computeDefaultOrbitPose() {
     const aspect = Math.max(0.25, this.orbitCamera.aspect || 16 / 9);
-    const vFovRad = degToRad(this.orbitCamera.fov);
+    const vFovRad = degToRad(this.orbitBaseFov);
     const hFovRad = 2 * Math.atan(Math.tan(vFovRad * 0.5) * aspect);
     const minHalfFov = Math.max(0.18, Math.min(vFovRad, hFovRad) * 0.5);
     const dist = (this.orbitSphereRadius / Math.sin(minHalfFov)) * 1.12;
@@ -177,11 +186,168 @@ export class PlaytestViewport {
 
   resetOrbit() {
     this.orbitUserMoved = false;
+    this.camAnim = null;
+    this.orbitCamera.fov = this.orbitBaseFov;
+    this.orbitCamera.updateProjectionMatrix();
     this.computeDefaultOrbitPose();
     this.orbitCamera.position.copy(this.defaultOrbitPos);
     this.controls.target.copy(this.defaultOrbitTarget);
     this.controls.update();
     this.render();
+  }
+
+  // ---------- Smooth orbit transitions (used by the research report stage) ----------
+
+  // Start an orbit-camera tween. Any of toPos / toTarget / toFov / toDist may be given;
+  // toDist keeps the live view direction, so it composes with user rotation.
+  animateOrbit({ toPos, toTarget, toFov, toDist, durationMs = 320, lockControls = false, onDone } = {}) {
+    const cam = this.orbitCamera;
+    this.camAnim = {
+      start: performance.now(),
+      dur: Math.max(1, durationMs),
+      fromPos: cam.position.clone(),
+      toPos: toPos ? toPos.clone() : null,
+      fromTarget: this.controls.target.clone(),
+      toTarget: toTarget ? toTarget.clone() : null,
+      fromFov: cam.fov,
+      toFov: Number.isFinite(toFov) ? toFov : null,
+      fromDist: cam.position.distanceTo(this.controls.target),
+      toDist: Number.isFinite(toDist) ? toDist : null,
+      lockControls,
+      onDone: typeof onDone === "function" ? onDone : null,
+    };
+    if (lockControls) this.controls.enabled = false;
+    this.render();
+  }
+
+  stepOrbitAnimation() {
+    const a = this.camAnim;
+    if (!a) return;
+    const t = Math.min(1, (performance.now() - a.start) / a.dur);
+    const e = 1 - Math.pow(1 - t, 3); // ease-out cubic
+    const cam = this.orbitCamera;
+    if (a.toTarget) this.controls.target.lerpVectors(a.fromTarget, a.toTarget, e);
+    if (a.toPos) cam.position.lerpVectors(a.fromPos, a.toPos, e);
+    if (a.toDist !== null) {
+      const dir = cam.position.clone().sub(this.controls.target);
+      if (dir.lengthSq() < 1e-10) dir.set(0, 0, 1);
+      dir.normalize();
+      cam.position.copy(this.controls.target).addScaledVector(dir, a.fromDist + (a.toDist - a.fromDist) * e);
+    }
+    if (a.toFov !== null) {
+      cam.fov = a.fromFov + (a.toFov - a.fromFov) * e;
+      cam.updateProjectionMatrix();
+    }
+    if (t >= 1) {
+      this.camAnim = null;
+      if (a.lockControls && this.cameraMode === "orbit") this.controls.enabled = true;
+      if (a.onDone) a.onDone();
+    }
+  }
+
+  isAnimatingCamera() {
+    return Boolean(this.camAnim);
+  }
+
+  // A point on the FPS camera's view ray at the depth of the rig centre: orbiting around it
+  // starts with exactly the player's view (no jump), then eases onto the rig centre.
+  fpsPivot() {
+    const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(this.fpsCamera.quaternion);
+    const depth = Math.max(0.05, this.orbitBoxCenter.clone().sub(this.fpsCamera.position).dot(fwd));
+    return this.fpsCamera.position.clone().addScaledVector(fwd, depth);
+  }
+
+  // Switch to orbit starting from the exact FPS pose. flyToDefault=true glides to the 3/4 view
+  // (button press); false only eases the pivot onto the rig so a drag can rotate immediately.
+  enterOrbitFromFps({ flyToDefault = false, durationMs = 420 } = {}) {
+    this.syncCameraProjection();
+    this.orbitCamera.position.copy(this.fpsCamera.position);
+    this.orbitCamera.fov = this.fpsCamera.fov;
+    this.orbitCamera.updateProjectionMatrix();
+    this.controls.target.copy(this.fpsPivot());
+    this.orbitUserMoved = true;
+    this.setCameraMode("orbit");
+    if (flyToDefault) {
+      this.computeDefaultOrbitPose();
+      this.animateOrbit({
+        toPos: this.defaultOrbitPos,
+        toTarget: this.defaultOrbitTarget,
+        toFov: this.orbitBaseFov,
+        durationMs,
+        lockControls: true,
+      });
+    } else {
+      this.animateOrbit({ toTarget: this.orbitBoxCenter, toFov: this.orbitBaseFov, durationMs });
+    }
+  }
+
+  // Glide from the current orbit pose back into the player's view, then switch to FPS.
+  returnToFps({ durationMs = 380, onDone } = {}) {
+    if (this.cameraMode !== "orbit") {
+      if (onDone) onDone();
+      return;
+    }
+    this.syncCameraProjection();
+    this.animateOrbit({
+      toPos: this.fpsCamera.position,
+      toTarget: this.fpsPivot(),
+      toFov: this.fpsCamera.fov,
+      durationMs,
+      lockControls: true,
+      onDone: () => {
+        this.setCameraMode("fps");
+        if (onDone) onDone();
+      },
+    });
+  }
+
+  flyToDefaultOrbit(durationMs = 360) {
+    this.computeDefaultOrbitPose();
+    this.animateOrbit({
+      toPos: this.defaultOrbitPos,
+      toTarget: this.defaultOrbitTarget,
+      toFov: this.orbitBaseFov,
+      durationMs,
+      lockControls: true,
+      onDone: () => {
+        this.orbitUserMoved = false;
+      },
+    });
+  }
+
+  // factor < 1 zooms in, > 1 zooms out; clamped to the controls' distance limits.
+  zoomBy(factor, durationMs = 200) {
+    if (this.cameraMode !== "orbit") return;
+    const dist = this.orbitCamera.position.distanceTo(this.controls.target);
+    const next = Math.min(this.controls.maxDistance, Math.max(this.controls.minDistance, dist * factor));
+    this.orbitUserMoved = true;
+    this.animateOrbit({ toDist: next, durationMs });
+  }
+
+  getZoomState() {
+    const dist = this.orbitCamera.position.distanceTo(this.controls.target);
+    return {
+      distance: dist,
+      min: this.controls.minDistance,
+      max: this.controls.maxDistance,
+      atMin: dist <= this.controls.minDistance * 1.01,
+      atMax: dist >= this.controls.maxDistance * 0.99,
+    };
+  }
+
+  setWheelZoom(enabled) {
+    this.controls.enableZoom = Boolean(enabled);
+  }
+
+  applyZoomLimits() {
+    if (!this.zoomLimits) return;
+    const defaultDist = this.defaultOrbitPos.distanceTo(this.defaultOrbitTarget);
+    const fpsDist = this.fpsCamera.position.distanceTo(this.orbitBoxCenter);
+    const minF = Number(this.zoomLimits.minRadiusFactor) || 0.6;
+    const maxF = Number(this.zoomLimits.maxDefaultFactor) || 2.5;
+    // Never let the limits clamp the FPS starting pose, or drag-to-orbit would jump.
+    this.controls.minDistance = Math.max(0.05, Math.min(this.orbitSphereRadius * minF, fpsDist * 0.9));
+    this.controls.maxDistance = Math.max(defaultDist * maxF, fpsDist * 1.1, this.controls.minDistance * 2);
   }
 
   clearModel() {
@@ -308,10 +474,13 @@ export class PlaytestViewport {
       this.orbitSphereRadius = Math.max(sphere.radius, 0.14);
       this.gridHelper.position.set(sphere.center.x, box.min.y - 0.06, sphere.center.z);
       this.orbitUserMoved = false;
+      this.camAnim = null;
+      this.orbitCamera.fov = this.orbitBaseFov;
       this.syncCameraProjection();
       this.computeDefaultOrbitPose();
       this.controls.target.copy(this.defaultOrbitTarget);
       this.orbitCamera.position.copy(this.defaultOrbitPos);
+      this.applyZoomLimits();
       this.controls.update();
     }
 
@@ -390,6 +559,7 @@ export class PlaytestViewport {
 
   render() {
     if (this.cameraMode === "orbit") {
+      this.stepOrbitAnimation();
       this.controls.update();
     }
     this.renderer.render(this.scene, this.activeCamera);
@@ -441,6 +611,14 @@ export class PlaytestViewport {
       totalFrames: this.getTotalFrames(),
       progress: Number(this.lastProgress.toFixed(4)),
       clipDurationSec: this.clip ? Number(this.clip.duration.toFixed(4)) : 0,
+      cameraAnimating: Boolean(this.camAnim),
+      orbitDistance: Number(this.orbitCamera.position.distanceTo(this.controls.target).toFixed(4)),
+      orbitMinDistance: Number(this.controls.minDistance.toFixed(4)),
+      orbitMaxDistance: Number(this.controls.maxDistance.toFixed(4)),
+      wheelZoom: this.controls.enableZoom,
+      orbitPosition: this.orbitCamera.position.toArray().map((v) => Number(v.toFixed(4))),
+      fpsPosition: this.fpsCamera.position.toArray().map((v) => Number(v.toFixed(4))),
+      controlsEnabled: this.controls.enabled,
     };
   }
 

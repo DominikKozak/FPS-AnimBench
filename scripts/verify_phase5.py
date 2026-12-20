@@ -14,6 +14,16 @@ ROOT = Path(__file__).resolve().parent.parent
 VIEWER_DIR = ROOT / "demo_viewer"
 MANIFEST_PATH = VIEWER_DIR / "data" / "runs_manifest.json"
 EXPORT_CLI = ROOT / "scripts" / "export_to_viewer.py"
+REPORT_CONFIG_PATH = VIEWER_DIR / "data" / "report_config.json"
+PAGES_WORKFLOW = ROOT / ".github" / "workflows" / "pages.yml"
+REPORT_MODULES = ["dom", "data", "verdicts", "charts", "stage", "report"]
+HTML_PAGES = ["index.html", "inspector.html"]
+# Only these external origins may be referenced by the static pages (pinned CDN + fonts).
+ALLOWED_EXTERNAL = (
+    "https://cdn.jsdelivr.net/npm/three@0.170.0/",
+    "https://fonts.googleapis.com",
+    "https://fonts.gstatic.com",
+)
 
 
 def check_lf(path: Path) -> None:
@@ -26,12 +36,17 @@ def main() -> int:
     print("[verify_phase5] Checking static viewer files & LF line endings...")
     required_files = [
         VIEWER_DIR / "index.html",
+        VIEWER_DIR / "inspector.html",
         VIEWER_DIR / "styles.css",
+        VIEWER_DIR / "report.css",
         VIEWER_DIR / "js" / "app.js",
         VIEWER_DIR / "js" / "viewport.js",
         VIEWER_DIR / "js" / "inspector.js",
+        *[VIEWER_DIR / "js" / "report" / f"{name}.js" for name in REPORT_MODULES],
+        REPORT_CONFIG_PATH,
         MANIFEST_PATH,
         EXPORT_CLI,
+        PAGES_WORKFLOW,
     ]
     for p in required_files:
         if not p.is_file():
@@ -44,22 +59,54 @@ def main() -> int:
 
     # Confirm zero innerHTML / outerHTML / document.write in viewer JS
     forbidden_re = re.compile(r"\b(innerHTML|outerHTML|document\.write|insertAdjacentHTML)\b")
-    for js_file in sorted((VIEWER_DIR / "js").glob("*.js")):
+    js_files = sorted((VIEWER_DIR / "js").rglob("*.js"))
+    for js_file in js_files:
         raw_text = js_file.read_text(encoding="utf-8")
         # Ignore comments when checking for executable DOM sinks
         code_only = re.sub(r"//.*?$|/\*.*?\*/", "", raw_text, flags=re.MULTILINE | re.DOTALL)
         match = forbidden_re.search(code_only)
         if match:
             raise AssertionError(f"Forbidden DOM sink {match.group(0)!r} in {js_file}")
-    print("  OK: 0 unsafe innerHTML/DOM sinks in demo_viewer/js/")
+    for js_file in js_files:
+        check_lf(js_file)
+        js_text = js_file.read_text(encoding="utf-8").replace("http://www.w3.org/2000/svg", "")
+        if re.search(r"https?://", js_text):
+            raise AssertionError(f"Absolute URL in {js_file}; JS modules must use relative paths/importmap only")
+    print(f"  OK: 0 unsafe innerHTML/DOM sinks and 0 absolute URLs in {len(js_files)} demo_viewer/js/**/*.js modules")
 
     # Confirm pinned Three.js importmap (no floating @latest)
-    index_html = (VIEWER_DIR / "index.html").read_text(encoding="utf-8")
-    if "three@0.170.0" not in index_html:
-        raise AssertionError("Expected pinned three@0.170.0 importmap in index.html")
-    if "@latest" in index_html:
-        raise AssertionError("Floating @latest CDN URL found in index.html")
-    print("  OK: Pinned Three.js 0.170.0 ES module importmap")
+    for page in HTML_PAGES:
+        html = (VIEWER_DIR / page).read_text(encoding="utf-8")
+        if "three@0.170.0" not in html:
+            raise AssertionError(f"Expected pinned three@0.170.0 importmap in {page}")
+        if "@latest" in html:
+            raise AssertionError(f"Floating @latest CDN URL found in {page}")
+        for url in re.findall(r"https?://[^\s\"'<>)]+", html):
+            if url.startswith("http://www.w3.org/2000/svg"):
+                continue
+            if not url.startswith(ALLOWED_EXTERNAL):
+                raise AssertionError(f"Unexpected external URL in {page}: {url}")
+        for ref in re.findall(r'(?:src|href)="([^"#]+)"', html):
+            if ref.startswith(("data:", "https://")):
+                continue
+            if ref.startswith("/") or "\\" in ref or ".." in ref.split("/"):
+                raise AssertionError(f"Non-relative local reference in {page}: {ref!r}")
+            local = (VIEWER_DIR / ref.split("?")[0]).resolve()
+            if not local.is_file():
+                raise FileNotFoundError(f"{page} references missing local file: {ref}")
+    report_html = (VIEWER_DIR / "index.html").read_text(encoding="utf-8")
+    if "js/report/report.js" not in report_html or "report.css" not in report_html:
+        raise AssertionError("index.html must load the research report (js/report/report.js + report.css)")
+    # Stage camera UX: corner FPS/Orbit toggle, Back to FPS + Reset, +/- zoom, drag hint.
+    stage_ids = ["view-controls", "stage-cam-fps", "stage-cam-orbit", "stage-back-fps",
+                 "stage-reset-orbit", "zoom-controls", "stage-zoom-in", "stage-zoom-out", "drag-hint"]
+    missing_ids = [i for i in stage_ids if f'id="{i}"' not in report_html]
+    if missing_ids:
+        raise AssertionError(f"index.html stage is missing camera controls: {missing_ids}")
+    inspector_html = (VIEWER_DIR / "inspector.html").read_text(encoding="utf-8")
+    if "js/app.js" not in inspector_html or 'id="xray-modal"' not in inspector_html:
+        raise AssertionError("inspector.html must keep the full Compare debugger (js/app.js + X-Ray modal)")
+    print(f"  OK: Pinned Three.js 0.170.0 importmap, allowed external origins & relative refs in {HTML_PAGES}")
 
     # Validate runs_manifest.json schema, relative POSIX paths, and asset existence
     manifest = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
@@ -90,6 +137,45 @@ def main() -> int:
                 asset_count += 1
     print(f"  OK: runs_manifest.json valid ({len(models)} models, {asset_count} verified relative assets)")
 
+    # Validate report_config.json: presentation-only, featured cases must point at real exported runs
+    config = json.loads(REPORT_CONFIG_PATH.read_text(encoding="utf-8"))
+    if config.get("schema") != "fps_animbench_report_config_v1":
+        raise AssertionError(f"Unexpected report_config schema: {config.get('schema')!r}")
+    tier_ids = {t["id"] for t in tiers}
+    runs_by_model = {m["id"]: set(m.get("runs", {})) for m in models}
+    cases = config.get("featured_cases", [])
+    if not cases:
+        raise AssertionError("report_config.json needs at least one featured case")
+    case_ids = set()
+    for case in cases:
+        cid, mid, tid = case.get("id"), case.get("model"), case.get("tier")
+        if not cid or cid in case_ids:
+            raise AssertionError(f"Featured case id missing or duplicated: {cid!r}")
+        case_ids.add(cid)
+        if tid not in tier_ids:
+            raise AssertionError(f"Featured case {cid!r} uses unknown tier {tid!r}")
+        if tid not in runs_by_model.get(mid, set()):
+            raise AssertionError(f"Featured case {cid!r} points at a run that is not exported: {mid}/{tid}")
+    if config.get("default_case") not in case_ids:
+        raise AssertionError(f"default_case {config.get('default_case')!r} is not a featured case id")
+    forbidden_keys = {"reward", "total_score", "score", "scores", "summary_cache"}
+    def _walk(node, path="config"):
+        if isinstance(node, dict):
+            for k, v in node.items():
+                if k in forbidden_keys:
+                    raise AssertionError(f"report_config.json must not contain results ({path}.{k}); scores come from runs_manifest.json")
+                _walk(v, f"{path}.{k}")
+        elif isinstance(node, list):
+            for i, v in enumerate(node):
+                _walk(v, f"{path}[{i}]")
+    _walk(config)
+    idle_tiers = config.get("verdict_rules", {}).get("idle_return", {}).get("tiers", [])
+    if "tier1_trigger_discipline" in idle_tiers:
+        raise AssertionError("idle_return rule must not apply to tier1_trigger_discipline (one-way transition task)")
+    if not set(idle_tiers) <= tier_ids:
+        raise AssertionError(f"idle_return.tiers contains unknown tiers: {sorted(set(idle_tiers) - tier_ids)}")
+    print(f"  OK: report_config.json valid ({len(cases)} featured cases, presentation-only, Tier 1 excluded from idle-return)")
+
     # Verify export_to_viewer.py CLI round-trip + idempotent upsert into temp viewer dir
     with tempfile.TemporaryDirectory(prefix="fpsbench_export_test_") as tmp_str:
         tmp_viewer = Path(tmp_str) / "viewer"
@@ -117,7 +203,10 @@ def main() -> int:
         tmp_manifest = json.loads((tmp_viewer / "data" / "runs_manifest.json").read_text(encoding="utf-8"))
         if len(tmp_manifest["models"]) != 1:
             raise AssertionError(f"Idempotency failed: expected 1 model, got {len(tmp_manifest['models'])}")
-        assert tmp_manifest["models"][0]["runs"]["tier2_fire_and_recoil"]["summary_cache"]["reward"] == 0.8
+        tmp_cache = tmp_manifest["models"][0]["runs"]["tier2_fire_and_recoil"]["summary_cache"]
+        assert tmp_cache["reward"] == 0.8
+        if tmp_cache.get("judge_mode") not in {"live", "dry-run"}:
+            raise AssertionError(f"Expected judge_mode provenance in summary_cache, got {tmp_cache.get('judge_mode')!r}")
         # Verify bad model-id traversal rejection ('../evil', '..', '.')
         for bad_id in ["../evil", "..", ".", ".hidden"]:
             bad_cmd = list(cmd_base)
@@ -126,7 +215,7 @@ def main() -> int:
             bad = subprocess.run(bad_cmd, capture_output=True, text=True)
             if bad.returncode == 0:
                 raise AssertionError(f"export_to_viewer.py accepted unsafe --model-id {bad_id!r}")
-    print("  OK: export_to_viewer.py round-trip, idempotent overwrite, and slug validation PASS")
+    print("  OK: export_to_viewer.py round-trip, idempotent overwrite, judge provenance, and slug validation PASS")
 
     print("[verify_phase5] ALL CHECKS PASSED")
     return 0

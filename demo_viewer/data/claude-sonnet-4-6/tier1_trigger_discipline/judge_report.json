@@ -1,0 +1,26 @@
+{
+  "schema": "fps_animbench_judge_report_v1",
+  "mode": "dry-run",
+  "provider": "heuristic",
+  "model": "deterministic-ci-v1",
+  "latency_sec": 0.0,
+  "total_score": 10,
+  "max_score": 10,
+  "reward": 1.0,
+  "reference_files": [],
+  "deterministic_telekinesis_flags": [],
+  "evaluation": {
+    "mechanics": 2,
+    "mechanics_reason": "Safe trigger discipline held (trig=0.0deg, end Idx->Trig=44.2mm).",
+    "contacts": 2,
+    "contacts_reason": "No telekinetic motion flags detected against telemetry thresholds.",
+    "collisions": 2,
+    "collisions_reason": "Zero BVH collisions across all evaluated frames.",
+    "anatomy": 2,
+    "anatomy_reason": "All finger limits respected and wrists stayed below 85 deg overbend threshold.",
+    "readability": 2,
+    "readability_reason": "Clean safe pose settle inside view (dry-run).",
+    "telekinesis_flags": [],
+    "overall_summary": "[DRY-RUN] Total 10/10 (telekinesis_flags=0, max_col_polys=0)."
+  }
+}

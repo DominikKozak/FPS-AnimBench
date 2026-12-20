@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230ea5e9'/%3E%3Ctext x='16' y='21' font-family='sans-serif' font-size='12' font-weight='800' text-anchor='middle' fill='white'%3EFPS%3C/text%3E%3C/svg%3E"
+    />
+    <title>FPS-AnimBench · Technical Inspector</title>
+    <script>
+      window.__VIEWER_ERRORS__ = [];
+      window.addEventListener("error", function (event) {
+        var msg = event && event.message ? event.message : String(event);
+        if (event && event.filename) {
+          msg += " (" + event.filename + ":" + (event.lineno || 0) + ")";
+        }
+        window.__VIEWER_ERRORS__.push({ type: "error", message: msg });
+      });
+      window.addEventListener("unhandledrejection", function (event) {
+        var reason = event && event.reason ? (event.reason.stack || event.reason.message || String(event.reason)) : "Unhandled rejection";
+        window.__VIEWER_ERRORS__.push({ type: "unhandledrejection", message: String(reason) });
+      });
+    </script>
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+          "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+        }
+      }
+    </script>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">FPS</div>
+          <div class="brand-text">
+            <h1>FPS-AnimBench</h1>
+            <p>Technical Inspector · <a class="brand-back" href="./index.html">← Research report</a></p>
+          </div>
+        </div>
+
+        <div class="topbar-controls">
+          <div class="segmented" role="group" aria-label="View mode">
+            <button id="btn-mode-single" class="seg-btn active" type="button" data-mode="single">Single</button>
+            <button id="btn-mode-compare" class="seg-btn" type="button" data-mode="compare">Compare A vs B</button>
+          </div>
+
+          <label class="select-wrap" for="select-model-a">
+            <span class="select-tag tag-a">A</span>
+            <select id="select-model-a" aria-label="Model A"></select>
+          </label>
+
+          <label id="wrap-model-b" class="select-wrap hidden" for="select-model-b">
+            <span class="select-tag tag-b">B</span>
+            <select id="select-model-b" aria-label="Model B"></select>
+          </label>
+
+          <div class="segmented" role="group" aria-label="Camera mode">
+            <button id="btn-cam-fps" class="seg-btn active" type="button" data-cam="fps">FPS (cam_fps · 82°)</button>
+            <button id="btn-cam-orbit" class="seg-btn" type="button" data-cam="orbit">3D Orbit</button>
+          </div>
+
+          <button id="btn-reset-orbit" class="ctrl-btn" type="button" title="Reset 3D Orbit camera">Reset Orbit</button>
+        </div>
+      </header>
+
+      <main class="workspace" id="workspace">
+        <section class="stage-column" aria-label="3D viewports and playback controls">
+          <div class="stage-grid single" id="stage-grid">
+            <!-- Viewport A -->
+            <div class="viewport-card" id="viewport-card-a">
+              <canvas id="canvas-a" aria-label="3D Viewport A"></canvas>
+              <div class="vp-hud-top">
+                <div class="vp-hud-group">
+                  <span class="vp-slot-badge tag-a">MODEL A</span>
+                  <span class="vp-model-name" id="vp-name-a">Loading…</span>
+                </div>
+                <div class="vp-hud-group">
+                  <span class="vp-pill" id="vp-score-a">—</span>
+                  <span class="vp-pill muted" id="vp-bones-a">— bones</span>
+                  <span class="vp-pill muted" id="vp-fov-a">FOV —</span>
+                  <span class="vp-pill danger hidden" id="vp-col-a">0 polys</span>
+                </div>
+              </div>
+              <div class="crosshair" id="crosshair-a" aria-hidden="true"></div>
+              <div class="vp-hud-bottom">
+                <span id="vp-hint-a">LMB Fire · R Reload · 1/2/3 Tiers · Space Play/Pause</span>
+                <span id="vp-frame-a">F1 / 1</span>
+              </div>
+              <div class="vp-overlay hidden" id="vp-overlay-a">
+                <div class="vp-overlay-box">
+                  <strong id="vp-overlay-title-a">No run exported</strong>
+                  <p id="vp-overlay-desc-a"></p>
+                </div>
+              </div>
+            </div>
+
+            <!-- Viewport B (Compare mode) -->
+            <div class="viewport-card hidden" id="viewport-card-b">
+              <canvas id="canvas-b" aria-label="3D Viewport B"></canvas>
+              <div class="vp-hud-top">
+                <div class="vp-hud-group">
+                  <span class="vp-slot-badge tag-b">MODEL B</span>
+                  <span class="vp-model-name" id="vp-name-b">Loading…</span>
+                </div>
+                <div class="vp-hud-group">
+                  <span class="vp-pill" id="vp-score-b">—</span>
+                  <span class="vp-pill muted" id="vp-bones-b">— bones</span>
+                  <span class="vp-pill muted" id="vp-fov-b">FOV —</span>
+                  <span class="vp-pill danger hidden" id="vp-col-b">0 polys</span>
+                </div>
+              </div>
+              <div class="crosshair" id="crosshair-b" aria-hidden="true"></div>
+              <div class="vp-hud-bottom">
+                <span id="vp-hint-b">Synced with Model A</span>
+                <span id="vp-frame-b">F1 / 1</span>
+              </div>
+              <div class="vp-overlay hidden" id="vp-overlay-b">
+                <div class="vp-overlay-box">
+                  <strong id="vp-overlay-title-b">No run exported</strong>
+                  <p id="vp-overlay-desc-b"></p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="controls-panel">
+            <div class="tier-bar" role="group" aria-label="Animation tiers">
+              <button class="tier-btn" type="button" data-tier="tier1_trigger_discipline" id="btn-tier-1">
+                <kbd>1</kbd>
+                <span>Trigger Discipline</span>
+              </button>
+              <button class="tier-btn active" type="button" data-tier="tier2_fire_and_recoil" id="btn-tier-2">
+                <kbd>LMB / 2</kbd>
+                <span>Fire &amp; Recoil</span>
+              </button>
+              <button class="tier-btn" type="button" data-tier="tier3_empty_reload" id="btn-tier-3">
+                <kbd>R / 3</kbd>
+                <span>Empty Reload</span>
+              </button>
+            </div>
+
+            <div class="timeline-bar">
+              <div class="transport-group">
+                <button id="btn-play" class="ctrl-btn primary" type="button" title="Play / Pause (Space)">Play</button>
+                <button id="btn-idle" class="ctrl-btn" type="button" title="Return to Idle pose">Idle</button>
+                <label class="toggle-chip" for="chk-loop">
+                  <input type="checkbox" id="chk-loop" />
+                  <span>Loop</span>
+                </label>
+              </div>
+
+              <div class="scrubber-wrap">
+                <div class="scrubber-meta">
+                  <span id="lbl-frame">F1 / 1</span>
+                  <span id="lbl-time">0 ms · 30 fps</span>
+                </div>
+                <div class="scrubber-track">
+                  <div class="collision-ticks" id="collision-ticks" aria-hidden="true"></div>
+                  <input id="scrubber" type="range" min="0" max="1000" step="1" value="0" aria-label="Timeline scrubber" />
+                </div>
+              </div>
+
+              <div class="segmented speed-group" role="group" aria-label="Playback speed">
+                <button class="seg-btn speed-btn" type="button" data-speed="0.25">0.25×</button>
+                <button class="seg-btn speed-btn" type="button" data-speed="0.5">0.5×</button>
+                <button class="seg-btn speed-btn active" type="button" data-speed="1">1×</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <aside class="inspector" id="inspector" aria-label="Evaluation inspector">
+          <div class="inspector-loading">Loading runs_manifest.json…</div>
+        </aside>
+      </main>
+    </div>
+
+    <!-- X-Ray Contact Sheet / Clip Modal -->
+    <div class="modal hidden" id="xray-modal" role="dialog" aria-modal="true" aria-labelledby="xray-modal-title">
+      <div class="modal-backdrop" id="xray-modal-backdrop"></div>
+      <div class="modal-dialog">
+        <header class="modal-header">
+          <div>
+            <h2 id="xray-modal-title">X-Ray Verification Output</h2>
+            <p id="xray-modal-subtitle"></p>
+          </div>
+          <div class="modal-header-actions">
+            <div class="segmented hidden" id="modal-slot-switch" role="group" aria-label="Select model">
+              <button class="seg-btn active" type="button" id="modal-slot-a">Model A</button>
+              <button class="seg-btn" type="button" id="modal-slot-b">Model B</button>
+            </div>
+            <div class="segmented" role="group" aria-label="Media type">
+              <button class="seg-btn active" type="button" id="modal-tab-sheet">Contact Sheet (PNG)</button>
+              <button class="seg-btn" type="button" id="modal-tab-clip">X-Ray Clip (MP4)</button>
+            </div>
+            <button id="modal-close" class="ctrl-btn" type="button">Close (Esc)</button>
+          </div>
+        </header>
+        <div class="modal-body" id="modal-body"></div>
+      </div>
+    </div>
+
+    <script type="module" src="./js/app.js"></script>
+  </body>
+</html>

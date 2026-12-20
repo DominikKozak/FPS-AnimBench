@@ -191,6 +191,18 @@ def _build_summary_cache(
     # If a clip_range slice is specified, clamp summary playback info clearly
     playback_frame_count = (clip_range[1] - clip_range[0] + 1) if clip_range else frame_count
 
+    # Judge provenance lets the research report separate verified (live VLM) runs from
+    # provisional (dry-run heuristic) ones. Prefilter rejections are deterministic.
+    judge_mode: str | None = None
+    judge_model: str | None = None
+    for src in (details_obj, judge_obj):
+        if src and judge_mode is None and isinstance(src.get("mode"), str):
+            judge_mode = src["mode"]
+        if src and judge_model is None and isinstance(src.get("model"), str):
+            judge_model = src["model"]
+    if judge_mode is None and stage == "prefilter":
+        judge_mode = "deterministic"
+
     return {
         "reward": round(reward, 4) if reward is not None else None,
         "total_score": total_score,
@@ -207,6 +219,8 @@ def _build_summary_cache(
         "playback_frame_count": playback_frame_count,
         "fps": fps,
         "telekinesis_count": len(tele_flags),
+        "judge_mode": judge_mode,
+        "judge_model": judge_model,
     }
 
 

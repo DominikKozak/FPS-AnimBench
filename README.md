@@ -28,18 +28,23 @@ docker run --rm -v "$(pwd)/artifacts:/workspace/artifacts" fps-animbench-env:dev
   python3 /workspace/render_preview.py --smoke-test --start 1 --end 3 --make-video --out-dir /workspace/artifacts/docker_verify
 ```
 
-## WebGL Playtest Demo prohlížeč (`demo_viewer/`)
-Čistě statická aplikace (HTML/CSS/JS + připnutý `three@0.170.0` ES modul importmap), bez build kroku a bez backendu (připraveno přímo pro GitHub Pages).
+## Research report + WebGL Playtest prohlížeč (`demo_viewer/`)
+Čistě statická aplikace (HTML/CSS/JS + připnutý `three@0.170.0` ES modul importmap), bez build kroku a bez backendu. Nasazuje se na GitHub Pages workflowem `.github/workflows/pages.yml` (v nastavení repa: Pages → Source „GitHub Actions“).
+
+- `index.html` — **Research report** (hero, interaktivní 3D pódium se Summary/Technical verdiktem, leaderboard + SVG grafy, úlohy, metodika, roadmapa). Vše počítané z `data/runs_manifest.json` při načtení stránky.
+- `inspector.html` — plný technický **Compare A vs B** debugger (deep link: `inspector.html?model=<id>&b=<id>&tier=<tier>&mode=compare`).
+- `data/report_config.json` — ručně upravitelná prezentační vrstva bez výsledků: featured cases a výchozí případ, zobrazovaná jména modelů, mapování `provider` → třída důkazu (`pilot-fixture`, `baseline-nop`) a prahy pro lidské verdikty (`verdict_rules`; idle-return se kontroluje jen u cyklických Tier 2/3).
+- Třídy důkazů: *Verified* (reálný agent + živý VLM porotce nebo deterministické odmítnutí), *Provisional* (dry-run heuristický porotce), *Pilot fixture*, *Calibration baseline*. Pořadí (#) dostávají jen *Verified* modely se všemi 3 tiery.
 
 Lokální spuštění:
 ```powershell
 uv run python -m http.server 8765 --bind 127.0.0.1 --directory demo_viewer
-# otevřít http://127.0.0.1:8765/
+# report: http://127.0.0.1:8765/   ·   inspektor: http://127.0.0.1:8765/inspector.html
 ```
 
-Ovládání: `1` (Tier 1: Trigger Discipline), `LMB` / `2` (Tier 2: Fire & Recoil), `R` / `3` (Tier 3: Empty Reload), `Space` (Play/Pause), `0.25× / 0.5× / 1×`, přepínač `FPS (cam_fps · 82°)` vs `3D Orbit` a mód `Single` / `Compare A vs B`.
+Ovládání inspektoru: `1` (Tier 1: Trigger Discipline), `LMB` / `2` (Tier 2: Fire & Recoil), `R` / `3` (Tier 3: Empty Reload), `Space` (Play/Pause), `0.25× / 0.5× / 1×`, přepínač `FPS (cam_fps · 82°)` vs `3D Orbit` a mód `Single` / `Compare A vs B`.
 
-Přidání nového běhu modelu z Harbor verifikátoru:
+Přidání nového běhu modelu z Harbor verifikátoru (`summary_cache` nově nese i `judge_mode` / `judge_model`, podle kterých report rozliší ověřené a provizorní běhy):
 ```powershell
 uv run python scripts/export_to_viewer.py `
   --run-dir <cesta_k_harbor_verifier_vystupu> `

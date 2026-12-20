@@ -1,0 +1,92 @@
+{
+  "schema": "fps_animbench_report_config_v1",
+  "_comment": "Human-editable presentation config for index.html (the research report). Scores always come from runs_manifest.json; nothing here may contain model results.",
+  "provider_classes": {
+    "pilot-fixture": "fixture",
+    "baseline-nop": "baseline"
+  },
+  "model_overrides": {
+    "valid_action": {
+      "display_name": "Synthetic: valid action",
+      "short_name": "Valid action",
+      "note": "Hand-built calibration fixture: collision-free, but trigger and magazine move without contact. Scored by a live GPT-4o judge (the judge, not the agent)."
+    },
+    "collision_test": {
+      "display_name": "Synthetic: severe clipping",
+      "short_name": "Clipping",
+      "note": "Hand-built calibration fixture: the left hand slams through the frame and slide (192 colliding polygons). Scored by a live GPT-4o judge."
+    },
+    "nop_idle": {
+      "display_name": "Baseline: no-op",
+      "short_name": "No-op",
+      "note": "Untouched starting scenes. The deterministic pre-filter rejects them before any judge runs."
+    },
+    "claude-sonnet-4-6": {
+      "display_name": "Claude Sonnet 4.6",
+      "short_name": "Claude Sonnet 4.6",
+      "note": "Real Harbor run (no-network agent container). The verifier ran with VLM_DRY_RUN=1, so the 10/10 comes from the heuristic judge, not a VLM."
+    }
+  },
+  "featured_cases": [
+    {
+      "id": "floating-trigger",
+      "label": "Floating trigger",
+      "model": "valid_action",
+      "tier": "tier2_fire_and_recoil"
+    },
+    {
+      "id": "floating-magazine",
+      "label": "Floating magazine",
+      "model": "valid_action",
+      "tier": "tier3_empty_reload"
+    },
+    {
+      "id": "hand-clips-weapon",
+      "label": "Hand clips weapon",
+      "model": "collision_test",
+      "tier": "tier2_fire_and_recoil"
+    },
+    {
+      "id": "nothing-animated",
+      "label": "Nothing animated",
+      "model": "nop_idle",
+      "tier": "tier1_trigger_discipline"
+    },
+    {
+      "id": "claude-t1",
+      "label": "Claude Sonnet 4.6 · T1",
+      "model": "claude-sonnet-4-6",
+      "tier": "tier1_trigger_discipline"
+    }
+  ],
+  "default_case": "floating-trigger",
+  "chart_show_calibration": "auto",
+  "verdict_rules": {
+    "idle_return": {
+      "_comment": "Only cyclic tasks start and end at idle. Tier 1 transitions from an unsafe pose into the safe grip, so it must never be checked for idle return.",
+      "tiers": ["tier2_fire_and_recoil", "tier3_empty_reload"],
+      "max_pos_err_mm": 15,
+      "max_rot_err_deg": 5
+    },
+    "tier1_grip": {
+      "_comment": "Optional: only evaluated if telemetry frames expose this contact metric (e.g. a future left_hand_to_grip_m).",
+      "contact_metric": "left_hand_to_grip_m",
+      "max_final_mm": 25
+    },
+    "tier_expectations": {
+      "tier1_trigger_discipline": {
+        "trigger_max_deg": 0.5
+      },
+      "tier2_fire_and_recoil": {
+        "trigger_min_deg": 15,
+        "slide_min_mm": 35,
+        "recoil_min_deg": 6
+      },
+      "tier3_empty_reload": {
+        "mag_min_mm": 95,
+        "mag_off_axis_max_mm": 10,
+        "slide_min_mm": 35
+      }
+    }
+  }
+}

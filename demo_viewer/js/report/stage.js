@@ -1,0 +1,770 @@
+// Interactive playtest stage for the research report: embeds PlaytestViewport in a dark
+// frame with game-style controls and a Summary (plain language) / Technical panel.
+
+import { PlaytestViewport } from "../viewport.js";
+import { extractVerdict, getFrameTelemetry, renderInspectorSingle, safeRelativeUrl } from "../inspector.js";
+import { badge, clear, el, fmtReward } from "./dom.js";
+import { EVIDENCE, judgeLabel, loadRunDetails } from "./data.js";
+import { RUBRIC_LABELS, buildHumanVerdict } from "./verdicts.js";
+
+const $ = (id) => document.getElementById(id);
+const SEVERITY_GLYPH = { fail: "✕", warn: "!", pass: "✓" };
+const DRAG_THRESHOLD_PX = 6; // below this a press on the canvas is a click (fires Tier 2)
+const ZOOM_STEP = 0.8; // "+" multiplies the orbit distance by this, "−" divides by it
+const DRAG_HINT_KEY = "fpsbench.dragHintSeen";
+
+function readFlag(key) {
+  try {
+    return window.localStorage.getItem(key) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function writeFlag(key) {
+  try {
+    window.localStorage.setItem(key, "1");
+  } catch {
+    /* storage unavailable (private mode): the hint simply shows again next visit */
+  }
+}
+
+export class ReportStage {
+  constructor({ manifest, config, leaderboard }) {
+    this.manifest = manifest;
+    this.config = config;
+    this.leaderboard = leaderboard;
+    this.tiers = manifest.tiers;
+
+    this.dom = {
+      frame: $("stage-frame"),
+      viewport: $("stage-viewport"),
+      canvas: $("stage-canvas"),
+      chips: $("case-chips"),
+      more: $("case-more"),
+      hudName: $("hud-name"),
+      hudEvidence: $("hud-evidence"),
+      hudScore: $("hud-score"),
+      hudCollision: $("hud-collision"),
+      hudFrame: $("hud-frame"),
+      crosshair: $("stage-crosshair"),
+      overlay: $("stage-overlay"),
+      overlayTitle: $("stage-overlay-title"),
+      overlayDesc: $("stage-overlay-desc"),
+      toast: $("stage-toast"),
+      tierBtns: Array.from(document.querySelectorAll(".stage-tier")),
+      play: $("stage-play"),
+      loop: $("stage-loop"),
+      scrubber: $("stage-scrubber"),
+      ticks: $("stage-ticks"),
+      viewSeg: $("view-seg"),
+      camFps: $("stage-cam-fps"),
+      camOrbit: $("stage-cam-orbit"),
+      backFps: $("stage-back-fps"),
+      resetOrbit: $("stage-reset-orbit"),
+      zoomControls: $("zoom-controls"),
+      zoomIn: $("stage-zoom-in"),
+      zoomOut: $("stage-zoom-out"),
+      dragHint: $("drag-hint"),
+      hintFps: $("hud-hint-fps"),
+      hintOrbit: $("hud-hint-orbit"),
+      speedBtns: Array.from(document.querySelectorAll(".stage-speed")),
+      tabSummary: $("tab-summary"),
+      tabTechnical: $("tab-technical"),
+      panelSummary: $("panel-summary"),
+      panelTechnical: $("panel-technical"),
+      inspectorLink: $("inspector-link"),
+      dialog: $("xray-dialog"),
+      dialogTitle: $("xray-dialog-title"),
+      dialogBody: $("xray-dialog-body"),
+      dialogSheet: $("xray-tab-sheet"),
+      dialogClip: $("xray-tab-clip"),
+      dialogClose: $("xray-dialog-close"),
+    };
+
+    this.vp = new PlaytestViewport(this.dom.canvas, this.dom.viewport, "stage", {
+      background: 0x1c2027,
+      gridMajor: 0x4a5160,
+      gridMinor: 0x343a45,
+      // Orbit zoom limits, relative to the rig's bounding sphere / default 3/4 framing.
+      zoomLimits: { minRadiusFactor: 0.6, maxDefaultFactor: 2.5 },
+    });
+    this.vp.setWheelZoom(false); // wheel scrolls the page until the 3D view has focus
+
+    this.state = {
+      modelId: null,
+      tierId: null,
+      slot: null, // { model, run, telemetry, rewardDetails, judgeReport, prefilterReport }
+      loadSeq: 0,
+      playing: false,
+      loop: false,
+      speed: 1,
+      progress: 0,
+      lastTick: 0,
+      camera: "fps",
+      tab: "summary",
+      visible: true,
+      lastFrame: -1,
+      xrayTab: "sheet",
+      ready: false,
+      dragHintSeen: readFlag(DRAG_HINT_KEY),
+      wheelHintShown: false,
+    };
+  }
+
+  getModel(id) {
+    return this.manifest.models.find((m) => m.id === id) || null;
+  }
+
+  getRow(id) {
+    return this.leaderboard.rows.find((r) => r.id === id) || null;
+  }
+
+  init() {
+    this.buildCaseChips();
+    this.wire();
+    this.dom.dragHint.hidden = this.state.dragHintSeen;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) this.state.visible = e.isIntersecting && e.intersectionRatio >= 0.35;
+      },
+      { threshold: [0, 0.35, 0.6, 1] }
+    );
+    observer.observe(this.dom.frame);
+    requestAnimationFrame((t) => this.tick(t));
+
+    const cases = this.config.featured_cases || [];
+    const valid = cases.filter((c) => this.getModel(c.model)?.runs?.[c.tier]);
+    const def = valid.find((c) => c.id === this.config.default_case) || valid[0];
+    if (def) return this.select(def.model, def.tier, { autoplay: false });
+    const first = this.manifest.models.find((m) => m.runs && Object.keys(m.runs).length);
+    if (first) return this.select(first.id, Object.keys(first.runs)[0], { autoplay: false });
+    this.showOverlay("No runs exported yet", "Add a run with scripts/export_to_viewer.py.");
+    return Promise.resolve();
+  }
+
+  buildCaseChips() {
+    clear(this.dom.chips);
+    for (const c of this.config.featured_cases || []) {
+      const model = this.getModel(c.model);
+      if (!model?.runs?.[c.tier]) continue; // never show a featured case that has no data
+      const row = this.getRow(c.model);
+      const evidence = row?.cells?.[c.tier]?.evidence || row?.evidence;
+      const btn = el("button", "case-chip");
+      btn.type = "button";
+      btn.dataset.model = c.model;
+      btn.dataset.tier = c.tier;
+      btn.appendChild(el("span", "case-chip-label", c.label));
+      if (evidence) btn.appendChild(el("span", `case-chip-tag tag-${evidence}`, EVIDENCE[evidence]?.label.split(" · ")[0] || evidence));
+      btn.addEventListener("click", () => this.select(c.model, c.tier, { autoplay: true }));
+      this.dom.chips.appendChild(btn);
+    }
+    clear(this.dom.more);
+    const placeholder = el("option", "", "All exported runs…");
+    placeholder.value = "";
+    this.dom.more.appendChild(placeholder);
+    for (const row of this.leaderboard.rows) {
+      const group = el("optgroup");
+      group.label = `${row.displayName} — ${EVIDENCE[row.evidence]?.label || row.evidence}`;
+      this.tiers.forEach((t, i) => {
+        if (!row.cells[t.id]) return;
+        const opt = el("option", "", `T${i + 1} · ${t.title.replace(/^Tier \d+:\s*/, "")} — ${fmtReward(row.cells[t.id].reward)}`);
+        opt.value = `${row.id}::${t.id}`;
+        group.appendChild(opt);
+      });
+      if (group.childNodes.length) this.dom.more.appendChild(group);
+    }
+  }
+
+  wire() {
+    const d = this.dom;
+    for (const btn of d.tierBtns) {
+      btn.addEventListener("click", () => this.pressTier(btn.dataset.tier));
+    }
+    d.play.addEventListener("click", () => this.togglePlay());
+    d.loop.addEventListener("change", () => {
+      this.state.loop = d.loop.checked;
+    });
+    d.scrubber.addEventListener("input", () => {
+      this.state.playing = false;
+      this.applyProgress(Number(d.scrubber.value) / 1000);
+    });
+    d.camFps.addEventListener("click", () => this.setCamera("fps"));
+    d.camOrbit.addEventListener("click", () => {
+      this.setCamera("orbit");
+      d.backFps.focus({ preventScroll: true }); // keeps focus in the stage, so wheel zoom works
+    });
+    d.backFps.addEventListener("click", () => {
+      this.setCamera("fps");
+      d.camOrbit.focus({ preventScroll: true });
+    });
+    d.resetOrbit.addEventListener("click", () => this.vp.flyToDefaultOrbit());
+    d.zoomIn.addEventListener("click", () => this.zoom(ZOOM_STEP));
+    d.zoomOut.addEventListener("click", () => this.zoom(1 / ZOOM_STEP));
+    for (const btn of d.speedBtns) {
+      btn.addEventListener("click", () => {
+        this.state.speed = Number(btn.dataset.speed) || 1;
+        for (const b of d.speedBtns) b.classList.toggle("active", b === btn);
+      });
+    }
+    d.more.addEventListener("change", () => {
+      const [modelId, tierId] = d.more.value.split("::");
+      if (modelId && tierId) this.select(modelId, tierId, { autoplay: true });
+      d.more.value = "";
+    });
+    d.tabSummary.addEventListener("click", () => this.setTab("summary"));
+    d.tabTechnical.addEventListener("click", () => this.setTab("technical"));
+    for (const tab of [d.tabSummary, d.tabTechnical]) {
+      tab.addEventListener("keydown", (ev) => {
+        if (ev.key === "ArrowRight" || ev.key === "ArrowLeft") {
+          ev.preventDefault();
+          const next = this.state.tab === "summary" ? "technical" : "summary";
+          this.setTab(next);
+          (next === "summary" ? d.tabSummary : d.tabTechnical).focus();
+        }
+      });
+    }
+
+    // FPS mode: a click fires (Tier 2); dragging past the threshold hands the same gesture
+    // to OrbitControls ("drag to orbit"). OrbitControls registered its listener first and
+    // ignores the press while disabled, so we replay it once orbit is enabled.
+    let down = null;
+    d.canvas.addEventListener("pointerdown", (ev) => {
+      if (!ev.isTrusted) return; // our own replayed press
+      d.canvas.focus({ preventScroll: true });
+      this.dismissDragHint();
+      if (ev.button !== 0 || this.state.camera !== "fps") return;
+      down = { id: ev.pointerId, x: ev.clientX, y: ev.clientY };
+      try {
+        d.canvas.setPointerCapture(ev.pointerId);
+      } catch {
+        /* capture is a nicety; drags still work without it */
+      }
+    });
+    d.canvas.addEventListener("pointermove", (ev) => {
+      if (!down || !ev.isTrusted || ev.pointerId !== down.id || this.state.camera !== "fps") return;
+      if (Math.hypot(ev.clientX - down.x, ev.clientY - down.y) <= DRAG_THRESHOLD_PX) return;
+      down = null;
+      this.setCamera("orbit", { source: "drag" });
+      d.viewport.classList.add("is-dragging");
+      d.canvas.dispatchEvent(
+        new PointerEvent("pointerdown", {
+          pointerId: ev.pointerId,
+          pointerType: ev.pointerType,
+          isPrimary: ev.isPrimary,
+          button: 0,
+          buttons: 1,
+          clientX: ev.clientX,
+          clientY: ev.clientY,
+          screenX: ev.screenX,
+          screenY: ev.screenY,
+          bubbles: true,
+          cancelable: true,
+        })
+      );
+    });
+    const endPress = (ev) => {
+      d.viewport.classList.remove("is-dragging");
+      if (!down || ev.pointerId !== down.id) return;
+      const dist = Math.hypot(ev.clientX - down.x, ev.clientY - down.y);
+      down = null;
+      if (ev.type === "pointerup" && this.state.camera === "fps" && dist <= DRAG_THRESHOLD_PX) {
+        this.pressTier("tier2_fire_and_recoil");
+      }
+    };
+    d.canvas.addEventListener("pointerup", endPress);
+    d.canvas.addEventListener("pointercancel", endPress);
+
+    // Wheel zoom only in orbit and only while the 3D view (or its HUD buttons) has focus;
+    // otherwise OrbitControls leaves the wheel alone and the page scrolls normally.
+    d.viewport.addEventListener("focusin", () => this.updateWheelZoom(true));
+    d.viewport.addEventListener("focusout", (ev) => this.updateWheelZoom(d.viewport.contains(ev.relatedTarget)));
+    d.viewport.addEventListener(
+      "wheel",
+      () => {
+        if (this.state.camera !== "orbit" || this.vp.controls.enableZoom || this.state.wheelHintShown) return;
+        this.state.wheelHintShown = true;
+        this.toast("Click the 3D view to zoom with the wheel — or use + / −");
+      },
+      { passive: true }
+    );
+
+    window.addEventListener("keydown", (ev) => this.onKey(ev));
+
+    d.dialogClose.addEventListener("click", () => d.dialog.close());
+    d.dialog.addEventListener("click", (ev) => {
+      if (ev.target === d.dialog) d.dialog.close();
+    });
+    d.dialog.addEventListener("close", () => clear(d.dialogBody));
+    d.dialogSheet.addEventListener("click", () => this.renderXray("sheet"));
+    d.dialogClip.addEventListener("click", () => this.renderXray("clip"));
+  }
+
+  onKey(ev) {
+    if (ev.metaKey || ev.ctrlKey || ev.altKey || this.dom.dialog.open) return;
+    const tag = (ev.target && ev.target.tagName) || "";
+    if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
+    const key = ev.key.toLowerCase();
+    if (key === "escape" && this.state.camera === "orbit" && this.dom.frame.contains(document.activeElement)) {
+      this.setCamera("fps");
+      this.dom.canvas.focus({ preventScroll: true });
+      return;
+    }
+    // Space only when focus is inside the stage, so page scrolling keeps working.
+    if (key === " ") {
+      if (this.dom.frame.contains(document.activeElement) && document.activeElement.tagName !== "BUTTON") {
+        ev.preventDefault();
+        this.togglePlay();
+      }
+      return;
+    }
+    if (!this.state.visible) return;
+    if (key === "1") this.pressTier("tier1_trigger_discipline");
+    else if (key === "2") this.pressTier("tier2_fire_and_recoil");
+    else if (key === "3" || key === "r") this.pressTier("tier3_empty_reload");
+  }
+
+  pressTier(tierId) {
+    const model = this.getModel(this.state.modelId);
+    const tier = this.tiers.find((t) => t.id === tierId);
+    if (!tier) return;
+    if (!model?.runs?.[tierId]) {
+      const row = this.getRow(this.state.modelId);
+      this.toast(`${row?.shortName || "This model"} has no ${tier.title.replace(/^Tier \d+:\s*/, "")} run yet`);
+      return;
+    }
+    if (tierId === this.state.tierId) {
+      this.restart();
+      return;
+    }
+    this.select(this.state.modelId, tierId, { autoplay: true });
+  }
+
+  toast(text) {
+    const t = this.dom.toast;
+    t.textContent = text;
+    t.hidden = false;
+    clearTimeout(this.toastTimer);
+    this.toastTimer = setTimeout(() => {
+      t.hidden = true;
+    }, 2200);
+  }
+
+  showOverlay(title, desc) {
+    this.dom.overlayTitle.textContent = title;
+    this.dom.overlayDesc.textContent = desc || "";
+    this.dom.overlay.hidden = false;
+  }
+
+  async select(modelId, tierId, { autoplay = false } = {}) {
+    const model = this.getModel(modelId);
+    const runRaw = model?.runs?.[tierId];
+    const seq = ++this.state.loadSeq;
+    this.state.modelId = modelId;
+    this.state.tierId = tierId;
+    this.state.playing = false;
+    this.state.progress = 0;
+    this.updateSelectionUi();
+    if (!runRaw) {
+      this.state.slot = null;
+      await this.vp.loadRun(null, null);
+      this.showOverlay("No run for this task", "Export one with scripts/export_to_viewer.py.");
+      this.renderPanels();
+      return;
+    }
+    this.dom.frame.classList.add("is-loading");
+    try {
+      const details = await loadRunDetails(modelId, tierId, runRaw);
+      if (seq !== this.state.loadSeq) return;
+      const run = { ...runRaw, glbUrl: safeRelativeUrl(runRaw.paths?.glb) };
+      this.state.slot = { model, run, ...details };
+      const res = await this.vp.loadRun(run, details.telemetry);
+      if (seq !== this.state.loadSeq || res.stale) return;
+      this.dom.overlay.hidden = true;
+      this.vp.setCameraMode(this.state.camera);
+      this.applyProgress(0);
+      this.renderTicks();
+      this.renderPanels();
+      if (autoplay) this.restart();
+    } catch (err) {
+      if (seq !== this.state.loadSeq) return;
+      console.error("[report] Failed to load run:", err);
+      window.__VIEWER_ERRORS__.push({ type: "load", message: String(err) });
+      this.state.slot = null;
+      this.showOverlay("Couldn't load this run", String(err.message || err));
+      this.renderPanels();
+    } finally {
+      if (seq === this.state.loadSeq) this.dom.frame.classList.remove("is-loading");
+    }
+  }
+
+  updateSelectionUi() {
+    const { modelId, tierId } = this.state;
+    const model = this.getModel(modelId);
+    for (const chip of this.dom.chips.querySelectorAll(".case-chip")) {
+      const on = chip.dataset.model === modelId && chip.dataset.tier === tierId;
+      chip.classList.toggle("active", on);
+      chip.setAttribute("aria-pressed", on ? "true" : "false");
+    }
+    for (const btn of this.dom.tierBtns) {
+      const has = Boolean(model?.runs?.[btn.dataset.tier]);
+      btn.classList.toggle("active", btn.dataset.tier === tierId);
+      btn.classList.toggle("is-missing", !has);
+      btn.setAttribute("aria-disabled", has ? "false" : "true");
+      btn.title = has ? "" : "Not run for this model";
+    }
+    const row = this.getRow(modelId);
+    const cell = row?.cells?.[tierId];
+    this.dom.hudName.textContent = row?.displayName || model?.name || "—";
+    clear(this.dom.hudEvidence);
+    const ev = cell?.evidence || row?.evidence;
+    if (ev) this.dom.hudEvidence.appendChild(badge(EVIDENCE[ev]?.label || ev, EVIDENCE[ev]?.tone || "muted"));
+    if (!cell) {
+      this.dom.hudScore.textContent = "Not run";
+    } else if (cell.stage === "prefilter") {
+      this.dom.hudScore.textContent = "0.00 · rejected";
+    } else {
+      this.dom.hudScore.textContent = `${fmtReward(cell.reward)}${cell.totalScore !== null ? ` · ${cell.totalScore}/${cell.maxScore}` : ""}`;
+    }
+    this.dom.hudScore.dataset.tone = !cell ? "muted" : cell.stage === "prefilter" || (cell.reward ?? 0) < 0.5 ? "fail" : cell.reward < 0.75 ? "warn" : "pass";
+    const params = new URLSearchParams({ model: modelId || "", tier: tierId || "" });
+    this.dom.inspectorLink.href = `./inspector.html?${params.toString()}`;
+  }
+
+  // source: "button" glides to the 3/4 inspection view; "drag" keeps the player's view as
+  // the starting pose so the drag rotates immediately; "api" switches without animation.
+  setCamera(mode, { source = "button" } = {}) {
+    const next = mode === "orbit" ? "orbit" : "fps";
+    if (next === this.state.camera) return;
+    this.state.camera = next;
+    this.dismissDragHint();
+    if (next === "orbit") {
+      if (source === "api") {
+        this.vp.resetOrbit();
+        this.vp.setCameraMode("orbit");
+      } else {
+        this.vp.enterOrbitFromFps({ flyToDefault: source !== "drag" });
+      }
+    } else if (source === "api") {
+      this.vp.setCameraMode("fps");
+    } else {
+      this.vp.returnToFps();
+    }
+    this.updateCameraUi();
+  }
+
+  updateCameraUi() {
+    const d = this.dom;
+    const orbit = this.state.camera === "orbit";
+    d.camFps.classList.toggle("active", !orbit);
+    d.camOrbit.classList.toggle("active", orbit);
+    d.camFps.setAttribute("aria-pressed", orbit ? "false" : "true");
+    d.camOrbit.setAttribute("aria-pressed", orbit ? "true" : "false");
+    d.viewSeg.hidden = orbit;
+    d.backFps.hidden = !orbit;
+    d.resetOrbit.hidden = !orbit;
+    d.zoomControls.hidden = !orbit;
+    d.hintFps.hidden = orbit;
+    d.hintOrbit.hidden = !orbit;
+    d.crosshair.hidden = orbit;
+    d.viewport.classList.toggle("orbit-mode", orbit);
+    this.updateWheelZoom(d.viewport.contains(document.activeElement));
+    this.updateZoomButtons();
+  }
+
+  updateWheelZoom(focusInside) {
+    this.vp.setWheelZoom(this.state.camera === "orbit" && Boolean(focusInside));
+  }
+
+  zoom(factor) {
+    if (this.state.camera !== "orbit") return;
+    this.vp.zoomBy(factor);
+  }
+
+  updateZoomButtons() {
+    if (this.state.camera !== "orbit") return;
+    // Judge by where the camera is heading, so a click at the limit disables at once.
+    const z = this.vp.getZoomState();
+    const anim = this.vp.camAnim;
+    const dist = anim && anim.toDist !== null ? anim.toDist : z.distance;
+    const atMin = dist <= z.min * 1.01;
+    const atMax = dist >= z.max * 0.99;
+    if (this.dom.zoomIn.disabled !== atMin) this.dom.zoomIn.disabled = atMin;
+    if (this.dom.zoomOut.disabled !== atMax) this.dom.zoomOut.disabled = atMax;
+  }
+
+  dismissDragHint() {
+    const hint = this.dom.dragHint;
+    if (this.state.dragHintSeen) return;
+    this.state.dragHintSeen = true;
+    writeFlag(DRAG_HINT_KEY);
+    hint.classList.add("is-leaving");
+    setTimeout(() => {
+      hint.hidden = true;
+    }, 360);
+  }
+
+  setTab(tab) {
+    this.state.tab = tab === "technical" ? "technical" : "summary";
+    const tech = this.state.tab === "technical";
+    this.dom.tabSummary.setAttribute("aria-selected", tech ? "false" : "true");
+    this.dom.tabTechnical.setAttribute("aria-selected", tech ? "true" : "false");
+    this.dom.tabSummary.tabIndex = tech ? -1 : 0;
+    this.dom.tabTechnical.tabIndex = tech ? 0 : -1;
+    this.dom.panelSummary.hidden = tech;
+    this.dom.panelTechnical.hidden = !tech;
+    this.renderPanels();
+  }
+
+  restart() {
+    if (!this.state.slot) return;
+    this.state.progress = 0;
+    this.state.playing = true;
+    this.state.lastTick = performance.now();
+    this.applyProgress(0);
+  }
+
+  togglePlay() {
+    if (!this.state.slot) return;
+    if (!this.state.playing && this.state.progress >= 1) this.state.progress = 0;
+    this.state.playing = !this.state.playing;
+    this.state.lastTick = performance.now();
+    this.updateTransport();
+  }
+
+  applyProgress(p) {
+    this.state.progress = Math.max(0, Math.min(1, Number(p) || 0));
+    if (this.state.slot) this.vp.setNormalizedProgress(this.state.progress);
+    this.updateFrameHud();
+    this.updateTransport();
+    if (this.vp.currentFrame !== this.state.lastFrame) {
+      this.state.lastFrame = this.vp.currentFrame;
+      if (this.state.tab === "technical") this.renderTechnical();
+    }
+  }
+
+  updateTransport() {
+    this.dom.scrubber.value = String(Math.round(this.state.progress * 1000));
+    this.dom.play.textContent = this.state.playing ? "Pause" : "Play";
+    this.dom.play.setAttribute("aria-pressed", this.state.playing ? "true" : "false");
+  }
+
+  updateFrameHud() {
+    const vp = this.vp;
+    const rel = vp.currentFrame - vp.clipFrameStart + 1;
+    this.dom.hudFrame.textContent = this.state.slot ? `Frame ${rel} / ${vp.getTotalFrames()} · ${vp.fps} fps` : "—";
+    const frameData = getFrameTelemetry(this.state.slot?.telemetry, vp.currentFrame);
+    const polys = Number(frameData?.collisions?.total_colliding_polygons ?? 0);
+    if (polys > 0) {
+      this.dom.hudCollision.textContent = `Hand clips weapon · ${polys} polygons`;
+      this.dom.hudCollision.hidden = false;
+    } else {
+      this.dom.hudCollision.hidden = true;
+    }
+  }
+
+  renderTicks() {
+    clear(this.dom.ticks);
+    const t = this.state.slot?.telemetry;
+    if (!t || !Array.isArray(t.frames)) return;
+    const vp = this.vp;
+    const total = vp.getTotalFrames();
+    if (total <= 1) return;
+    for (const f of t.frames) {
+      const n = Number(f.frame);
+      if (n < vp.clipFrameStart || n > vp.clipFrameEnd) continue;
+      const polys = Number(f.collisions?.total_colliding_polygons ?? 0);
+      if (polys <= 0) continue;
+      const tick = el("span", "scrub-tick");
+      tick.style.left = `${(((n - vp.clipFrameStart) / (total - 1)) * 100).toFixed(2)}%`;
+      tick.title = `Frame ${n}: ${polys} colliding polygons`;
+      this.dom.ticks.appendChild(tick);
+    }
+  }
+
+  tick(now) {
+    requestAnimationFrame((t) => this.tick(t));
+    if (!this.state.visible) {
+      this.state.lastTick = now;
+      return;
+    }
+    if (this.state.playing && this.state.slot) {
+      const dt = Math.min(0.1, Math.max(0, (now - this.state.lastTick) / 1000));
+      this.state.lastTick = now;
+      // Short fixtures (2–6 frames) get a minimum duration so they stay legible.
+      const duration = Math.max(0.5, this.vp.getDurationSec());
+      let next = this.state.progress + (dt * this.state.speed) / duration;
+      if (next >= 1) {
+        if (this.state.loop) {
+          next %= 1;
+        } else {
+          next = 1;
+          this.state.playing = false; // hold the final pose (Tier 1 ends in the safe grip)
+        }
+      }
+      this.applyProgress(next);
+    } else if (this.vp.cameraMode === "orbit") {
+      this.vp.render(); // damping, camera glides (incl. the glide back to FPS) and zoom tweens
+    }
+    if (this.state.camera === "orbit") this.updateZoomButtons();
+  }
+
+  // ---------- Panels ----------
+
+  renderPanels() {
+    if (this.state.tab === "technical") this.renderTechnical();
+    else this.renderSummary();
+  }
+
+  renderSummary() {
+    const panel = this.dom.panelSummary;
+    clear(panel);
+    const slot = this.state.slot;
+    const row = this.getRow(this.state.modelId);
+    const cell = row?.cells?.[this.state.tierId];
+    const tier = this.tiers.find((t) => t.id === this.state.tierId);
+    if (!slot || !cell) {
+      panel.appendChild(el("p", "panel-empty", "No run exported for this model and task."));
+      return;
+    }
+    const verdict = extractVerdict(slot);
+    const human = buildHumanVerdict({
+      verdict,
+      telemetry: slot.telemetry,
+      tierId: this.state.tierId,
+      run: slot.run,
+      rules: this.config.verdict_rules,
+      judge: cell.judge,
+    });
+
+    const head = el("div", "verdict-head");
+    head.appendChild(el("p", "verdict-kicker", `${tier?.title || this.state.tierId}`));
+    head.appendChild(el("h3", `verdict-headline tone-${human.tone}`, human.headline));
+    const score = el("div", "verdict-score");
+    score.appendChild(el("span", "verdict-reward num", fmtReward(cell.reward)));
+    score.appendChild(
+      el(
+        "span",
+        "verdict-score-sub",
+        cell.stage === "prefilter" ? "reward · rejected by pre-filter" : `reward · rubric ${cell.totalScore ?? "—"}/${cell.maxScore} · judge: ${judgeLabel(cell.judge)}`
+      )
+    );
+    head.appendChild(score);
+    panel.appendChild(head);
+
+    const list = el("ul", "findings");
+    for (const f of human.findings) {
+      const li = el("li", `finding sev-${f.severity}`);
+      const glyph = el("span", "finding-glyph", SEVERITY_GLYPH[f.severity]);
+      glyph.setAttribute("aria-label", f.severity === "fail" ? "Failure" : f.severity === "warn" ? "Warning" : "Pass");
+      li.appendChild(glyph);
+      const body = el("div", "finding-body");
+      body.appendChild(el("p", "finding-title", f.title));
+      if (f.evidence) body.appendChild(el("p", "finding-evidence", f.evidence));
+      li.appendChild(body);
+      list.appendChild(li);
+    }
+    panel.appendChild(list);
+
+    panel.appendChild(el("h4", "panel-subhead", "Judge rubric"));
+    if (verdict.evalMap) {
+      const rub = el("div", "rubric");
+      for (const item of RUBRIC_LABELS) {
+        const s = Math.max(0, Math.min(2, Number(verdict.evalMap[item.key] ?? 0)));
+        const r = el("div", "rubric-row");
+        r.title = String(verdict.evalMap[`${item.key}_reason`] || "");
+        r.appendChild(el("span", "rubric-name", item.label));
+        const track = el("span", "rubric-track");
+        const fill = el("span", `rubric-fill score-${Math.round(s)}`);
+        fill.style.width = `${(s / 2) * 100}%`;
+        track.appendChild(fill);
+        r.appendChild(track);
+        r.appendChild(el("span", "rubric-val num", `${s}/2`));
+        rub.appendChild(r);
+      }
+      panel.appendChild(rub);
+    } else {
+      panel.appendChild(
+        el(
+          "p",
+          "panel-note",
+          verdict.stage === "prefilter"
+            ? "Skipped — the run was rejected by deterministic checks before the judge."
+            : "No structured rubric in this run's judge report."
+        )
+      );
+    }
+
+    if (verdict.overallSummary) {
+      const q = el("blockquote", "judge-quote", verdict.overallSummary);
+      panel.appendChild(q);
+    }
+    for (const n of human.notes) panel.appendChild(el("p", "panel-note", n));
+    if (row?.note) panel.appendChild(el("p", "panel-note", row.note));
+  }
+
+  renderTechnical() {
+    const panel = this.dom.panelTechnical;
+    if (!this.state.slot) {
+      clear(panel);
+      panel.appendChild(el("p", "panel-empty", "No run exported for this model and task."));
+      return;
+    }
+    renderInspectorSingle(panel, this.state.slot, this.vp.currentFrame, (_slot, tab) => this.openXray(tab));
+  }
+
+  openXray(tab = "sheet") {
+    const slot = this.state.slot;
+    if (!slot) return;
+    this.dom.dialogTitle.textContent = `X-Ray verification · ${this.getRow(this.state.modelId)?.displayName || ""}`;
+    this.renderXray(tab);
+    if (!this.dom.dialog.open) this.dom.dialog.showModal();
+  }
+
+  renderXray(tab) {
+    const body = this.dom.dialogBody;
+    clear(body);
+    const paths = this.state.slot?.run?.paths || {};
+    const sheet = safeRelativeUrl(paths.xray_contact_sheet);
+    const clip = safeRelativeUrl(paths.xray_clip);
+    let mode = tab === "clip" && clip ? "clip" : "sheet";
+    if (mode === "sheet" && !sheet && clip) mode = "clip";
+    this.dom.dialogSheet.disabled = !sheet;
+    this.dom.dialogClip.disabled = !clip;
+    this.dom.dialogSheet.setAttribute("aria-pressed", mode === "sheet" ? "true" : "false");
+    this.dom.dialogClip.setAttribute("aria-pressed", mode === "clip" ? "true" : "false");
+    if (mode === "clip" && clip) {
+      const v = el("video");
+      v.src = clip;
+      v.controls = true;
+      v.muted = true;
+      v.loop = true;
+      v.autoplay = true;
+      v.playsInline = true;
+      body.appendChild(v);
+    } else if (sheet) {
+      const img = el("img");
+      img.src = sheet;
+      img.alt = "X-Ray contact sheet: colliding polygons are highlighted in red";
+      body.appendChild(img);
+    } else {
+      body.appendChild(el("p", "panel-note", "No X-Ray media exported for this run."));
+    }
+  }
+
+  getDebugState() {
+    return {
+      modelId: this.state.modelId,
+      tierId: this.state.tierId,
+      playing: this.state.playing,
+      progress: this.state.progress,
+      camera: this.state.camera,
+      dragHintVisible: !this.dom.dragHint.hidden,
+      zoomInDisabled: this.dom.zoomIn.disabled,
+      zoomOutDisabled: this.dom.zoomOut.disabled,
+      tab: this.state.tab,
+      visible: this.state.visible,
+      viewport: this.vp.getDebugInfo(),
+    };
+  }
+}
