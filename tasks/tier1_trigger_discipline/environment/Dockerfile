@@ -80,3 +80,7 @@ RUN if [ "$INSTALL_DEV_AGENTS" = "1" ]; then \
         && claude --version \
         && gemini --version; \
     fi
+
+RUN mkdir -p /workspace/reference
+COPY scene.blend /workspace/scene.blend
+
