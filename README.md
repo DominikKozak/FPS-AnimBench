@@ -53,6 +53,7 @@ Ovládání inspektoru: `1` (Tier 1: Trigger Discipline), `LMB` / `2` (Tier 2: F
   `harbor run ... --ve VLM_ENABLED=1 --ve GEMINI_API_KEY=<key> --allow-verifier-host generativelanguage.googleapis.com`
   (výchozí model je `gemini-4-helium`, fallbacky jsou vypnuté; ladicí řetězec zapne `VLM_MODEL_FALLBACKS=debug`).
 - Prah dosednutí ruky v Tier 1 je v `tasks/tier1_trigger_discipline/tests/task_rubric.json → support_grip` a musí odpovídat `demo_viewer/data/report_config.json → verdict_rules.tier1_grip`. Hlídá to `tests/test_judge_consistency.py`.
+- Kolizní pásma jsou ve všech rubrikách (`collision_severity`) a v `report_config.json → verdict_rules.collision_severity`: 0 polygonů = 2 body, lokální dotyk do 30 polygonů (třeba špička prstu na spoušti) = 1 bod bez ohledu na délku, víc = 0. Hrubý průnik (špička aspoň 80 polygonů, nebo víc než 30 % snímků nad 30 polygony) navíc nastaví Contacts = 0, Readability = 0 a Mechanics nejvýš 1, protože ruka uvnitř zbraně má k dílům vzdálenost 0 a kontrola kontaktů by ji jinak uznala.
 - Textové soubory úloh (task.toml, test.sh, rubriky, skripty verifikátoru) se synchronizují bez přestavby scén příkazem `uv run python scripts/build_tasks.py --sync-only`.
 
 Přidání nového běhu modelu z Harbor verifikátoru (`summary_cache` nese `judge_mode` / `judge_model` / `judge_locked`, podle kterých report rozliší ověřené a provizorní běhy):

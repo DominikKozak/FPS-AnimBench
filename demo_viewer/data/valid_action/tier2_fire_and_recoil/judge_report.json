@@ -1,9 +1,9 @@
 {
   "schema": "fps_animbench_judge_report_v1",
-  "mode": "live",
-  "provider": "openai",
-  "model": "gpt-4o",
-  "latency_sec": 3.5169,
+  "mode": "deterministic",
+  "provider": "geometry",
+  "model": "geometry-grader-v1",
+  "latency_sec": 0.0,
   "total_score": 8,
   "max_score": 10,
   "reward": 0.8,
@@ -12,21 +12,40 @@
     "telekinetic_trigger: 4 frame(s) trig_deg > 5 while idx_to_trig_mm > 25 (e.g. F2: trig_deg=5.7, idx_to_trig_mm=42.2)",
     "telekinetic_magazine: 2 frame(s) |mag_mm| > 20 while lh_to_mag_mm > 45 (e.g. F9: mag_mm=94.8, lh_to_mag_mm=52.6)"
   ],
+  "support_grip_check": null,
+  "collision_check": {
+    "max_col_polys": 0,
+    "collision_frames": 0,
+    "evaluated_frames": 12,
+    "frames_above_minor": 0,
+    "frames_above_minor_ratio": 0.0,
+    "minor_max_polys": 30,
+    "severe_max_polys": 80,
+    "severe_sustained_frame_ratio": 0.3,
+    "band": 2,
+    "severe": false,
+    "severe_reasons": []
+  },
+  "model_attempts": [],
+  "judge_chain": [
+    "geometry-grader-v1"
+  ],
+  "judge_locked": true,
   "evaluation": {
     "mechanics": 2,
-    "mechanics_reason": "The sequence follows the logical order: trigger pull, slide cycle, recoil, and return to idle.",
+    "mechanics_reason": "Fire check: slide=42.0mm, trig=22.0deg, recoil=8.0deg.",
     "contacts": 0,
-    "contacts_reason": "Telekinetic trigger and magazine movements detected. Trigger pull occurs without proper finger contact, and magazine moves without hand contact.",
+    "contacts_reason": "Multiple telekinetic contact mismatches: telekinetic_trigger: 4 frame(s) trig_deg > 5 while idx_to_trig_mm > 25 (e.g. F2: trig_deg=5.7, idx_to_trig_mm=42.2); telekinetic_magazine: 2 frame(s) |mag_mm| > 20 while lh_to_mag_mm > 45 (e.g. F9: mag_mm=94.8, lh_to_mag_mm=52.6)",
     "collisions": 2,
-    "collisions_reason": "No collisions detected across all frames, as confirmed by telemetry and X-Ray visuals.",
+    "collisions_reason": "Zero BVH collisions across all evaluated frames.",
     "anatomy": 2,
-    "anatomy_reason": "Natural wrist and finger positions maintained throughout the animation. No overbending or joint violations.",
+    "anatomy_reason": "All finger limits respected and wrists stayed below 85 deg overbend threshold.",
     "readability": 2,
-    "readability_reason": "The action is clearly visible from the FPS view, with a smooth return to idle by Frame 12.",
+    "readability_reason": "Returns cleanly to idle (max_pos_err=0.0000m).",
     "telekinesis_flags": [
       "telekinetic_trigger: 4 frame(s) trig_deg > 5 while idx_to_trig_mm > 25 (e.g. F2: trig_deg=5.7, idx_to_trig_mm=42.2)",
       "telekinetic_magazine: 2 frame(s) |mag_mm| > 20 while lh_to_mag_mm > 45 (e.g. F9: mag_mm=94.8, lh_to_mag_mm=52.6)"
     ],
-    "overall_summary": "The animation sequence is mechanically sound and collision-free, but suffers from telekinetic issues with the trigger and magazine. Anatomy and readability are well-executed."
+    "overall_summary": "[geometry-grader-v1] Total 8/10 (telekinesis_flags=2, max_col_polys=0)."
   }
 }

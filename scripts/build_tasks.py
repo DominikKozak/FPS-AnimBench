@@ -38,6 +38,24 @@ TEST_SCRIPTS = (
     ROOT / "tests" / "vlm_judge.py",
 )
 
+# Collision severity bands shared by every task rubric, the geometry grader
+# (tests/vlm_judge.py -> _collision_check) and the research report
+# (demo_viewer/data/report_config.json -> verdict_rules.collision_severity).
+# tests/test_judge_consistency.py fails if these copies drift apart.
+#   collisions 2: no colliding polygons in any frame.
+#   collisions 1: local graze, max_col_polys <= minor_max_polys (e.g. a fingertip on the trigger),
+#                 however many frames it lasts.
+#   collisions 0: max_col_polys > minor_max_polys.
+#   severe:       max_col_polys >= severe_max_polys, or frames with > minor_max_polys polygons make up
+#                 more than severe_sustained_frame_ratio of the evaluated frames. A severe penetration caps
+#                 collisions = 0, contacts = 0, readability = 0 and mechanics <= 1, because a hand
+#                 inside the weapon reads as distance 0 to the contact checks but is not a real contact.
+COLLISION_SEVERITY: dict[str, Any] = {
+    "minor_max_polys": 30,
+    "severe_max_polys": 80,
+    "severe_sustained_frame_ratio": 0.30,
+}
+
 TASK_SPECS: list[dict[str, Any]] = [
     {
         "slug": "tier1_trigger_discipline",
@@ -82,6 +100,7 @@ TASK_SPECS: list[dict[str, Any]] = [
                 "tolerance_mm": 15.0,
                 "max_final_mm": 70.6,
             },
+            "collision_severity": COLLISION_SEVERITY,
         },
         "custom_start": True,
     },
@@ -118,6 +137,7 @@ TASK_SPECS: list[dict[str, Any]] = [
                 "anatomy": "Natural finger curl limits and wrist bend (idle wrist ~50-51 deg is valid; flag only >85 deg).",
                 "readability": "Sharp firing kick and slide reciprocation legible in cam_fps, smooth return to idle by Frame 24.",
             },
+            "collision_severity": COLLISION_SEVERITY,
         },
         "custom_start": False,
     },
@@ -155,6 +175,7 @@ TASK_SPECS: list[dict[str, Any]] = [
                 "anatomy": "Natural wrist/finger angles (idle wrist ~50-51 deg is normal; overbent only >85 deg) and clean joint limits.",
                 "readability": "Magazine drop, insertion, and slide rack clearly legible (cam_side shows the full drop; in cam_fps the weapon may be raised/tilted toward centre) with clean return to idle on F60.",
             },
+            "collision_severity": COLLISION_SEVERITY,
         },
         "custom_start": False,
     },

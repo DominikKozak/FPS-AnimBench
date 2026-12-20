@@ -11,12 +11,12 @@
     "valid_action": {
       "display_name": "Synthetic: valid action",
       "short_name": "Valid action",
-      "note": "Hand-built calibration fixture: collision-free, but trigger and magazine move without contact. Scored by a live GPT-4o judge (the judge, not the agent)."
+      "note": "Hand-built calibration fixture: collision-free, but trigger and magazine move without contact. Scored offline by geometry-grader-v1 (the grader, not an agent)."
     },
     "collision_test": {
       "display_name": "Synthetic: severe clipping",
       "short_name": "Clipping",
-      "note": "Hand-built calibration fixture: the left hand slams through the frame and slide (192 colliding polygons). Scored by a live GPT-4o judge."
+      "note": "Hand-built calibration fixture: the left hand slams through the frame and slide (192 colliding polygons). Scored offline by geometry-grader-v1, which caps contacts and readability for severe penetration."
     },
     "nop_idle": {
       "display_name": "Baseline: no-op",
@@ -26,7 +26,7 @@
     "claude-sonnet-5-5": {
       "display_name": "Claude Sonnet 5.5 · Claude Code",
       "short_name": "Sonnet 5.5",
-      "note": "Real agent: Claude Code CLI on the Claude subscription (OAuth, $0 API). Tier 1 only so far; scored by the deterministic geometry-grader-v1."
+      "note": "Real agent: Claude Code CLI on the Claude subscription (OAuth, $0 API). All 3 tiers scored offline by the deterministic geometry-grader-v1."
     }
   },
   "featured_cases": [
@@ -94,6 +94,12 @@
         "mag_off_axis_max_mm": 10,
         "slide_min_mm": 35
       }
+    },
+    "collision_severity": {
+      "_comment": "Must match `collision_severity` in every tasks/*/tests/task_rubric.json (checked by tests/test_judge_consistency.py). max_col_polys <= minor_max_polys is a light graze (collisions=1). Severe = peak >= severe_max_polys or frames above minor_max_polys exceed severe_sustained_frame_ratio; it caps collisions, contacts and readability at 0 and mechanics at 1.",
+      "minor_max_polys": 30,
+      "severe_max_polys": 80,
+      "severe_sustained_frame_ratio": 0.3
     }
   }
 }

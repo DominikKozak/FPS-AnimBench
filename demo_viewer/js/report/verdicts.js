@@ -155,22 +155,54 @@ function worstCollisionPair(telemetry, worstFrame) {
   return { frame: frame?.frame ?? worstFrame, a: ma, b: mb };
 }
 
-function collisionFinding(summary, telemetry) {
+// Bands mirror the geometry grader (tests/vlm_judge.py -> _collision_check) through
+// report_config.json -> verdict_rules.collision_severity.
+function collisionFinding(summary, telemetry, rules) {
   const polys = Number(summary.max_colliding_polygons ?? 0);
   const nFrames = Number(summary.frames_with_collisions ?? 0);
   if (polys <= 0 && nFrames <= 0) return null;
+  const cfg = rules?.collision_severity || {};
+  const minor = Number(cfg.minor_max_polys ?? 30);
+  const severePeak = Number(cfg.severe_max_polys ?? 80);
+  const sustained = Number(cfg.severe_sustained_frame_ratio ?? 0.3);
+  const frames = Array.isArray(telemetry?.frames) ? telemetry.frames : [];
+  const heavy = frames.filter((f) => Number(f.collisions?.total_colliding_polygons ?? 0) > minor).length;
+  const severe = polys >= severePeak || (frames.length > 0 && heavy / frames.length > sustained);
+  const graze = polys <= minor;
+
   const { frame, a, b } = worstCollisionPair(telemetry, summary.worst_collision_frame);
   const isHand = (m) => m === "mesh_hand_L" || m === "mesh_hand_R";
   const handHand = isHand(a) && isHand(b);
   const pairText = a && b ? ` (${MESH_NAMES[a] || a} ↔ ${MESH_NAMES[b] || b})` : "";
   const frameText = frame ? ` at frame ${frame}` : "";
+  const evidence =
+    `max_colliding_polygons=${polys} · frames_with_collisions=${nFrames}${frame ? ` · worst F${frame}` : ""}` +
+    (graze ? ` · local graze (≤ ${minor} polys)` : severe ? ` · severe (≥ ${severePeak} polys or > ${Math.round(sustained * 100)}% of frames above ${minor})` : "");
+  if (graze) {
+    return {
+      severity: "warn",
+      title: `Light graze — at most ${polys} polygons touch${pairText} over ${plural(nFrames, "frame")}`,
+      short: "light graze",
+      evidence,
+    };
+  }
+  if (severe) {
+    return {
+      severity: "fail",
+      title: handHand
+        ? `Hands pass through each other — ${polys} polygons intersect over ${plural(nFrames, "frame")}`
+        : `Hand passes through the weapon — ${polys} polygons intersect over ${plural(nFrames, "frame")}${pairText}`,
+      short: handHand ? "hands pass through each other" : "hand passes through the weapon",
+      evidence,
+    };
+  }
   return {
     severity: "fail",
     title: handHand
-      ? `Hands pass through each other — ${polys} polygons intersect${frameText}`
-      : `Hand clips through the weapon — ${polys} polygons intersect${frameText}${pairText}`,
-    short: handHand ? "hands pass through each other" : "hand clips through the weapon",
-    evidence: `max_colliding_polygons=${polys} · frames_with_collisions=${nFrames}${frame ? ` · worst F${frame}` : ""}`,
+      ? `Hands clip into each other — ${polys} polygons intersect${frameText}`
+      : `Hand clips into the weapon — ${polys} polygons intersect${frameText}${pairText}`,
+    short: handHand ? "hands clip into each other" : "hand clips into the weapon",
+    evidence,
   };
 }
 
@@ -309,7 +341,7 @@ export function buildHumanVerdict({ verdict, telemetry, tierId, run, rules, judg
   }
 
   for (const flag of verdict.telekinesisFlags) findings.push(translateTelekinesis(flag));
-  const col = collisionFinding(summary, telemetry);
+  const col = collisionFinding(summary, telemetry, rules);
   if (col) findings.push(col);
   findings.push(...mechanicsFindings(summary, tierId, rules));
   const idle = idleReturnFinding(summary, tierId, rules);

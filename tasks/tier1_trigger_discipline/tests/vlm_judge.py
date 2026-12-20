@@ -193,8 +193,73 @@ def _support_grip_check(telemetry: dict[str, Any], rubric: dict[str, Any]) -> di
     }
 
 
+# Defaults mirror scripts/build_tasks.py COLLISION_SEVERITY; task rubrics carry the same values.
+DEFAULT_COLLISION_SEVERITY: dict[str, float] = {
+    "minor_max_polys": 30,
+    "severe_max_polys": 80,
+    "severe_sustained_frame_ratio": 0.30,
+}
+
+
+def _collision_check(telemetry: dict[str, Any], rubric: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Grade BVH clipping by size and duration.
+
+    band 2 = no colliding polygons, band 1 = local graze (max <= minor_max_polys, any duration),
+    band 0 = bigger overlap. ``severe`` marks a hand passing through the weapon body: a peak of
+    severe_max_polys or more, or frames above minor_max_polys covering more than
+    severe_sustained_frame_ratio of the evaluated frames.
+    """
+    cfg = dict(DEFAULT_COLLISION_SEVERITY)
+    cfg.update((rubric or {}).get("collision_severity") or {})
+    minor = int(cfg["minor_max_polys"])
+    severe_peak = int(cfg["severe_max_polys"])
+    sustained_ratio = float(cfg["severe_sustained_frame_ratio"])
+
+    summary = telemetry.get("summary", {})
+    per_frame = [
+        int(row.get("collisions", {}).get("total_colliding_polygons", 0))
+        for row in telemetry.get("frames", [])
+    ]
+    max_polys = int(summary.get("max_colliding_polygons", max(per_frame, default=0)))
+    collision_frames = int(summary.get("frames_with_collisions", sum(1 for n in per_frame if n > 0)))
+    evaluated = len(per_frame)
+    heavy_frames = sum(1 for n in per_frame if n > minor)
+    heavy_ratio = heavy_frames / evaluated if evaluated else 0.0
+
+    severe_reasons: list[str] = []
+    if max_polys >= severe_peak:
+        severe_reasons.append(f"peak {max_polys} polys >= {severe_peak}")
+    if heavy_ratio > sustained_ratio:
+        severe_reasons.append(
+            f"{heavy_frames}/{evaluated} frames ({heavy_ratio:.0%}) above {minor} polys > {sustained_ratio:.0%}"
+        )
+
+    if max_polys == 0:
+        band = 2
+    elif max_polys <= minor:
+        band = 1
+    else:
+        band = 0
+    return {
+        "max_col_polys": max_polys,
+        "collision_frames": collision_frames,
+        "evaluated_frames": evaluated,
+        "frames_above_minor": heavy_frames,
+        "frames_above_minor_ratio": round(heavy_ratio, 3),
+        "minor_max_polys": minor,
+        "severe_max_polys": severe_peak,
+        "severe_sustained_frame_ratio": sustained_ratio,
+        "band": band,
+        "severe": bool(severe_reasons),
+        "severe_reasons": severe_reasons,
+    }
+
+
 def _compact_telemetry(
-    telemetry: dict[str, Any], det_flags: list[str], grip_check: dict[str, Any] | None = None
+    telemetry: dict[str, Any],
+    det_flags: list[str],
+    grip_check: dict[str, Any] | None = None,
+    collision_check: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     cs_frames = set(int(f) for f in telemetry.get("renders", {}).get("contact_sheet_frames", []))
     key_rows = []
@@ -227,6 +292,7 @@ def _compact_telemetry(
         "summary": telemetry.get("summary", {}),
         "deterministic_telekinesis_flags_all_frames": det_flags,
         "support_grip_check": grip_check,
+        "collision_check": collision_check,
         "keyframes": key_rows,
     }
 
@@ -237,8 +303,12 @@ def _build_prompts(
     ref_files: list[str],
     det_flags: list[str],
     grip_check: dict[str, Any] | None = None,
+    collision_check: dict[str, Any] | None = None,
 ) -> tuple[str, str]:
-    compact = _compact_telemetry(telemetry, det_flags, grip_check)
+    if collision_check is None:
+        collision_check = _collision_check(telemetry, rubric)
+    compact = _compact_telemetry(telemetry, det_flags, grip_check, collision_check)
+    minor = collision_check["minor_max_polys"]
     ref_note = (
         f"Optional reference media present ({len(ref_files)} file(s)): {ref_files}."
         if ref_files
@@ -266,10 +336,13 @@ def _build_prompts(
         "e.g. still below/in front of the grip), score `mechanics` <= 1 and `contacts` <= 1 even with 0 collisions. "
         "If `moved_away=true` (the hand drops away from the grip), penalize `mechanics` and `contacts` strictly (0-1).\n"
         "   - If 1 deterministic flag fires, cap `contacts <= 1`; if >= 2 flags fire, cap `contacts = 0`.\n"
-        "3. collisions (0-2): Combine red X-Ray highlights and telemetry collision counts:\n"
-        "   - 2: 0 collisions (or trivial 1-frame <=5 poly graze barely visible).\n"
-        "   - 1: minor/brief intersections (<=25 max colliding polygons, <=3 frames).\n"
-        "   - 0: severe/sustained red X-Ray intersections (>25 max colliding polygons or major hand-through-gun clipping).\n"
+        "3. collisions (0-2): Combine red X-Ray highlights and `collision_check` telemetry:\n"
+        "   - 2: 0 colliding polygons in every frame.\n"
+        f"   - 1: local graze only (max_col_polys <= {minor}, e.g. a fingertip touching the trigger), however long it lasts.\n"
+        f"   - 0: larger overlap (max_col_polys > {minor}).\n"
+        "   SEVERE PENETRATION (`collision_check.severe=true`, a hand passing through the weapon body): score "
+        "`collisions=0`, `contacts=0` (a hand inside the gun is not a valid physical contact even though the contact "
+        "distances read ~0), `readability=0` and `mechanics<=1`.\n"
         "4. anatomy (0-2): Natural finger curls and wrist angles.\n"
         "   CALIBRATION NOTE: In this procedural FPS rig, the resting neutral idle wrist bend is naturally ~50-51 deg "
         "(`wrist_L_deg`/`wrist_R_deg` ~50-51). DO NOT penalize ~50-55 deg resting angles! Only penalize wrist overbending when "
@@ -289,7 +362,10 @@ def _build_prompts(
 
 
 def _reconcile_live_evaluation(
-    ev: JudgeEvaluation, det_flags: list[str], grip_check: dict[str, Any] | None = None
+    ev: JudgeEvaluation,
+    det_flags: list[str],
+    grip_check: dict[str, Any] | None = None,
+    collision_check: dict[str, Any] | None = None,
 ) -> JudgeEvaluation:
     """Deterministically ground live VLM telekinesis flags against full-frame telemetry."""
     det_prefixes = {f.split(":", 1)[0] for f in det_flags}
@@ -330,12 +406,35 @@ def _reconcile_live_evaluation(
         if contacts > 1:
             contacts, c_reason = 1, f"{c_reason} {note}"
 
+    collisions, col_reason = ev.collisions, ev.collisions_reason
+    readability, r_reason = ev.readability, ev.readability_reason
+    if collision_check:
+        if collisions > collision_check["band"]:
+            collisions = collision_check["band"]
+            col_reason = (
+                f"{col_reason} [Grounded cap -> {collisions}: max_col_polys={collision_check['max_col_polys']}.]"
+            )
+        if collision_check["severe"]:
+            note = f"[Severe-penetration cap: {'; '.join(collision_check['severe_reasons'])}.]"
+            if collisions > 0:
+                collisions, col_reason = 0, f"{col_reason} {note}"
+            if contacts > 0:
+                contacts, c_reason = 0, f"{c_reason} {note}"
+            if readability > 0:
+                readability, r_reason = 0, f"{r_reason} {note}"
+            if mechanics > 1:
+                mechanics, m_reason = 1, f"{m_reason} {note}"
+
     return ev.model_copy(
         update={
             "mechanics": mechanics,
             "mechanics_reason": m_reason,
             "contacts": contacts,
             "contacts_reason": c_reason,
+            "collisions": collisions,
+            "collisions_reason": col_reason,
+            "readability": readability,
+            "readability_reason": r_reason,
             "telekinesis_flags": kept_flags,
         }
     )
@@ -346,7 +445,10 @@ def _score_geometry(
     rubric: dict[str, Any],
     det_flags: list[str],
     grip_check: dict[str, Any] | None = None,
+    collision_check: dict[str, Any] | None = None,
 ) -> JudgeEvaluation:
+    if collision_check is None:
+        collision_check = _collision_check(telemetry, rubric)
     summary = telemetry.get("summary", {})
     frames = telemetry.get("frames", [])
     task_type = rubric.get("task_type", "general")
@@ -431,14 +533,24 @@ def _score_geometry(
             f"(end {grip_check['end_mm']:.1f}mm > {grip_check['max_final_mm']:.1f}mm)."
         )
 
-    max_polys = int(summary.get("max_colliding_polygons", 0))
-    col_frames = int(summary.get("frames_with_collisions", 0))
-    if max_polys == 0:
-        collisions, col_reason = 2, "Zero BVH collisions across all evaluated frames."
-    elif max_polys <= 25 and col_frames <= 3:
-        collisions, col_reason = 1, f"Minor collision graze ({max_polys} max polys over {col_frames} frame(s))."
+    max_polys = collision_check["max_col_polys"]
+    col_frames = collision_check["collision_frames"]
+    minor = collision_check["minor_max_polys"]
+    severe = collision_check["severe"]
+    collisions = collision_check["band"]
+    if collisions == 2:
+        col_reason = "Zero BVH collisions across all evaluated frames."
+    elif collisions == 1:
+        col_reason = (
+            f"Local graze only: at most {max_polys} polys (<= {minor}) over {col_frames} frame(s)."
+        )
+    elif severe:
+        col_reason = (
+            f"Severe penetration: {max_polys} max polys over {col_frames} frame(s) "
+            f"({'; '.join(collision_check['severe_reasons'])})."
+        )
     else:
-        collisions, col_reason = 0, f"Severe collision clipping ({max_polys} max polys over {col_frames} frame(s))."
+        col_reason = f"Clipping beyond a local graze: {max_polys} max polys (> {minor}) over {col_frames} frame(s)."
 
     jv = int(summary.get("frames_with_joint_violations", 0))
     wo = int(summary.get("frames_with_wrist_overbend", 0))
@@ -449,17 +561,33 @@ def _score_geometry(
     else:
         anatomy, a_reason = 0, f"Severe anatomical breaks (joint_violation_frames={jv}, wrist_overbend_frames={wo})."
 
-    if max_polys > 25 or mechanics == 0:
-        readability = 0 if (max_polys > 100 and mechanics == 0) else 1
-        r_reason = f"Reduced readability due to mechanics={mechanics} or max_col_polys={max_polys}."
+    readability_issues: list[str] = []
+    if mechanics == 0:
+        readability_issues.append("the required action never happens (mechanics=0)")
+    if max_polys > minor and not severe:
+        readability_issues.append(f"visible clipping hides part of the silhouette ({max_polys} max polys > {minor})")
+    if readability_issues:
+        readability = 1
+        r_reason = "Reduced readability: " + "; ".join(readability_issues) + "."
     elif task_type == "trigger_discipline":
-        readability, r_reason = 2, "Safe pose settles cleanly inside both camera views with no collisions."
+        r_tail = "with no collisions." if max_polys == 0 else f"(only a local {max_polys}-poly graze)."
+        readability, r_reason = 2, f"Safe pose settles cleanly inside both camera views {r_tail}"
     elif ret_pos <= 0.005:
         readability, r_reason = 2, f"Returns cleanly to idle (max_pos_err={ret_pos:.4f}m)."
     elif ret_pos <= 0.025:
         readability, r_reason = 1, f"Slight idle return drift (max_pos_err={ret_pos:.4f}m)."
     else:
         readability, r_reason = 0, f"Poor idle return (max_pos_err={ret_pos:.4f}m)."
+
+    if severe:
+        # A hand passing through the weapon reads as distance ~0 to the contact checks, so the
+        # telemetry alone would award contacts. Cap the dependent criteria explicitly.
+        cause = f"severe hand-through-weapon penetration ({max_polys} max polys over {col_frames} frame(s))"
+        if contacts > 0:
+            contacts, c_reason = 0, f"Capped to 0: {cause} is not a valid physical contact. (Telemetry: {c_reason})"
+        readability, r_reason = 0, f"Unreadable: {cause} breaks the weapon silhouette."
+        if mechanics > 1:
+            mechanics, m_reason = 1, f"{m_reason} Capped to 1: {cause}."
 
     return JudgeEvaluation(
         mechanics=mechanics,
@@ -817,6 +945,7 @@ def main(argv: list[str] | None = None) -> int:
 
     det_flags = _detect_telekinesis(telemetry)
     grip_check = _support_grip_check(telemetry, rubric)
+    collision_check = _collision_check(telemetry, rubric)
     vlm_enabled = args.vlm or os.environ.get("VLM_ENABLED", "").strip().lower() in _TRUTHY
     force_geometry = args.dry_run or os.environ.get("VLM_DRY_RUN", "").strip().lower() in _TRUTHY
     t0 = time.perf_counter()
@@ -827,11 +956,13 @@ def main(argv: list[str] | None = None) -> int:
         provider = "geometry"
         model = GEOMETRY_GRADER_ID
         judge_chain = [model]
-        evaluation = _score_geometry(telemetry, rubric, det_flags, grip_check)
+        evaluation = _score_geometry(telemetry, rubric, det_flags, grip_check, collision_check)
     else:
         mode = "live"
         provider, api_key, api_base, model = _resolve_provider(args)
-        system_prompt, user_text = _build_prompts(telemetry, rubric, ref_files, det_flags, grip_check)
+        system_prompt, user_text = _build_prompts(
+            telemetry, rubric, ref_files, det_flags, grip_check, collision_check
+        )
         if provider == "gemini":
             img_b64, mime = _encode_contact_sheet(cs_path, args.max_image_side)
             judge_chain = _gemini_model_chain(model)
@@ -843,7 +974,7 @@ def main(argv: list[str] | None = None) -> int:
             judge_chain = [model]
             img_b64 = base64.b64encode(cs_path.read_bytes()).decode("ascii")
             raw_eval = _call_openai_compat(api_key, api_base, model, system_prompt, user_text, img_b64, args.timeout)
-        evaluation = _reconcile_live_evaluation(raw_eval, det_flags, grip_check)
+        evaluation = _reconcile_live_evaluation(raw_eval, det_flags, grip_check, collision_check)
     latency_sec = round(time.perf_counter() - t0, 4)
 
     total_score = (
@@ -879,6 +1010,7 @@ def main(argv: list[str] | None = None) -> int:
         "reference_files": ref_files,
         "deterministic_telekinesis_flags": det_flags,
         "support_grip_check": grip_check,
+        "collision_check": collision_check,
         "model_attempts": model_attempts,
         "judge_chain": judge_chain,
         # True = scored by one pre-declared grader/model with no fallback (leaderboard-eligible).
