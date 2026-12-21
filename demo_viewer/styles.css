@@ -617,6 +617,10 @@ body {
   background: rgba(245, 158, 11, 0.92);
 }
 
+.collision-tick.is-graze {
+  background: rgba(245, 158, 11, 0.85);
+}
+
 .scrubber-track input[type="range"] {
   position: relative;
   z-index: 2;
@@ -897,6 +901,14 @@ body {
   display: block;
   font-size: 11px;
   color: var(--text);
+}
+
+.live-cell strong.danger {
+  color: #f87171;
+}
+
+.live-cell strong.warn {
+  color: #fbbf24;
 }
 
 /* X-Ray Thumbnail */

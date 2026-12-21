@@ -120,6 +120,7 @@
             <span class="visually-hidden">Choose any exported run</span>
             <select id="case-more"></select>
           </label>
+          <a class="case-compare-link" id="case-compare-link" href="./inspector.html?model=claude-sonnet-5-5&amp;b=gemini-4-neon-high&amp;tier=tier2_fire_and_recoil&amp;mode=compare">Compare A/B →</a>
         </div>
 
         <div class="stage-grid">
@@ -182,9 +183,9 @@
                 </div>
                 <label class="stage-check"><input type="checkbox" id="stage-loop" /> Loop</label>
                 <div class="seg" role="group" aria-label="Playback speed">
-                  <button class="seg-btn stage-speed" type="button" data-speed="0.25">0.25×</button>
-                  <button class="seg-btn stage-speed" type="button" data-speed="0.5">0.5×</button>
-                  <button class="seg-btn stage-speed active" type="button" data-speed="1">1×</button>
+                  <button class="seg-btn stage-speed" type="button" data-speed="0.25" aria-pressed="false">0.25×</button>
+                  <button class="seg-btn stage-speed" type="button" data-speed="0.5" aria-pressed="false">0.5×</button>
+                  <button class="seg-btn stage-speed active" type="button" data-speed="1" aria-pressed="true">1×</button>
                 </div>
               </div>
             </div>

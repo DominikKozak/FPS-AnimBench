@@ -42,6 +42,7 @@ export class ReportStage {
       canvas: $("stage-canvas"),
       chips: $("case-chips"),
       more: $("case-more"),
+      compareLink: $("case-compare-link"),
       hudName: $("hud-name"),
       hudEvidence: $("hud-evidence"),
       hudScore: $("hud-score"),
@@ -126,9 +127,9 @@ export class ReportStage {
     this.dom.dragHint.hidden = this.state.dragHintSeen;
     const observer = new IntersectionObserver(
       (entries) => {
-        for (const e of entries) this.state.visible = e.isIntersecting && e.intersectionRatio >= 0.35;
+        for (const e of entries) this.state.visible = e.isIntersecting;
       },
-      { threshold: [0, 0.35, 0.6, 1] }
+      { threshold: [0, 0.01] }
     );
     observer.observe(this.dom.frame);
     requestAnimationFrame((t) => this.tick(t));
@@ -204,7 +205,11 @@ export class ReportStage {
     for (const btn of d.speedBtns) {
       btn.addEventListener("click", () => {
         this.state.speed = Number(btn.dataset.speed) || 1;
-        for (const b of d.speedBtns) b.classList.toggle("active", b === btn);
+        for (const b of d.speedBtns) {
+          const on = b === btn;
+          b.classList.toggle("active", on);
+          b.setAttribute("aria-pressed", on ? "true" : "false");
+        }
       });
     }
     d.more.addEventListener("change", () => {
@@ -364,6 +369,7 @@ export class ReportStage {
     this.state.tierId = tierId;
     this.state.playing = false;
     this.state.progress = 0;
+    this.state.lastFrame = -1;
     this.updateSelectionUi();
     if (!runRaw) {
       this.state.slot = null;
@@ -427,8 +433,25 @@ export class ReportStage {
       this.dom.hudScore.textContent = `${fmtReward(cell.reward)}${cell.totalScore !== null ? ` · ${cell.totalScore}/${cell.maxScore}` : ""}`;
     }
     this.dom.hudScore.dataset.tone = !cell ? "muted" : cell.stage === "prefilter" || (cell.reward ?? 0) < 0.5 ? "fail" : cell.reward < 0.75 ? "warn" : "pass";
-    const params = new URLSearchParams({ model: modelId || "", tier: tierId || "" });
+    const verifiedIds = this.leaderboard.rows.filter((r) => r.evidence === "verified").map((r) => r.id);
+    let otherModel = "gemini-4-neon-high";
+    if (modelId === "claude-sonnet-5-5" && this.getModel("gemini-4-neon-high")) {
+      otherModel = "gemini-4-neon-high";
+    } else if (modelId === "gemini-4-neon-high" && this.getModel("claude-sonnet-5-5")) {
+      otherModel = "claude-sonnet-5-5";
+    } else {
+      otherModel =
+        verifiedIds.find((id) => id !== modelId) ||
+        (this.getModel("gemini-4-neon-high") ? "gemini-4-neon-high" : this.manifest.models.find((m) => m.id !== modelId)?.id || modelId || "");
+    }
+    const params = new URLSearchParams({ model: modelId || "", b: otherModel || "", tier: tierId || "" });
     this.dom.inspectorLink.href = `./inspector.html?${params.toString()}`;
+    if (this.dom.compareLink) {
+      const cmpA = this.getModel("claude-sonnet-5-5") ? "claude-sonnet-5-5" : verifiedIds[0] || modelId || "";
+      const cmpB = this.getModel("gemini-4-neon-high") ? "gemini-4-neon-high" : verifiedIds.find((id) => id !== cmpA) || otherModel || "";
+      const cmpParams = new URLSearchParams({ model: cmpA, b: cmpB, tier: tierId || "", mode: "compare" });
+      this.dom.compareLink.href = `./inspector.html?${cmpParams.toString()}`;
+    }
   }
 
   // source: "button" glides to the 3/4 inspection view; "drag" keeps the player's view as
@@ -516,8 +539,16 @@ export class ReportStage {
     this.renderPanels();
   }
 
+  ensureVisibleIfOnScreen() {
+    const r = this.dom.frame.getBoundingClientRect();
+    if (r.bottom > 0 && r.top < window.innerHeight) {
+      this.state.visible = true;
+    }
+  }
+
   restart() {
     if (!this.state.slot) return;
+    this.ensureVisibleIfOnScreen();
     this.state.progress = 0;
     this.state.playing = true;
     this.state.lastTick = performance.now();
@@ -528,6 +559,7 @@ export class ReportStage {
     if (!this.state.slot) return;
     if (!this.state.playing && this.state.progress >= 1) this.state.progress = 0;
     this.state.playing = !this.state.playing;
+    if (this.state.playing) this.ensureVisibleIfOnScreen();
     this.state.lastTick = performance.now();
     this.updateTransport();
   }
@@ -555,8 +587,14 @@ export class ReportStage {
     this.dom.hudFrame.textContent = this.state.slot ? `Frame ${rel} / ${vp.getTotalFrames()} · ${vp.fps} fps` : "—";
     const frameData = getFrameTelemetry(this.state.slot?.telemetry, vp.currentFrame);
     const polys = Number(frameData?.collisions?.total_colliding_polygons ?? 0);
-    if (polys > 0) {
+    const minorMax = Number(this.config?.verdict_rules?.collision_severity?.minor_max_polys ?? 30);
+    if (polys > 0 && polys <= minorMax) {
+      this.dom.hudCollision.textContent = `Light graze · ${polys} polygons`;
+      this.dom.hudCollision.dataset.tone = "warn";
+      this.dom.hudCollision.hidden = false;
+    } else if (polys > minorMax) {
       this.dom.hudCollision.textContent = `Hand clips weapon · ${polys} polygons`;
+      this.dom.hudCollision.dataset.tone = "fail";
       this.dom.hudCollision.hidden = false;
     } else {
       this.dom.hudCollision.hidden = true;
@@ -570,14 +608,15 @@ export class ReportStage {
     const vp = this.vp;
     const total = vp.getTotalFrames();
     if (total <= 1) return;
+    const minorMax = Number(this.config?.verdict_rules?.collision_severity?.minor_max_polys ?? 30);
     for (const f of t.frames) {
       const n = Number(f.frame);
       if (n < vp.clipFrameStart || n > vp.clipFrameEnd) continue;
       const polys = Number(f.collisions?.total_colliding_polygons ?? 0);
       if (polys <= 0) continue;
-      const tick = el("span", "scrub-tick");
+      const tick = el("span", polys <= minorMax ? "scrub-tick is-graze" : "scrub-tick");
       tick.style.left = `${(((n - vp.clipFrameStart) / (total - 1)) * 100).toFixed(2)}%`;
-      tick.title = `Frame ${n}: ${polys} colliding polygons`;
+      tick.title = `Frame ${n}: ${polys} colliding polygons${polys <= minorMax ? " (light graze)" : ""}`;
       this.dom.ticks.appendChild(tick);
     }
   }
@@ -710,7 +749,7 @@ export class ReportStage {
       panel.appendChild(el("p", "panel-empty", "No run exported for this model and task."));
       return;
     }
-    renderInspectorSingle(panel, this.state.slot, this.vp.currentFrame, (_slot, tab) => this.openXray(tab));
+    renderInspectorSingle(panel, this.state.slot, this.vp.currentFrame, (_slot, tab) => this.openXray(tab), this.state.tierId);
   }
 
   openXray(tab = "sheet") {

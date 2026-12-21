@@ -37,36 +37,54 @@
   "featured_cases": [
     {
       "id": "sonnet55-trigger-discipline",
-      "label": "Sonnet 5.5 · Tier 1",
+      "label": "Sonnet 5.5 · T1",
       "model": "claude-sonnet-5-5",
       "tier": "tier1_trigger_discipline"
     },
     {
-      "id": "floating-trigger",
-      "label": "Floating trigger",
-      "model": "valid_action",
+      "id": "sonnet55-fire-recoil",
+      "label": "Sonnet 5.5 · T2",
+      "model": "claude-sonnet-5-5",
       "tier": "tier2_fire_and_recoil"
     },
     {
+      "id": "sonnet55-empty-reload",
+      "label": "Sonnet 5.5 · T3",
+      "model": "claude-sonnet-5-5",
+      "tier": "tier3_empty_reload"
+    },
+    {
+      "id": "gemini-trigger-discipline",
+      "label": "Gemini Neon · T1",
+      "model": "gemini-4-neon-high",
+      "tier": "tier1_trigger_discipline"
+    },
+    {
+      "id": "gemini-fire-recoil",
+      "label": "Gemini Neon · T2",
+      "model": "gemini-4-neon-high",
+      "tier": "tier2_fire_and_recoil"
+    },
+    {
+      "id": "gemini-empty-reload",
+      "label": "Gemini Neon · T3",
+      "model": "gemini-4-neon-high",
+      "tier": "tier3_empty_reload"
+    },
+    {
       "id": "floating-magazine",
-      "label": "Floating magazine",
+      "label": "Fixture: Floating mag",
       "model": "valid_action",
       "tier": "tier3_empty_reload"
     },
     {
       "id": "hand-clips-weapon",
-      "label": "Hand clips weapon",
+      "label": "Fixture: Clipping",
       "model": "collision_test",
       "tier": "tier2_fire_and_recoil"
-    },
-    {
-      "id": "nothing-animated",
-      "label": "Nothing animated",
-      "model": "nop_idle",
-      "tier": "tier1_trigger_discipline"
     }
   ],
-  "default_case": "floating-trigger",
+  "default_case": "sonnet55-fire-recoil",
   "chart_show_calibration": "auto",
   "verdict_rules": {
     "idle_return": {

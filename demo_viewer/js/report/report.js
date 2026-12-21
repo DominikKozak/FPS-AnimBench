@@ -188,6 +188,7 @@ window.__FPS_BENCH_REPORT__ = {
     state.stage.state.playing = false;
     state.stage.applyProgress(p);
   },
+  sampleBonePositions: () => state.stage?.vp?.sampleBoneWorldPositions() || {},
 };
 
 async function init() {

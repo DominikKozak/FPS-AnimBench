@@ -202,7 +202,7 @@ function buildXraySection(slotState, onOpenXray, slotKey) {
   return card;
 }
 
-export function renderInspectorSingle(container, slotState, currentFrame, onOpenXray) {
+export function renderInspectorSingle(container, slotState, currentFrame, onOpenXray, tierId = null) {
   clear(container);
 
   if (!slotState || !slotState.run) {
@@ -352,22 +352,44 @@ export function renderInspectorSingle(container, slotState, currentFrame, onOpen
   const magOffM = Number(summary.max_mag_off_axis_m ?? 0);
   const trigDeg = Number(summary.max_trigger_pull_deg ?? 0);
   const idleErrM = Number(summary.idle_return_max_pos_err_m ?? 0);
+  const idleRotDeg = Number(summary.idle_return_max_rot_err_deg ?? 0);
   const wristViol = Number(summary.frames_with_wrist_overbend ?? 0);
+  const isTier1 =
+    tierId === "tier1_trigger_discipline" ||
+    (!tierId && Boolean(slotState.run?.paths?.glb?.includes("tier1_trigger_discipline")));
+  const colTone = maxPolys === 0 ? "ok" : maxPolys <= 30 ? "warn" : "danger";
+  const colFramesTone = colFrames === 0 ? "ok" : maxPolys <= 30 ? "warn" : "danger";
 
   const grid = el("div", "metrics-grid");
-  grid.appendChild(
-    buildMetricBox("Collision Frames", String(colFrames), colFrames > 0 ? "danger" : "ok")
-  );
-  grid.appendChild(
-    buildMetricBox("Max Col. Polygons", String(maxPolys), maxPolys > 0 ? "danger" : "ok")
-  );
+  grid.appendChild(buildMetricBox("Collision Frames", String(colFrames), colFramesTone));
+  grid.appendChild(buildMetricBox("Max Col. Polygons", String(maxPolys), colTone));
   grid.appendChild(buildMetricBox("Slide Travel", fmtMm(slideM)));
   grid.appendChild(buildMetricBox("Mag Extract", fmtMm(magM)));
-  grid.appendChild(buildMetricBox("Mag Off-Axis", fmtMm(magOffM), magOffM > 0.01 ? "warn" : "ok"));
+  grid.appendChild(buildMetricBox("Mag Off-Axis", fmtMm(magOffM), magOffM > 0.02 ? "warn" : "ok"));
   grid.appendChild(buildMetricBox("Trigger Pull", fmtDeg(trigDeg)));
-  grid.appendChild(
-    buildMetricBox("Idle Return Err", fmtMm(idleErrM), idleErrM > 0.015 ? "warn" : "ok")
-  );
+  if (isTier1) {
+    const framesArr = Array.isArray(telem?.frames) ? telem.frames : [];
+    const lastFrame = framesArr.length > 0 ? framesArr[framesArr.length - 1] : null;
+    const endGripM = lastFrame?.contacts?.left_hand_to_grip_m;
+    const hasGrip = typeof endGripM === "number" && !Number.isNaN(endGripM);
+    grid.appendChild(
+      buildMetricBox(
+        "Support Grip (End)",
+        hasGrip ? fmtMm(endGripM) : "—",
+        hasGrip ? (endGripM <= 0.0706 ? "ok" : "warn") : ""
+      )
+    );
+  } else {
+    const idleTone =
+      idleErrM <= 0.005 && idleRotDeg <= 3.0
+        ? "ok"
+        : idleErrM <= 0.025 && idleRotDeg <= 15.0
+          ? "warn"
+          : "danger";
+    grid.appendChild(
+      buildMetricBox("Idle Return Err", `${fmtMm(idleErrM)} / ${fmtDeg(idleRotDeg)}`, idleTone)
+    );
+  }
   grid.appendChild(
     buildMetricBox("Wrist Overbend", `${wristViol} f`, wristViol > 0 ? "warn" : "ok")
   );
@@ -378,15 +400,18 @@ export function renderInspectorSingle(container, slotState, currentFrame, onOpen
     const strip = el("div", "live-strip");
     const cPolys = Number(live.collisions?.total_colliding_polygons ?? 0);
     const cell1 = el("div", "live-cell", `F${live.frame} Polys`);
-    cell1.appendChild(el("strong", cPolys > 0 ? "danger" : "", String(cPolys)));
+    cell1.appendChild(el("strong", cPolys === 0 ? "" : cPolys <= 30 ? "warn" : "danger", String(cPolys)));
     strip.appendChild(cell1);
 
     const cell2 = el("div", "live-cell", "Idx → Trig");
     cell2.appendChild(el("strong", "", fmtMm(live.contacts?.index_to_trigger_m)));
     strip.appendChild(cell2);
 
-    const cell3 = el("div", "live-cell", "LH → Mag");
-    cell3.appendChild(el("strong", "", fmtMm(live.contacts?.left_hand_to_mag_m)));
+    const showGripLive = isTier1 && typeof live.contacts?.left_hand_to_grip_m === "number";
+    const cell3 = el("div", "live-cell", showGripLive ? "LH → Grip" : "LH → Mag");
+    cell3.appendChild(
+      el("strong", "", fmtMm(showGripLive ? live.contacts.left_hand_to_grip_m : live.contacts?.left_hand_to_mag_m))
+    );
     strip.appendChild(cell3);
 
     const cell4 = el("div", "live-cell", "Slide / Mag");
@@ -427,7 +452,7 @@ export function renderInspectorSingle(container, slotState, currentFrame, onOpen
   container.appendChild(buildXraySection(slotState, onOpenXray, "a"));
 }
 
-export function renderInspectorCompare(container, slotA, slotB, onOpenXray) {
+export function renderInspectorCompare(container, slotA, slotB, onOpenXray, tierId = null) {
   clear(container);
   const vA = extractVerdict(slotA);
   const vB = extractVerdict(slotB);
@@ -528,13 +553,27 @@ export function renderInspectorCompare(container, slotA, slotB, onOpenXray) {
 
   const sA = slotA?.telemetry?.summary || {};
   const sB = slotB?.telemetry?.summary || {};
+  const isTier1 =
+    tierId === "tier1_trigger_discipline" ||
+    (!tierId &&
+      Boolean(
+        slotA?.run?.paths?.glb?.includes("tier1_trigger_discipline") ||
+          slotB?.run?.paths?.glb?.includes("tier1_trigger_discipline")
+      ));
   const rows = [
     ["Collision frames", (s) => (s.frames_with_collisions ?? "—").toString()],
     ["Max col. polygons", (s) => (s.max_colliding_polygons ?? "—").toString()],
     ["Slide travel", (s) => fmtMm(s.max_slide_travel_m)],
     ["Mag extract", (s) => fmtMm(s.max_mag_extract_m)],
     ["Trigger pull", (s) => fmtDeg(s.max_trigger_pull_deg)],
-    ["Idle return err", (s) => fmtMm(s.idle_return_max_pos_err_m)],
+    [
+      "Idle return err",
+      (s) =>
+        isTier1
+          ? "N/A (one-way)"
+          : `${fmtMm(s.idle_return_max_pos_err_m)} / ${fmtDeg(s.idle_return_max_rot_err_deg)}`,
+    ],
+    ["Wrist overbend", (s) => `${s.frames_with_wrist_overbend ?? 0} f`],
     ["Telekinesis flags", (_s, v) => String(v.telekinesisFlags.length)],
   ];
   const tBody = document.createElement("tbody");

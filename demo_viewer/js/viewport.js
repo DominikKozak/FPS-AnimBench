@@ -513,11 +513,13 @@ export class PlaytestViewport {
     const exactFrameFloat = this.clipFrameStart + clamped * (totalFrames - 1);
     this.currentFrame = this.clipFrameStart + frameOffset;
 
-    if (this.mixer && this.clip) {
+    if (this.mixer && this.clip && this.action) {
       const timeSec = Math.max(
         0,
         Math.min(this.clip.duration, (exactFrameFloat - this.sourceFrameStart) / this.fps)
       );
+      this.action.enabled = true;
+      this.action.paused = false;
       this.mixer.setTime(timeSec);
     }
 

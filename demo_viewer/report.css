@@ -452,6 +452,25 @@ section {
   max-width: 260px;
 }
 
+.case-compare-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 34px;
+  padding: 6px 12px;
+  font: 500 13.5px/1.2 var(--sans);
+  color: var(--accent);
+  background: var(--accent-soft);
+  border: 1px solid #c4d3e4;
+  border-radius: 8px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.case-compare-link:hover {
+  background: #dbe6f2;
+  border-color: var(--accent);
+}
+
 .stage-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 372px;
@@ -732,6 +751,11 @@ section {
   pointer-events: none;
 }
 
+.hud-collision[data-tone="warn"] {
+  background: var(--warn);
+  color: #fff;
+}
+
 .crosshair {
   position: absolute;
   left: 50%;
@@ -920,6 +944,10 @@ section {
   background: var(--fail);
   border-radius: 2px;
   opacity: 0.9;
+}
+
+.scrub-tick.is-graze {
+  background: var(--warn);
 }
 
 .seg {
@@ -1385,6 +1413,10 @@ section {
 
 .technical .live-cell strong.danger {
   color: var(--fail);
+}
+
+.technical .live-cell strong.warn {
+  color: var(--warn-ink);
 }
 
 .technical .xray-thumb-btn {

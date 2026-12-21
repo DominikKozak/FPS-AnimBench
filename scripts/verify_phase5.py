@@ -4,8 +4,10 @@
 from __future__ import annotations
 
 import json
+import math
 import os
 import re
+import struct
 import subprocess
 import sys
 import tempfile
@@ -31,6 +33,85 @@ def check_lf(path: Path) -> None:
     raw = path.read_bytes()
     if b"\r\n" in raw:
         raise AssertionError(f"CRLF detected in {path}")
+
+
+def _read_glb_accessor_floats(gltf: dict, bin_chunk: bytes, accessor_idx: int) -> tuple[int, list[tuple[float, ...]]]:
+    acc = gltf["accessors"][accessor_idx]
+    if acc.get("componentType") != 5126:  # FLOAT
+        raise AssertionError(f"Accessor {accessor_idx} is not FLOAT (componentType={acc.get('componentType')})")
+    comp_map = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4}
+    n_comp = comp_map.get(acc.get("type"))
+    if not n_comp:
+        raise AssertionError(f"Unsupported accessor type {acc.get('type')!r} at index {accessor_idx}")
+    bv = gltf["bufferViews"][acc["bufferView"]]
+    base = bv.get("byteOffset", 0) + acc.get("byteOffset", 0)
+    stride = bv.get("byteStride") or (4 * n_comp)
+    count = int(acc["count"])
+    fmt = "<" + ("f" * n_comp)
+    values = [struct.unpack_from(fmt, bin_chunk, base + i * stride) for i in range(count)]
+    return n_comp, values
+
+
+def check_glb_motion(glb_path: Path) -> tuple[int, float, float, float]:
+    """Parse GLB v2 binary chunks and return (anim_count, duration_sec, max_trans_delta_m, max_rot_delta_deg)."""
+    data = glb_path.read_bytes()
+    if len(data) < 20:
+        raise AssertionError(f"GLB too short: {glb_path}")
+    magic, version, total_len = struct.unpack_from("<III", data, 0)
+    if magic != 0x46546C67 or version != 2:
+        raise AssertionError(f"Invalid GLB v2 header in {glb_path}: magic={magic:#x}, version={version}")
+    if total_len > len(data):
+        raise AssertionError(f"Truncated GLB {glb_path}: header={total_len}, actual={len(data)}")
+    offset = 12
+    gltf = None
+    bin_chunk = b""
+    while offset + 8 <= total_len:
+        chunk_len, chunk_type = struct.unpack_from("<II", data, offset)
+        offset += 8
+        chunk_data = data[offset : offset + chunk_len]
+        offset += chunk_len
+        if chunk_type == 0x4E4F534A:  # JSON
+            gltf = json.loads(chunk_data.decode("utf-8"))
+        elif chunk_type == 0x004E4942:  # BIN
+            bin_chunk = chunk_data
+    if gltf is None:
+        raise AssertionError(f"Missing JSON chunk in {glb_path}")
+    anims = gltf.get("animations") or []
+    if not anims:
+        return 0, 0.0, 0.0, 0.0
+    anim = anims[0]
+    samplers = anim.get("samplers") or []
+    channels = anim.get("channels") or []
+    duration_sec = 0.0
+    max_trans_delta = 0.0
+    max_rot_delta_deg = 0.0
+    for ch in channels:
+        sampler = samplers[ch["sampler"]]
+        path = ch["target"]["path"]
+        _, times = _read_glb_accessor_floats(gltf, bin_chunk, sampler["input"])
+        if times:
+            duration_sec = max(duration_sec, max(t[0] for t in times) - min(t[0] for t in times))
+        if path == "translation":
+            _, vals = _read_glb_accessor_floats(gltf, bin_chunk, sampler["output"])
+            if len(vals) >= 2:
+                x0, y0, z0 = vals[0]
+                for x, y, z in vals[1:]:
+                    d = math.sqrt((x - x0) ** 2 + (y - y0) ** 2 + (z - z0) ** 2)
+                    if d > max_trans_delta:
+                        max_trans_delta = d
+        elif path == "rotation":
+            _, vals = _read_glb_accessor_floats(gltf, bin_chunk, sampler["output"])
+            if len(vals) >= 2:
+                q0 = vals[0]
+                n0 = math.sqrt(sum(c * c for c in q0)) or 1.0
+                for q in vals[1:]:
+                    nq = math.sqrt(sum(c * c for c in q)) or 1.0
+                    dot = abs(sum(q0[k] * q[k] for k in range(4)) / (n0 * nq))
+                    dot = max(-1.0, min(1.0, dot))
+                    ang = math.degrees(2.0 * math.acos(dot))
+                    if ang > max_rot_delta_deg:
+                        max_rot_delta_deg = ang
+    return len(anims), duration_sec, max_trans_delta, max_rot_delta_deg
 
 
 def main() -> int:
@@ -137,6 +218,27 @@ def main() -> int:
                     raise FileNotFoundError(f"Manifest target missing on disk: {target}")
                 asset_count += 1
     print(f"  OK: runs_manifest.json valid ({len(models)} models, {asset_count} verified relative assets)")
+
+    # Verify every animated GLB contains real non-zero bone motion & viewport.js clears LoopOnce pause
+    vp_js = (VIEWER_DIR / "js" / "viewport.js").read_text(encoding="utf-8")
+    pause_idx = vp_js.find("this.action.paused = false")
+    set_time_idx = vp_js.find("this.mixer.setTime(")
+    if pause_idx == -1 or set_time_idx == -1 or pause_idx > set_time_idx:
+        raise AssertionError("viewport.js must clear this.action.paused = false before calling this.mixer.setTime()")
+    glb_checked = 0
+    for m in models:
+        if m.get("id") == "nop_idle" or m.get("provider") == "baseline-nop":
+            continue
+        for tier_id, run in m.get("runs", {}).items():
+            glb_path = VIEWER_DIR / run["paths"]["glb"]
+            anim_cnt, dur_s, max_t, max_r = check_glb_motion(glb_path)
+            if anim_cnt < 1 or dur_s <= 0.0 or max_t <= 0.005:
+                raise AssertionError(
+                    f"Animated GLB appears static ({m['id']}/{tier_id}): "
+                    f"anims={anim_cnt}, dur={dur_s:.3f}s, max_trans={max_t:.5f}m, max_rot={max_r:.2f}deg"
+                )
+            glb_checked += 1
+    print(f"  OK: {glb_checked} animated GLBs contain non-zero bone motion (>5 mm) & LoopOnce unpause guard present")
 
     # Validate report_config.json: presentation-only, featured cases must point at real exported runs
     config = json.loads(REPORT_CONFIG_PATH.read_text(encoding="utf-8"))

@@ -179,7 +179,12 @@ function updateSlotHud(slotKey) {
 
   const frameData = getFrameTelemetry(s.telemetry, vp.currentFrame);
   const polys = Number(frameData?.collisions?.total_colliding_polygons ?? 0);
-  if (polys > 0) {
+  if (polys > 0 && polys <= 30) {
+    d.col.className = "vp-pill warn";
+    d.col.textContent = `GRAZE · ${polys} polys`;
+    d.col.classList.remove("hidden");
+  } else if (polys > 30) {
+    d.col.className = "vp-pill danger";
     d.col.textContent = `COLLISION · ${polys} polys`;
     d.col.classList.remove("hidden");
   } else {
@@ -206,9 +211,9 @@ function updateCollisionTicks() {
       if (polys <= 0) continue;
       const pct = ((fNum - vp.clipFrameStart) / (total - 1)) * 100;
       const tick = document.createElement("div");
-      tick.className = `collision-tick ${clsName}`;
+      tick.className = `collision-tick ${clsName}${polys <= 30 ? " is-graze" : ""}`;
       tick.style.left = `${pct.toFixed(2)}%`;
-      tick.title = `[${slotKey.toUpperCase()}] Frame ${fNum}: ${polys} colliding polygons`;
+      tick.title = `[${slotKey.toUpperCase()}] Frame ${fNum}: ${polys} colliding polygons${polys <= 30 ? " (light graze)" : ""}`;
       dom.collisionTicks.appendChild(tick);
     }
   };
@@ -239,9 +244,9 @@ function updateTimelineReadout() {
 
 function refreshInspector() {
   if (state.mode === "compare") {
-    renderInspectorCompare(dom.inspector, state.slots.a, state.slots.b, openXrayModal);
+    renderInspectorCompare(dom.inspector, state.slots.a, state.slots.b, openXrayModal, state.activeTier);
   } else {
-    renderInspectorSingle(dom.inspector, state.slots.a, vpA.currentFrame, openXrayModal);
+    renderInspectorSingle(dom.inspector, state.slots.a, vpA.currentFrame, openXrayModal, state.activeTier);
   }
 }
 
@@ -498,10 +503,10 @@ function tick(nowMs) {
         nextP = nextP % 1.0;
         applyProgress(nextP, false);
       } else {
-        // Smoothly finish one-shot and return to idle pose
+        // Hold the final pose (Tier 1 ends in the safe grip)
         state.playing = false;
         state.playMode = "idle";
-        applyProgress(0, true);
+        applyProgress(1, true);
         lastInspectorFrameA = vpA.currentFrame;
         return;
       }
@@ -579,6 +584,10 @@ function wireEvents() {
   dom.btnPlay.addEventListener("click", () => {
     state.playing = !state.playing;
     if (state.playing) {
+      if (state.progress >= 1) {
+        state.progress = 0;
+        applyProgress(0, false);
+      }
       state.playMode = state.loop ? "loop" : "oneshot";
       state.lastTickMs = performance.now();
     }
@@ -700,12 +709,16 @@ async function init() {
       throw new Error("runs_manifest.json is empty or malformed.");
     }
     state.manifest = manifest;
-    state.modelAId = manifest.models.some((m) => m.id === "valid_action")
-      ? "valid_action"
-      : manifest.models[0].id;
-    state.modelBId = manifest.models.some((m) => m.id === "collision_test")
-      ? "collision_test"
-      : manifest.models[Math.min(1, manifest.models.length - 1)].id;
+    state.modelAId = manifest.models.some((m) => m.id === "claude-sonnet-5-5")
+      ? "claude-sonnet-5-5"
+      : manifest.models.some((m) => m.id === "valid_action")
+        ? "valid_action"
+        : manifest.models[0].id;
+    state.modelBId = manifest.models.some((m) => m.id === "gemini-4-neon-high")
+      ? "gemini-4-neon-high"
+      : manifest.models.some((m) => m.id === "collision_test")
+        ? "collision_test"
+        : manifest.models[Math.min(1, manifest.models.length - 1)].id;
 
     // Optional deep link from the research report: ?model=<id>&b=<id>&tier=<id>&mode=compare
     const params = new URLSearchParams(window.location.search);
@@ -714,7 +727,14 @@ async function init() {
     const linkModelB = params.get("b");
     const linkTier = params.get("tier");
     if (linkModel && getModelById(linkModel)) state.modelAId = linkModel;
-    if (linkModelB && getModelById(linkModelB)) state.modelBId = linkModelB;
+    if (linkModelB && getModelById(linkModelB)) {
+      state.modelBId = linkModelB;
+    } else if (state.modelAId === state.modelBId) {
+      const alt =
+        manifest.models.find((m) => m.id !== state.modelAId && (m.id === "claude-sonnet-5-5" || m.id === "gemini-4-neon-high")) ||
+        manifest.models.find((m) => m.id !== state.modelAId);
+      if (alt) state.modelBId = alt.id;
+    }
     if (linkTier && tierIds.includes(linkTier)) state.activeTier = linkTier;
 
     populateModelSelects();
