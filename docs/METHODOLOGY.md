@@ -1,114 +1,131 @@
 # FPS-AnimBench Methodology — Pilot v0.1 (Research Preview)
 
-This document records the verified evaluation methodology, empirical calibration findings, pilot baselines, and v1.0 roadmap for **FPS-AnimBench**, an agentic 3D benchmark in Harbor format for first-person skeletal hand animation and weapon manipulation in headless Blender 4.5 LTS.
+This document records the evaluation methodology, forensic calibration findings, exploratory pilot baselines, known limitations, and v1.0 roadmap for **FPS-AnimBench**, an agentic 3D benchmark in Harbor format for first-person skeletal hand animation and weapon manipulation in headless Blender 4.5 LTS.
 
 ---
 
 ## 1. Problem & Pilot v0.1 Scope (Research Preview)
 
-Writing syntactically valid Blender Python is easy for frontier coding agents. Producing a first-person animation where every moving mechanical part moves *because a finger or hand actually touched it* — with zero severe clipping, anatomically plausible wrists and fingers, and clean readability from both the player camera and a side view — is not.
+Writing syntactically valid Blender Python is easy for frontier coding agents. Producing a first-person animation where every moving mechanical part moves *because a finger or hand actually touched it* — with no severe clipping, anatomically plausible wrists and fingers, and clean readability from both the player camera and a side view — is not.
 
-Pilot v0.1 validates the full end-to-end agentic pipeline before scaling:
+Pilot v0.1 validates the end-to-end agentic pipeline before scaling:
 
-- **Isolated Harbor / Docker execution:** Every agent edits `/workspace/scene.blend` in headless Blender 4.5 LTS inside a sandboxed container (`network_mode = "no-network"` at the task level; only explicit LLM API/OAuth hosts are allowlisted during agent execution). The verifier runs in a **separate offline container** (`network_mode = "no-network"`, no API keys).
-- **100% procedural / CC0 blockout rig (`FPS_Rig`):** A 38-bone first-person pistol rig with `wpn_root`, `wpn_slide`, `wpn_mag` (including a `ChildOf_hand_ik_L` constraint), `wpn_trigger`, `hand_ik.L/R`, auto-tracked forearms, and 30 constrained finger bones with `LOCAL LIMIT_ROTATION` limits.
+- **Isolated Harbor / Docker execution:** Every agent edits `/workspace/scene.blend` in headless Blender 4.5 LTS inside a Docker container (`network_mode = "no-network"` in `task.toml`, with only explicit LLM API/OAuth hosts allowlisted during agent execution; see Section 4). The verifier runs in a **separate offline container** (`network_mode = "no-network"`, zero API keys, `$0/run`).
+- **Blender version note:** The static base and task `.blend` scenes were generated on **Blender 4.5.10 LTS** (`environment/scene_manifest.json`), while the Harbor Docker images pin **Blender 4.5.18 LTS** (`environment/Dockerfile`).
+- **100% procedural / CC0 1.0 blockout rig (`FPS_Rig`):** A **40-bone** first-person pistol rig (**38 deform rig bones** — `wpn_root`, `wpn_slide`, `wpn_mag` with `ChildOf_hand_ik_L`, `wpn_trigger`, `hand_ik.L/R`, auto-tracked `forearm.L/R`, and 30 constrained finger bones with `LOCAL LIMIT_ROTATION` limits — plus **2 static non-deform `elbow_anchor.L/R` tracking targets**).
 - **Zero-Ref track:** `/workspace/reference/` is mounted empty. No reference animation is provided; agents must solve pose, contact, and timing from written specifications and their own visual self-previews (`render_preview.py`).
 - **Three escalating pilot tasks:**
   1. `tier1_trigger_discipline` — **16 frames @ 30 FPS** (one-way transition from an unsafe relaxed pose into a safe two-handed grip with the index finger straight along the frame outside the trigger guard, trigger held at `0°`).
   2. `tier2_fire_and_recoil` — **24 frames @ 30 FPS** (cyclic shot: trigger pull ~18–26°, slide reciprocation 35–45 mm, recoil pitch +6° to +12°, clean return to idle).
   3. `tier3_empty_reload` — **60 frames @ 30 FPS** (cyclic empty reload: extract magazine ≥ 95 mm along the 16° magwell axis via `ChildOf_hand_ik_L`, reinsert, rack slide 35–45 mm at the rear serrations, clean return to idle).
-- **Deterministic anti-cheat pre-filter (`tests/prefilter.py`):** Runs before any grading and rejects tampered or trivial submissions immediately (`reward = 0.0`). It checks SHA-256 hashes of mesh vertex positions and skin weights, rig rest pose and bone locks, `cam_fps` and `cam_side` transforms/FOV, mesh/material visibility, frame range and FPS integrity, constraint/modifier tampering, and minimum motion thresholds.
+- **Tamper-checked, exploit-hardened pre-filter & grader (commit `a20adb8`):** Runs before any grading and rejects tampered or trivial submissions immediately (`reward = 0.0`). `tests/prefilter.py` resets to `frame_start` before static checks and enforces SHA-256 hashes of vertex coordinates, skin weights, **and polygon connectivity (`polygons_sha256`)**; canonical **Frame 1 pose** matching; per-frame re-validation of `ARMATURE` modifiers, collection/object visibility, `Material Output -> Surface` Principled BSDF opacity, camera matrix/optics, constraints, and `use_limit_*` / `use_min/max_*` / `use_location/rotation_*` / `use_connect` / `bbone_segments` flags; static `elbow_anchor.L/R` anchors; locked-axis pose channels; a ban on drivers and non-pose F-curves (including Blender 4.5 layered actions and NLA tracks); shortest-arc quaternion motion angles; and minimum motion thresholds. In `tests/vlm_judge.py`, causal phase-order checks, signed `+recoil`, cross-tier immobility checks, canonical F1 position **and rotation** idle-return checks across all 38 deform bones, and a hard `mechanics == 0` cap guarantee that a degenerate 2° pinky-twitch no-op scores **`<= 1/10`** on every tier (mean `<= 0.10`).
 
 ---
 
-## 2. Empirical Finding — Why VLM Judges Alone Fail in 3D
+## 2. Why Ungrounded VLM Judges Alone Are Unreliable in 3D
 
-During Pilot v0.1 calibration, we evaluated live Vision-Language Model (VLM) judges on dual-camera X-Ray contact sheets (`cam_fps` + `cam_side`) from real agent runs.
+During Pilot v0.1 development, we evaluated live Vision-Language Model (VLM) judges on dual-camera X-Ray contact sheets (`cam_fps` + `cam_side`) from two distinct earlier Tier 1 runs. Forensic inspection of the saved verifier artifacts revealed two separate failure modes:
 
-**Concrete pilot failure:** On `tier1_trigger_discipline`, both **`gpt-4o`** and **`gemini-3.8-flash`** failed spatial hand-contact verification and awarded **`10/10`** to a run whose left support hand stopped noticeably short of the weapon grip:
+1. **`gpt-4o` (`10/10`) on `pilot_tier1_claude_sonnet46` (`claude-sonnet-4-6`):**
+   - Evaluated *before* commit `b289329` added the `left_hand_to_grip_m` telemetry metric or reference guidance to the VLM prompt.
+   - In that run, the left support hand actually moved **away** from `socket_grip` (`106.7 → 147.25 mm`), with `idle_return_max_pos_err_m = 0.0876 m` and `rot_err = 21.04°` (`artifacts/phase5_verify/judge_live_claude_tier1/`).
+2. **`gemini-3.8-flash` (`10/10`) on `live_tier1_claude_sonnet55_gemini` (`claude-sonnet-5-5`):**
+   - Evaluated the run whose left support hand stopped noticeably short of the grip: `hand_ik.L → socket_grip` ended at **`78.2 mm`** vs. the rig's seated two-handed reference of **`55.6 mm`** and maximum allowed threshold **`70.6 mm`** (`reference + 15.0 mm`).
+   - Crucially, `gemini-3.8-flash` was invoked only as the **4th fallback** after HTTP `429/503` failures on `gemini-4-helium`, `gemini-helium`, and `gemini-4-hydrogen` — the declared default VLM (`gemini-4-helium`) never returned a verdict. Moreover, it ran against a pre-`765e418` prompt that lacked `support_grip_check` and the `55.6 mm` seated reference, asking only whether distance decreased (`106.7 → 78.2 mm`).
 
-- Measured `hand_ik.L → socket_grip` final distance: **`78.2 mm`**
-- Rig's own seated two-handed grip reference (Tier 2/3 Frame 1): **`55.6 mm`**
-- Maximum allowed threshold (`reference + 15.0 mm` tolerance): **`70.6 mm`**
-
-Why 2D VLM judging alone is unreliable for 3D manipulation:
-
-- **Perspective foreshortening and depth ambiguity:** From a single first-person view or a fixed orthographic side view, a floating hand separated by 20–25 mm along the camera axis projects onto the grip silhouette and looks "seated."
-- **Cost, variance, and model drift:** API-billed VLM judges introduce non-determinism across reruns, network dependencies, and drift whenever provider model checkpoints change.
+**Narrowed takeaway:** Purely 2D VLM judges without deterministic 3D references are vulnerable both to **missing spatial references / perspective ambiguity in the prompt** and to **silent API quota fallback chains, non-determinism, and checkpoint drift**. They are therefore unsuited to act as an ungrounded primary judge.
 
 **Architectural decision:** The official benchmark verdict runs **100% offline** via the deterministic **`geometry-grader-v1`** (`tests/vlm_judge.py`, default mode):
 
 - `network_mode = "no-network"`, **`$0/run`**, zero variance, versioned and locked (`judge_locked = true`).
 - Scores 5 criteria × `0–2` points (**`0–10` total**, `reward = total / 10.0`) directly from per-frame BVH and kinematic `telemetry.json`: **Mechanics**, **Contacts & Anti-Telekinesis**, **BVH Collisions**, **Anatomy**, and **Readability** (plus Tier 1 `support_grip` verification against `tasks/tier1_trigger_discipline/tests/task_rubric.json`).
-- The VLM judge remains strictly an **opt-in diagnostic layer** (`--vlm` / `VLM_ENABLED=1`, disabled by default). When enabled, its scores are capped by the same deterministic geometric checks, flagged as *Provisional*, and never ranked on the leaderboard.
+- The VLM judge remains strictly an **opt-in diagnostic layer** (`--vlm` / `VLM_ENABLED=1`, disabled by default, fallbacks off unless opted in). When enabled, **all 5 criteria** are deterministically capped by `_reconcile_live_evaluation` against `geometry-grader-v1`, flagged as *Provisional*, and never ranked on the leaderboard.
 
 ---
 
-## 3. Collision Calibration — AAA Micro-Compression vs. AI Spatial Blindness
+## 3. Collision Calibration — Exploratory In-Sample Calibration
 
-Naive zero-tolerance BVH overlap penalties conflate two fundamentally different phenomena:
+Naive zero-tolerance BVH overlap penalties conflate two different phenomena:
 
 1. **Intentional AAA micro-compression:** In professional first-person games, soft tissue (fingertip pads pressing against a trigger shoe or pistol grip) intentionally compresses by **1–3 mm**, and brief **1–2 frame** high-speed contacts during a snap or recoil cycle are masked by motion blur without breaking readability.
 2. **AI spatial blindness:** Agents lacking true 3D spatial grounding routinely drive an entire palm, knuckles, or forearm straight through solid steel frames, magazines, and slides for dozens of frames.
 
-To separate these cleanly, `geometry-grader-v1` enforces calibrated collision severity bands defined once in every `task_rubric.json` (`collision_severity`), mirrored in `demo_viewer/data/report_config.json`, and guarded by `tests/test_judge_consistency.py`:
+To separate these in Pilot v0.1, `geometry-grader-v1` uses collision severity bands defined in every `task_rubric.json` (`collision_severity`), mirrored in `demo_viewer/data/report_config.json`, and guarded by `tests/test_judge_consistency.py`:
 
 | Band | Condition | `Collisions` score | Cascading caps |
 |---|---|---:|---|
 | **Clean** | `0` colliding polygons across all frames | **2 / 2** | None |
 | **Light graze** | `max_col_polys <= 30` (regardless of duration) | **1 / 2** | None |
-| **Significant clip** | `max_col_polys > 30` (below severe thresholds) | **0 / 2** | Readability reduced |
+| **Significant clip** | `max_col_polys > 30` (below severe thresholds) | **0 / 2** | Readability capped at `1` |
 | **Severe penetration** | `max_col_polys >= 80` **OR** `> 30` polys on `> 30%` of evaluated frames | **0 / 2** | `Contacts = 0`, `Readability = 0`, `Mechanics <= 1` |
 
-The cascading cap on `Contacts` closes a critical loophole: a hand buried inside the weapon mesh has a distance of `0 mm` to internal sockets and would otherwise pass naive contact/anti-telekinesis checks.
+The cascading cap on `Contacts` closes a loophole where a hand buried inside the weapon mesh reports `0 mm` distance to internal sockets and would otherwise pass naive contact checks.
 
-**Empirical validation from Pilot v0.1:**
+**Exploratory calibration from Pilot v0.1 (in-sample):**
 
-- **Tier 2 (`tier2_fire_and_recoil`):** Both verified agents produced a minor local fingertip graze on the trigger during the pull — **20 max polys** (16/24 frames) for Claude Sonnet 5.5 and **17 max polys** (14/24 frames) for Gemini Neon (High). Under the calibrated bands, both score **`Collisions = 1/2`** and **`9/10` overall**, reflecting a minor contact polish issue rather than a broken animation.
-- **Tier 3 (`tier3_empty_reload`):** Both agents drove the left hand and forearm through solid weapon geometry across most of the reload — **210 max polys** (56/60 frames; 54/60 > 30 polys) for Sonnet 5.5 and **171 max polys** (48/60 frames; 40/60 > 30 polys) for Gemini Neon (High). Both trigger `severe_collision` caps and drop to **`1–3/10`**.
+> **Note:** The `30` / `80` polygon thresholds were calibrated **in-sample** on the Pilot v0.1 runs (`claude-sonnet-5-5` T1/T2/T3: T1 `10 → 8`, T2 `8 → 9`, T3 `7 → 3`) and do **not** constitute independent out-of-sample validation. Because the procedural blockout pistol has only **`398` polygons total** (`mesh_wpn_trigger` = `26` polys, `mesh_wpn_mag` = `52`, `mesh_wpn_frame` = `116`, `mesh_wpn_slide` = `204`), raw polygon counts are mesh-density-dependent and will be replaced by mesh-invariant penetration depth / overlap volume in v1.0 (see Section 6).
 
-**Planned v1.0 refinement:** Introduce a **zero-penalty micro-compression zone (`<= 2 mm`)** scoped specifically to fingertip-pad contact regions on the trigger and grip, plus an explicit exemption for **1–2 frame** high-speed contact spikes that preserve the `cam_fps` weapon silhouette.
-
----
-
-## 4. Pilot v0.1 Baseline Results Table
-
-Both real-agent baselines ran in isolated Harbor Docker containers on subscription OAuth (**$0 API**), with all 3 tiers graded identically offline by **`geometry-grader-v1`** (`judge_locked = true`, zero exceptions, zero telekinesis flags):
-
-| Model (harness) | Tier | M | C | Col | A | R | **Total** | **Reward** | Key metrics (grip / collisions / anatomy) |
-|---|---|---:|---:|---:|---:|---:|---:|---:|---|
-| **Claude Sonnet 5.5** (`claude-code`, OAuth) | T1 · Discipline | 1 | 1 | 2 | 2 | 2 | **8/10** | 0.800 | `LH→Grip 106.7 → 78.2 mm` (limit `70.6 mm`) · `0/16` col (`0` poly) · `0` telekinesis |
-| **Claude Sonnet 5.5** (`claude-code`, OAuth) | T2 · Fire & Recoil | 2 | 2 | 1 | 2 | 2 | **9/10** | 0.900 | `16/24` col (`20` poly, graze) · `0` telekinesis · `0` overbend |
-| **Claude Sonnet 5.5** (`claude-code`, OAuth) | T3 · Empty Reload | 1 | 0 | 0 | 2 | 0 | **3/10** | 0.300 | `56/60` col (`210` poly, **severe**) · `0` telekinesis · `0` wrist overbend |
-| **Sonnet 5.5 Mean** | **3/3 tiers** | — | — | — | — | — | **20/30** | **0.667** | Conservative, stiff Tier 3 trajectory; stopped short on Tier 1 |
-| **Gemini Neon (High)** (`antigravity-cli-oauth`, `gemini-4-neon-high`, OAuth) | T1 · Discipline | 2 | 2 | 2 | 2 | 2 | **10/10** | 1.000 | `LH→Grip 106.7 → 55.9 mm` (`0.3 mm` from ref `55.6 mm`) · `0/16` col (`0` poly) · `0` telekinesis |
-| **Gemini Neon (High)** (`antigravity-cli-oauth`, `gemini-4-neon-high`, OAuth) | T2 · Fire & Recoil | 2 | 2 | 1 | 2 | 2 | **9/10** | 0.900 | `14/24` col (`17` poly, graze) · `slide 43.0 mm`, `trig 24.0°`, `recoil 10.8°` · `0` telekinesis |
-| **Gemini Neon (High)** (`antigravity-cli-oauth`, `gemini-4-neon-high`, OAuth) | T3 · Empty Reload | 1 | 0 | 0 | 0 | 0 | **1/10** | 0.100 | `48/60` col (`171` poly, **severe**) · `mag 112.9 mm` (`0.0 mm` off-axis) · **`13` wrist overbend frames (90°)** |
-| **Gemini Neon Mean** | **3/3 tiers** | — | — | — | — | — | **20/30** | **0.667** | Flawless Tier 1 & tighter Tier 2 graze; ambitious Tier 3 broke wrist limit |
-
-Both model families tie at **`0.667` (`20/30`)** with mirror-image failure profiles across Tier 1 and Tier 3.
+- **Tier 2 (`tier2_fire_and_recoil`):** Both pilot runs peaked during the fingertip-trigger graze — **`20` max polys** (16/24 frames) for Claude Sonnet 5.5 and **`17` max polys** (14/24 frames) for Gemini Neon (High). However, collisions were **not** limited to the trigger during the pull: telemetry also records minor `mesh_wpn_frame` grazing while `trig = 0.0°` (`2–5` polygons on the frame mesh, up to **`13` total colliding polygons** combining `mesh_wpn_frame + mesh_hand_R` on F02/F18/F19 for Sonnet 5.5 and F02/F17 for Gemini Neon High). Both score **`Collisions = 1/2`** and **`9/10` overall**.
+- **Tier 3 (`tier3_empty_reload`):** Both runs drove the left hand and forearm through solid weapon geometry across most of the reload — **`210` max polys** (56/60 frames; 54/60 > 30 polys) for Sonnet 5.5 and **`171` max polys** (48/60 frames; 40/60 > 30 polys) for Gemini Neon (High). Both trigger `severe` caps and score **`1–3/10`**.
 
 ---
 
-## 5. Open-Ended Trade-Off — Conservatism vs. Ambition (Execution vs. Difficulty)
+## 4. Exploratory Pilot v0.1 System Results (`N=1`)
 
-Tier 3 exposed a fundamental benchmark design question. Both **`3/10`** (Sonnet 5.5) and **`1/10`** (Gemini Neon High) are unambiguous physical **Failures**, yet their point gap hides a subtle qualitative contrast:
+> **Important framing:** The table below reports **exploratory single-trial (`N=1`) `(model + harness + reasoning effort)` system runs**, **not** a controlled apples-to-apples model ranking. The two agents used different scaffolds, step definitions, reasoning efforts, and compute budgets (`antigravity-cli-oauth` ran `5.1×` longer and consumed `9.9×` more input tokens / `7.1×` more output tokens; on Tier 3 alone, `9.4×` wall-clock and `37.4×` input tokens). Both agents ran on user OAuth subscriptions (`$0` API cost) inside allowlisted Docker containers; all **6 saved `.blend` artifacts** were uniformly re-evaluated offline by the exact same hardened `prefilter.py`, `xray_render.py`, and `geometry-grader-v1` (commit `a20adb8`).
 
-- **Claude Sonnet 5.5 (`3/10`):** Chose a conservative, upright, stiff trajectory. It stayed within wrist limits (`Anatomy = 2/2`, `0` overbend frames), but suffered more collision frames (`56/60`) and a deeper peak penetration (`210` max polys).
-- **Gemini Neon (High) (`1/10`):** Attempted a more realistic tactical choreography — canting the weapon during the reload, extracting the magazine cleanly (`112.9 mm` along the 16° magwell axis, `ChildOf = 1.0`, `0.0 mm` off-axis), and executing an overhand slide rack (`42.0 mm` slide travel) with fewer colliding frames (`48/60`) and a lower peak (`171` max polys). However, the overhand reach broke the left wrist angle to **`90°`** across **`13` frames**, losing both anatomy points (`Anatomy = 0/2`).
+| System (`model` + `harness` + `effort`) | Tier | Time (Harbor) | Steps | Tokens (in / out) | M | C | Col | A | R | **Total** | **Reward** | Key metrics |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| **Claude Sonnet 5.5** (`claude-code`, standard) | T1 · Discipline | 147.3 s | 14 turns | 312.6k / 6.0k | 1 | 1 | 2 | 2 | 2 | **8/10** | 0.800 | `LH→Grip 106.7 → 78.2 mm` (limit `70.6 mm`) · `0/16` col |
+| **Claude Sonnet 5.5** (`claude-code`, standard) | T2 · Fire & Recoil | 102.2 s | 13 turns | 290.1k / 7.3k | 2 | 2 | 1 | 2 | 2 | **9/10** | 0.900 | `16/24` col (`20` poly, graze; frame hits at `trig=0°`) |
+| **Claude Sonnet 5.5** (`claude-code`, standard) | T3 · Empty Reload | 118.3 s | 6 turns | 120.5k / 6.7k | 1 | 0 | 0 | 2 | 0 | **3/10** | 0.300 | `56/60` col (`210` poly, **severe**) · `0` wrist overbend |
+| **Sonnet 5.5 Total / Mean** | **3/3 tiers** | **367.8 s** | **33 turns** | **723k / 19.9k** | — | — | — | — | — | **20/30** | **0.667** | `ret=(4.1 mm, 2.00°)` on T2; `0.0` on T3 |
+| **Gemini Neon (High)** (`antigravity-cli-oauth`, `-high`, `allowNonWorkspaceAccess=True`) | T1 · Discipline | 351.6 s | 25 steps | 1.34M / 32.4k | 2 | 2 | 2 | 2 | 2 | **10/10** | 1.000 | `LH→Grip 106.7 → 55.9 mm` (`0.3 mm` from ref `55.6 mm`) |
+| **Gemini Neon (High)** (`antigravity-cli-oauth`, `-high`, `allowNonWorkspaceAccess=True`) | T2 · Fire & Recoil | 427.1 s | 24 steps | 1.30M / 36.3k | 2 | 2 | 1 | 2 | 2 | **9/10** | 0.900 | `14/24` col (`17` poly, graze; frame hits at `trig=0°`) |
+| **Gemini Neon (High)** (`antigravity-cli-oauth`, `-high`, `allowNonWorkspaceAccess=True`) | T3 · Empty Reload | 1,106.8 s | 44 steps | 4.50M / 73.3k | 1 | 0 | 0 | 0 | 0 | **1/10** | 0.100 | `48/60` col (`171` poly, **severe**) · **`13` wrist overbend (peak `92.84°`)** |
+| **Gemini Neon (High) Total / Mean** | **3/3 tiers** | **1,885.5 s (`5.1×`)** | **93 steps** | **7.15M (`9.9×`) / 142.0k (`7.1×`)** | — | — | — | — | — | **20/30** | **0.667** | `ret=(0.0 mm, 0.00°)` on T2 & T3 |
 
-**Why we do NOT add "ambition / effort bonuses" to `geometry-grader-v1`:** Any heuristic reward for weapon rotation, arc length, or dramatic pose change inside the deterministic grader immediately invites trivial reward hacking (waving the weapon around to earn bonus points while remaining physically broken).
+- **Task checksum note:** Prior to the commit `a20adb8` hardening, `task_checksum` differed between the Claude and Gemini executions on all three tiers (`75be2f68` vs `b42f4e52` on T1, `10294009` vs `d3ad32f6` on T2, `8fb34a8d` vs `7ed7f421` on T3). All 6 saved `.blend` outputs passed the hardened `prefilter.py` and were scored identically offline by `geometry-grader-v1`.
+- **Excluded exploratory runs:** Two earlier single-tier jobs are omitted from the 3-tier table:
+  - `pilot_tier1_claude_sonnet46` (`claude-sonnet-4-6`, `claude-code`, T1 only) — terminated with `AgentTimeoutError` at `605.5 s` before the Tier 1 agent timeout was raised to `900 s` and before `left_hand_to_grip_m` telemetry existed.
+  - `smoke_tier1_gpt54mini` (`gpt-5.4-mini`, `terminus-2`, T1 only) — `75.4 s` infrastructure smoke test; rejected by `prefilter.py` (`reward = 0.0`).
+- **Synthetic calibration fixtures (post-`a20adb8`):** `valid_action` scores **`7/10`** under both T2 and T3 rubrics (catching telekinesis flags, out-of-order reload phases, and cross-tier motion), `collision_test` scores **`0/10`** (`severe` + `mechanics == 0`), and `nop_idle` is rejected by `prefilter.py` (**`0/10`**).
 
-**Gymnastics-style two-axis evaluation:** The clean solution mirrors Olympic gymnastics, separating *Execution* from *Difficulty*:
+---
 
-1. **Axis 1 — Physical Execution (`geometry-grader-v1`, automated & offline):** A strict, ungameable floor enforcing mechanics, valid contact / anti-telekinesis, clean BVH collisions, and valid joint anatomy.
+## 5. Qualitative Observation (`N=1`) — Conservatism vs. Ambition
+
+On Tier 3, both **`3/10`** (Claude Sonnet 5.5) and **`1/10`** (Gemini Neon High) are unambiguous physical **Failures**, yet their symmetric mechanics highlight a design trade-off worth tracking in v1.0:
+
+- **Claude Sonnet 5.5 (`3/10`, 6 turns / 118.3 s):** Extracted **`110.0 mm`** (`0.0 mm` off-axis), racked slide **`40.0 mm`**, held `ChildOf = 1.0` for **`28/60` frames**, and stayed within wrist limits (`Anatomy = 2/2`, `0` overbend frames), using an upright trajectory with **`56/60`** colliding frames (**`210` max polys**, `54/60 > 30`).
+- **Gemini Neon (High) (`1/10`, 44 planner steps / 1,106.8 s):** Extracted **`112.9 mm`** (`0.0 mm` off-axis), racked slide **`42.0 mm`**, held `ChildOf = 1.0` for **`22/60` frames**, and canted the weapon for an overhand rack with fewer colliding frames (**`48/60`**, **`171` max polys**, `40/60 > 30`). However, the overhand reach broke the left wrist angle across **`13` frames**, peaking at **`92.84°`** on F50 (`> 90°` on 11 of 13 overbent frames), dropping `Anatomy` to **`0/2`**.
+
+This contrast is strictly a **qualitative observation from a single `N=1` pilot pair** (further confounded by `6 turns / 118.3 s` vs. `44 planner steps / 1,106.8 s`), **not** a general conclusion about either model family.
+
+**Why we do NOT add "ambition / effort bonuses" to `geometry-grader-v1`:** Any heuristic reward for weapon rotation, arc length, or dramatic pose change inside the deterministic grader invites trivial reward hacking (waving the weapon around for bonus points while remaining physically broken).
+
+**Gymnastics-style two-axis evaluation (planned for v1.0):**
+
+1. **Axis 1 — Physical Execution (`geometry-grader-v1`, automated & offline):** A **tamper-checked and exploit-hardened** floor (hardened in commit `a20adb8` with canonical F1 checks, polygon topology hashing, causal phase ordering, anti-telekinesis slide-rack fix, and a `mechanics == 0` no-op cap) enforcing mechanics, valid contact, BVH collisions, and joint anatomy.
 2. **Axis 2 — Difficulty & *Gun Feel* (Blind Human A/B Arena, planned for v1.0):** Once candidate animations clear the physical floor, blind side-by-side human evaluation inside an interactive shooting range naturally penalizes robotic minimalism and rewards believable weight, snappy timing, and tactical choreography.
 
 ---
 
-## 6. Full Release v1.0 Roadmap
+## 6. Limitations & Path to v1.0
 
-- **50–80 tasks with public/private split:** Expand into a public dev-set and a hidden private test-set (to prevent benchmark contamination) spanning additional weapon archetypes (**AR/AK rifles, pump-action shotguns, revolvers, SMGs**) and tactical actions (**tactical reloads, malfunction clearing / jams, ADS transitions, press checks**).
-- **Tier 4 — Asset-to-Engine:** Agents receive a raw, unrigged static CC0 weapon mesh and must rig it themselves following explicit bone naming conventions (`bone_slide`, `bone_mag`, `bone_trigger`) before animating it. The Blender verifier automatically articulates each bone across its declared range of motion to detect mesh tearing, misassigned vertex weights, and internal clipping.
-- **Playable WebGL FPS Shooting Range & Blind A/B Arena:** Build on the existing static Three.js inspector (`demo_viewer/inspector.html?mode=compare`) with interactive targets, ammo counter, mouselook, sight-alignment response, and procedural audio. Players and a panel of professional 3D animators cast blind *Model A vs. Model B* votes to maintain a live **Elo leaderboard for *gun feel***.
-- **Production 100% CC0 rigs:** Upgrade the procedural blockout pistol and hands to production-quality hand and weapon assets released strictly under CC0 (no Mixamo or CC-BY-NC licensing restrictions).
+Pilot v0.1 is a small research preview with explicit limitations that must be resolved before making leaderboard-grade or statistical claims:
+
+1. **Public-only 3-task pilot (contamination risk):** All 3 tasks, rubrics, and `.blend` scenes are public in-repo. There is no private held-out evaluation split yet.
+2. **Single rollout (`N=1`) & unequal harnesses/compute:** No variance estimates, confidence intervals, or `pass@k` exist. Pilot runs paired different harnesses (`claude-code` vs. `antigravity-cli-oauth`), reasoning efforts (standard vs. `-high`), and compute budgets (`5.1×` time, `9.9×` input tokens).
+3. **No human-alignment study yet:** `geometry-grader-v1` has not yet been correlated against blinded professional 3D animator ratings of FPS quality / *gun feel*.
+4. **Limited external reproducibility of the local `agy` OAuth runner:** `agents/agy_oauth.py` relies on a local `agy` binary and Google AI Pro OAuth credentials (`~/.fps_bench/agy-home`) rather than a standard pinned API runner.
+5. **Mesh-density-dependent collision counts & deferred rig fixes:** Raw polygon thresholds (`30` / `80` polys) depend on the `398`-poly blockout pistol (`mesh_wpn_trigger` = `26` polys) and will not transfer unchanged to 10k+ poly production meshes. Hand self-overlap (`i == j`) is also skipped in `xray_render.py`. Three rig-level fixes were intentionally deferred from v0.1 so the 6 pilot `.blend` files remain offline-regradable: (a) curling Tier 1 Frame 1 `index.R` inside `< 30 mm` of the trigger, (b) parenting `socket_trigger` to `wpn_trigger` instead of `wpn_root`, and (c) decoupling `wpn_mag` from `wpn_root` to eliminate the `ChildOf_hand_ik_L` double-transform when `wpn_root` moves during reload.
+
+### Full Release v1.0 Roadmap
+
+- **50–80 tasks with public/private split:** Expand into a public dev-set and a hidden private test-set spanning **AR/AK rifles, pump-action shotguns, revolvers, and SMGs**, plus **tactical reloads, malfunction clearing / jams, ADS transitions, and press checks**.
+- **Mesh-invariant collision & self-BVH grading:** Replace raw polygon counts with penetration depth (mm) / overlap volume ratios, add a scoped `<= 2 mm` fingertip micro-compression zone, and enable non-adjacent hand self-BVH collision checks.
+- **Unified API runner & `N >= 5` evaluation:** Benchmark all models through a single reproducible scaffold with matched budgets, frozen task checksums, `pass@k`, and confidence intervals.
+- **Tier 4 — Asset-to-Engine:** Agents receive a raw, unrigged static CC0 weapon mesh and must rig it themselves (`bone_slide`, `bone_mag`, `bone_trigger`) before animating it; the verifier articulates each bone across its declared range to catch mesh tearing, bad skin weights, and internal clipping.
+- **Playable WebGL FPS Shooting Range & Blind A/B Arena:** Build on `demo_viewer/inspector.html?mode=compare` with interactive targets, ammo counter, mouselook, sight alignment, and procedural audio, collecting blind *Model A vs. Model B* votes to publish a **gun-feel Elo leaderboard** and validate correlation with `geometry-grader-v1`.
+- **Production 100% CC0 1.0 rigs:** Upgrade the procedural blockout pistol and hands to production-quality CC0 1.0 assets with the deferred rig fixes applied.

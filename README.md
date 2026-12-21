@@ -1,67 +1,79 @@
 # FPS-AnimBench
 
-> **Pilot v0.1 — Research Preview.** Tato verze validuje celou pipeline na 3 klíčových úlohách s procedurálním CC0 blockout rigem a deterministickým 3D geometry graderem (`geometry-grader-v1`), který běží offline za $0, bez API klíčů a bez sítě.
-> Plná verze **v1.0** přinese 50+ úloh, produkční rigy a **slepé lidské A/B hodnocení „game feelu“**. Staví na už hotovém režimu Compare A/B v inspektoru (`demo_viewer/inspector.html?mode=compare`).
+> **Pilot v0.1 — Research Preview.** Validates the end-to-end Harbor 3D animation benchmark pipeline across 3 escalating pistol tasks using a procedural **CC0 1.0** blockout rig (`40` bones: `38` deform + `2` static `elbow_anchor` targets) and an offline deterministic geometry grader (`geometry-grader-v1`, `$0/run`, no API keys).
+> Full **v1.0** plans 50–80 tasks with a public/private split, mesh-invariant collision grading, production CC0 rigs, and a **blind human A/B arena for *gun feel*** built on the existing Compare A/B inspector (`demo_viewer/inspector.html?mode=compare`).
 
-> **Metodika a nálezy Pilotu v0.1 (EN):** kompletní technická dokumentace kalibrace kolizí, selhání VLM porotců v 3D, baseline tabulky a roadmapy pro v1.0 je v [docs/METHODOLOGY.md](docs/METHODOLOGY.md).
+> **Technical documentation:** See [docs/METHODOLOGY.md](docs/METHODOLOGY.md) for the evaluation architecture, forensic VLM findings, in-sample collision calibration, harness/compute confounds, known limitations, and the v1.0 roadmap.
 
-Pilotní 3D agentní benchmark ve formátu **Harbor** zaměřený na 1st-person skeletální animace rukou a mechanickou manipulaci se zbraní v headless Blenderu 4.5 LTS — bez nutnosti ručně vyrábět oracle animace.
+FPS-AnimBench is a headless Blender 4.5 LTS benchmark in **Harbor** format evaluating first-person skeletal hand animation and mechanical weapon manipulation — without requiring hand-authored oracle animations.
 
-## Architektura (3 pilíře)
-1. **Deterministický pre-filter & rentgenový (X-Ray) render v Blender Pythonu** (`tests/prefilter.py`, `tests/xray_render.py`) — anti-cheat, BVH kolize, telemetrie a zvýraznění průniků červeně.
-2. **Oficiální deterministický porotce `geometry-grader-v1`** (`tests/vlm_judge.py`, výchozí režim) — hodnotí 5bodovou rubriku (0–10 → `reward` 0.0–1.0) čistě z `telemetry.json`: mechanika, kontakty a anti-telekineze, BVH kolize, anatomie, čitelnost a u Tier 1 také kontrola, že podpůrná ruka opravdu dosedla na rukojeť (`support_grip` v `task_rubric.json`). Volitelná VLM vrstva (`--vlm` / `VLM_ENABLED=1`, ve výchozím stavu vypnutá) navíc čte rentgenový contact sheet. Její skóre omezují stejné geometrické kontroly a v leaderboardu se neřadí.
-3. **Statický WebGL Playtest prohlížeč** (`demo_viewer/`) — Three.js demo pro přímé vyzkoušení vyexportovaných `.glb` animací (`LMB` výstřel, `R` přebití).
+## Architecture (3 Pillars)
 
-## Fáze vývoje
-- [x] **Fáze 1:** Repo scaffold, Harbor CLI, Kaggle skill `write-kaggle-benchmarks`, `environment/Dockerfile`, `environment/render_preview.py`
-- [x] **Fáze 2:** Zdrojová scéna a rig (`scripts/build_base_scene.py` -> `environment/scene.blend` + `environment/scene_manifest.json`)
-- [x] **Fáze 3:** Rentgenový pre-filter, telemetrie a GLB export (`tests/prefilter.py`, `tests/xray_render.py`)
-- [x] **Fáze 4:** VLM porotce (`tests/vlm_judge.py`) a 3 pilotní Harbor úlohy (`tasks/tier{1,2,3}_*`)
-- [x] **Fáze 5:** Statický WebGL Playtest prohlížeč (`demo_viewer/`) + `scripts/export_to_viewer.py`
+1. **Deterministic Anti-Cheat Pre-Filter & X-Ray Telemetry** (`tests/prefilter.py`, `tests/xray_render.py`) — verifies vertex/weight/**polygon-connectivity** SHA-256 hashes, canonical Frame 1 pose, per-frame modifier/constraint/shader/camera/anchor integrity, no drivers or non-pose F-curves, shortest-arc motion, BVH polygon overlaps (painted bright red in X-Ray renders), and baked `.glb` export.
+2. **Official Offline Grader `geometry-grader-v1`** (`tests/vlm_judge.py`, default mode) — runs with `network_mode = "no-network"` and zero API keys. Scores 5 criteria × `0–2` (`0–10` → `reward` `0.0–1.0`) purely from `telemetry.json`: Mechanics (including causal phase order, signed `+recoil`, cross-tier checks, and Tier 1 `support_grip`), Contacts & Anti-Telekinesis, BVH Collisions, Anatomy (wrist bend `<= 85°`, finger limits), and Readability (canonical F1 position & rotation idle return). A hard `mechanics == 0` cap keeps no-op animations at `<= 1/10`. An optional VLM layer (`--vlm` / `VLM_ENABLED=1`, off by default) is deterministically capped across all 5 criteria and never ranked.
+3. **Static WebGL Playtest & Research Report Viewer** (`demo_viewer/`) — zero-build static Three.js (`three@0.170.0`) app for interactive inspection of exported `.glb` animations (`1` Discipline, `LMB` / `2` Fire, `R` / `3` Reload) and **Compare A vs B**.
 
-## Lokální ověření (Fáze 1)
+## Exploratory Pilot v0.1 System Results (`N=1`)
+
+> **Caveat:** These are **exploratory single-trial (`N=1`) `(model + harness + reasoning effort)` system runs**, **not** a controlled apples-to-apples model ranking. The two agents ran on different harnesses, step units, reasoning efforts, and compute budgets (`5.1×` wall-clock, `9.9×` input tokens). Both ran on user OAuth subscriptions (`$0` API cost) inside allowlisted Docker containers; all 6 saved `.blend` artifacts were uniformly re-evaluated offline with the hardened `geometry-grader-v1` (commit `a20adb8`). See [docs/METHODOLOGY.md](docs/METHODOLOGY.md) for full details and excluded exploratory jobs.
+
+| System (`model` + `harness` + `effort`) | T1 · Discipline | T2 · Fire & Recoil | T3 · Empty Reload | Mean | Total Time | Total Tokens (in / out) |
+|---|---:|---:|---:|---:|---:|---:|
+| **Claude Sonnet 5.5** (`claude-code`, standard, turns) | **8/10** (`147.3 s`, 14) | **9/10** (`102.2 s`, 13) | **3/10** (`118.3 s`, 6) | **0.667** | `367.8 s` | `723k / 19.9k` |
+| **Gemini Neon (High)** (`antigravity-cli-oauth`, `-high`, steps) | **10/10** (`351.6 s`, 25) | **9/10** (`427.1 s`, 24) | **1/10** (`1,106.8 s`, 44) | **0.667** | `1,885.5 s` (`5.1×`) | `7.15M / 142.0k` |
+
+## Quickstart & Local Verification
+
 ```powershell
+# 1. Install Python dependencies (uv)
 uv sync
+
+# 2. Smoke-test headless preview renderer (requires local Blender 4.5)
 uv run python environment/render_preview.py --smoke-test --start 1 --end 3 --make-video --out-dir artifacts/phase1_verify
 uv run python scripts/verify_phase1.py
+
+# 3. Run consistency & Red-Team regression tests (32 tests)
+uv run pytest tests/test_judge_consistency.py -v
+
+# 4. Run static viewer & manifest integrity checks
+uv run python scripts/verify_phase5.py
+
+# 5. Lint all 3 Harbor tasks
+harbor lint tasks/tier1_trigger_discipline tasks/tier2_fire_and_recoil tasks/tier3_empty_reload
 ```
 
-## Docker (na stroji s Docker Engine / WSL2)
+### Docker Preview Smoke Test
+
 ```bash
 docker build -t fps-animbench-env:dev environment
 docker run --rm -v "$(pwd)/artifacts:/workspace/artifacts" fps-animbench-env:dev \
   python3 /workspace/render_preview.py --smoke-test --start 1 --end 3 --make-video --out-dir /workspace/artifacts/docker_verify
 ```
 
-## Research report + WebGL Playtest prohlížeč (`demo_viewer/`)
-Čistě statická aplikace (HTML/CSS/JS + připnutý `three@0.170.0` ES modul importmap), bez build kroku a bez backendu. Nasazuje se na GitHub Pages workflowem `.github/workflows/pages.yml` (v nastavení repa: Pages → Source „GitHub Actions“).
+### Research Report & WebGL Viewer (`demo_viewer/`)
 
-- `index.html` — **Research report** (hero, interaktivní 3D pódium se Summary/Technical verdiktem, leaderboard + SVG grafy, úlohy, metodika, roadmapa). Vše počítané z `data/runs_manifest.json` při načtení stránky.
-- `inspector.html` — plný technický **Compare A vs B** debugger (deep link: `inspector.html?model=<id>&b=<id>&tier=<tier>&mode=compare`).
-- `data/report_config.json` — ručně upravitelná prezentační vrstva bez výsledků: featured cases a výchozí případ, zobrazovaná jména modelů, mapování `provider` → třída důkazu (`pilot-fixture`, `baseline-nop`) a prahy pro lidské verdikty (`verdict_rules`; idle-return se kontroluje jen u cyklických Tier 2/3).
-- Třídy důkazů: *Verified* (reálný agent ohodnocený oficiálním `geometry-grader-v1` (`report_config.json → official_judge_model`), nebo odmítnutý pre-filtrem), *Provisional* (starý heuristický dry-run nebo volitelná VLM vrstva), *Pilot fixture*, *Calibration baseline*. Pořadí (#) dostávají jen *Verified* modely se všemi 3 tiery.
+Pure static HTML/CSS/JS deployed to GitHub Pages via `.github/workflows/pages.yml` (Pages → Source: *GitHub Actions*). All data is computed at page load from `demo_viewer/data/runs_manifest.json` and `demo_viewer/data/report_config.json`.
 
-Lokální spuštění:
 ```powershell
 uv run python -m http.server 8765 --bind 127.0.0.1 --directory demo_viewer
-# report: http://127.0.0.1:8765/   ·   inspektor: http://127.0.0.1:8765/inspector.html
+# Report:    http://127.0.0.1:8765/
+# Inspector: http://127.0.0.1:8765/inspector.html
 ```
 
-Ovládání inspektoru: `1` (Tier 1: Trigger Discipline), `LMB` / `2` (Tier 2: Fire & Recoil), `R` / `3` (Tier 3: Empty Reload), `Space` (Play/Pause), `0.25× / 0.5× / 1×`, přepínač `FPS (cam_fps · 74°)` vs `3D Orbit` a mód `Single` / `Compare A vs B`.
+Controls: `1` (Tier 1: Trigger Discipline), `LMB` / `2` (Tier 2: Fire & Recoil), `R` / `3` (Tier 3: Empty Reload), `Space` (Play/Pause), `0.25× / 0.5× / 1×`, `FPS view` / `3D Orbit`, and `Single` / `Compare A vs B`.
 
-## Hodnocení (verifikátor)
-- Výchozí `harbor run` hodnotí přes `geometry-grader-v1`. Verifikátor má `network_mode = "no-network"` a nepotřebuje žádné klíče.
-- Volitelná VLM vrstva se zapíná jen pro konkrétní job:
-  `harbor run ... --ve VLM_ENABLED=1 --ve GEMINI_API_KEY=<key> --allow-verifier-host generativelanguage.googleapis.com`
-  (výchozí model je `gemini-4-helium`, fallbacky jsou vypnuté; ladicí řetězec zapne `VLM_MODEL_FALLBACKS=debug`).
-- Prah dosednutí ruky v Tier 1 je v `tasks/tier1_trigger_discipline/tests/task_rubric.json → support_grip` a musí odpovídat `demo_viewer/data/report_config.json → verdict_rules.tier1_grip`. Hlídá to `tests/test_judge_consistency.py`.
-- Kolizní pásma jsou ve všech rubrikách (`collision_severity`) a v `report_config.json → verdict_rules.collision_severity`: 0 polygonů = 2 body, lokální dotyk do 30 polygonů (třeba špička prstu na spoušti) = 1 bod bez ohledu na délku, víc = 0. Hrubý průnik (špička aspoň 80 polygonů, nebo víc než 30 % snímků nad 30 polygony) navíc nastaví Contacts = 0, Readability = 0 a Mechanics nejvýš 1, protože ruka uvnitř zbraně má k dílům vzdálenost 0 a kontrola kontaktů by ji jinak uznala.
-- Textové soubory úloh (task.toml, test.sh, rubriky, skripty verifikátoru) se synchronizují bez přestavby scén příkazem `uv run python scripts/build_tasks.py --sync-only`.
+### Syncing Tasks & Exporting Verifier Runs
 
-Přidání nového běhu modelu z Harbor verifikátoru (`summary_cache` nese `judge_mode` / `judge_model` / `judge_locked`, podle kterých report rozliší ověřené a provizorní běhy):
 ```powershell
+# Sync verifier scripts, rubrics, render_preview.py, task.toml & instruction.md without rebuilding .blend files
+uv run python scripts/build_tasks.py --sync-only
+
+# Refresh scene_manifest.json hashes/canonical F1 metadata read-only from untouched .blend files
+uv run python scripts/build_tasks.py --refresh-manifests
+
+# Export a Harbor verifier output directory into demo_viewer/
 uv run python scripts/export_to_viewer.py `
-  --run-dir <cesta_k_harbor_verifier_vystupu> `
+  --run-dir <path_to_harbor_verifier_output> `
   --model-id claude-sonnet-5-5 `
   --model-name "Claude Sonnet 5.5" `
   --provider anthropic `
@@ -69,5 +81,29 @@ uv run python scripts/export_to_viewer.py `
   --overwrite
 ```
 
-## Licence
-100% procedurálně generované nebo CC0 assety (žádné Mixamo ani CC-BY-NC).
+### Optional VLM Diagnostic Layer (Disabled by Default)
+
+The official verifier uses `geometry-grader-v1` offline (`network_mode = "no-network"`). To opt in to the diagnostic VLM layer for a single job (never ranked):
+
+```bash
+harbor run ... --ve VLM_ENABLED=1 --ve GEMINI_API_KEY=<key> --allow-verifier-host generativelanguage.googleapis.com
+```
+
+Default VLM model is `gemini-4-helium` with fallbacks disabled (`VLM_MODEL_FALLBACKS=debug` opts into the fallback chain).
+
+## Repository Layout
+
+- `environment/` — base Docker image (`Blender 4.5.18 LTS`), `render_preview.py`, base `scene.blend` & `scene_manifest.json`
+- `tasks/` — 3 self-contained Harbor tasks (`tier1_trigger_discipline`, `tier2_fire_and_recoil`, `tier3_empty_reload`)
+- `tests/` — canonical `prefilter.py`, `xray_render.py`, `vlm_judge.py`, and `test_judge_consistency.py`
+- `scripts/` — `build_base_scene.py`, `build_tasks.py`, `export_to_viewer.py`, `run_cheat_trials.py`, `verify_phase*.py`
+- `agents/` — local `antigravity-cli-oauth` Harbor agent adapter (`agy_oauth.py`)
+- `demo_viewer/` — static Research Report (`index.html`) + Compare A/B Inspector (`inspector.html`)
+- `docs/METHODOLOGY.md` — full methodology, audit findings, limitations, and v1.0 roadmap
+
+## License
+
+Dual-licensed in [LICENSE](LICENSE):
+
+- **Source code & documentation:** [MIT License](LICENSE)
+- **Procedural 3D assets, rigs, `.blend` scenes & `.glb` fixtures:** **CC0 1.0 Universal (Public Domain Dedication)** (no Mixamo or CC-BY-NC assets)

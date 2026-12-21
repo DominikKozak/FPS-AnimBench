@@ -209,8 +209,12 @@
         <div class="section-head">
           <h2 id="results-title">Results</h2>
           <p>
-            Everything in this section is computed from <code>runs_manifest.json</code> at page load. New runs added with
-            <code>export_to_viewer.py</code> appear here without code changes.
+            Exploratory <code>N=1</code> <strong>(model + harness + effort)</strong> system runs computed from
+            <code>runs_manifest.json</code> — not a controlled apples-to-apples ranking.
+            <code>claude-code</code> (standard effort) totaled <strong>367.8 s</strong> and <strong>723k in / 19.9k out</strong> tokens,
+            while <code>antigravity-cli-oauth</code> (<code>-high</code> effort) totaled <strong>1,885.5 s (5.1×)</strong> and
+            <strong>7.15M in / 142.0k out</strong> tokens. All 6 saved artifacts were uniformly re-evaluated offline by the hardened
+            <code>geometry-grader-v1</code>.
           </p>
         </div>
 
@@ -237,7 +241,7 @@
           <figure class="chart-card">
             <figcaption>
               <span class="chart-title">Where runs end</span>
-              <span class="chart-sub">First hard failure per exported run, all evidence classes.</span>
+              <span class="chart-sub">First hard failure per real-agent run (calibration fixtures excluded).</span>
             </figcaption>
             <div class="chart-host" id="chart-outcomes"></div>
           </figure>
@@ -257,8 +261,8 @@
         <div class="section-head">
           <h2 id="tasks-title">Tasks</h2>
           <p>
-            Three pilot tasks on the same 38-bone first-person rig. The agent edits <code>scene.blend</code> and saves it back;
-            no reference animation is provided.
+            Three pilot tasks on the same 40-bone first-person rig (38 deform bones + 2 static elbow tracking anchors).
+            The agent edits <code>scene.blend</code> and saves it back; no reference animation is provided.
           </p>
         </div>
         <div class="task-grid">
@@ -329,12 +333,12 @@
           <li class="pipe-step">
             <span class="pipe-num num">1</span>
             <h3>Sandboxed agent</h3>
-            <p>Edits <code>scene.blend</code> in headless Blender 4.5 inside a no-network Docker container, with no API keys.</p>
+            <p>Edits <code>scene.blend</code> in headless Blender 4.5 inside a Docker container restricted to allowlisted LLM API/OAuth endpoints ($0 API cost via user subscriptions); the verifier runs separately with <code>network_mode = "no-network"</code> and zero keys.</p>
           </li>
           <li class="pipe-step">
             <span class="pipe-num num">2</span>
             <h3>Deterministic pre-filter</h3>
-            <p>SHA-256 of mesh vertices and skin weights, rig rest pose, frame range, per-frame tampering, minimum motion. Any violation sets the reward to 0.</p>
+            <p>SHA-256 of vertices, skin weights and polygon connectivity, canonical Frame 1 pose, rig rest pose, frame range, per-frame constraint/modifier/shader/camera/driver checks, minimum motion. Any violation sets the reward to 0.</p>
           </li>
           <li class="pipe-step">
             <span class="pipe-num num">3</span>
@@ -367,11 +371,13 @@
           <div>
             <dt>Planned · human A/B arena</dt>
             <dd>
-              Weight, snap and timing (<em>game feel</em>) can't be measured with geometry alone. On Tier 3, both pilot
-              models fail 3D physics — illustrating the <em>conservatism vs. ambition</em> trade-off: Sonnet's higher
-              score (3/10 vs. 1/10) reflects a more conservative trajectory, whereas Gemini Neon attempted a realistic
-              weapon tilt and overhand slide rack with a lower collision peak (171 vs. 210 polys) but paid for it with a
-              90° wrist overbend. v1.0 adds blind side-by-side human ratings built on the inspector's
+              Weight, snap and timing (<em>game feel</em>) can't be measured with geometry alone. As an exploratory
+              <code>N=1</code> pilot observation on Tier 3 (confounded by 6 turns vs. 44 planner steps), both runs clear
+              similar mechanical distances (mag 110.0 vs. 112.9 mm, 0.0 mm off-axis; slide 40.0 vs. 42.0 mm;
+              <code>ChildOf = 1.0</code>) yet fail 3D collisions — illustrating a <em>conservatism vs. ambition</em>
+              contrast: Sonnet's higher score (3/10 vs. 1/10) reflects an upright trajectory (210 max polys, 0 overbend),
+              whereas Gemini Neon canted the weapon for an overhand rack (171 max polys) but broke the wrist limit
+              (peak 92.84° across 13 frames). v1.0 adds blind side-by-side human ratings built on the inspector's
               <a href="./inspector.html?mode=compare">Compare A/B</a> mode.
             </dd>
           </div>
@@ -381,8 +387,8 @@
           <h3>Why it's hard to game</h3>
           <dl class="anticheat-grid">
             <div>
-              <dt>No-network sandbox</dt>
-              <dd>The agent's container has <code>network_mode = "no-network"</code> and no keys. The official verifier is offline too.</dd>
+              <dt>Offline verifier &amp; isolated agent</dt>
+              <dd>The agent container permits only allowlisted LLM API/OAuth egress (user OAuth subscriptions, $0 API). The official verifier runs separately, 100% offline with <code>network_mode = "no-network"</code> and zero keys.</dd>
             </div>
             <div>
               <dt>Integrity hashes</dt>

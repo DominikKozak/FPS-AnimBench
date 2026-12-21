@@ -16,7 +16,7 @@
     "collision_test": {
       "display_name": "Synthetic: severe clipping",
       "short_name": "Clipping",
-      "note": "Hand-built calibration fixture: the left hand slams through the frame and slide (192 colliding polygons). Scored offline by geometry-grader-v1, which caps contacts and readability for severe penetration."
+      "note": "Hand-built calibration fixture: the left hand slams through the frame and slide (192 colliding polygons) with no firing action. Scored offline by geometry-grader-v1 (severe penetration + mechanics=0 caps yield 0/10)."
     },
     "nop_idle": {
       "display_name": "Baseline: no-op",
@@ -26,12 +26,12 @@
     "claude-sonnet-5-5": {
       "display_name": "Claude Sonnet 5.5 · Claude Code",
       "short_name": "Sonnet 5.5",
-      "note": "Real agent: Claude Code CLI on the Claude subscription (OAuth, $0 API). All 3 tiers scored offline by the deterministic geometry-grader-v1."
+      "note": "Exploratory N=1 run: Claude Code CLI (standard effort; steps measured in claude-code turns) on the Claude subscription (OAuth, $0 API). All 3 tiers re-scored offline by the hardened geometry-grader-v1."
     },
     "gemini-4-neon-high": {
       "display_name": "Gemini Neon (High) · Antigravity CLI",
       "short_name": "Gemini Neon",
-      "note": "Real agent: Antigravity CLI via antigravity-cli-oauth (Google AI Pro OAuth, $0 API), model gemini-4-neon-high across all 3 tiers. Scored offline by the deterministic geometry-grader-v1."
+      "note": "Exploratory N=1 run: Antigravity CLI via antigravity-cli-oauth (-high reasoning effort, allowNonWorkspaceAccess=True; steps measured in agy planner steps) on Google AI Pro OAuth ($0 API). All 3 tiers re-scored offline by the hardened geometry-grader-v1."
     }
   },
   "featured_cases": [
