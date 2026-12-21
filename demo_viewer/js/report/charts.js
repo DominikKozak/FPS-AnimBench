@@ -183,19 +183,22 @@ export function renderSlopeLegend(container, rows, showCalibration) {
 
 const OUTCOMES = [
   { id: "prefilter", label: "Rejected before judging", tone: "critical" },
-  { id: "collision", label: "Hand–weapon collision", tone: "fail" },
+  { id: "collision", label: "Heavy/severe collision", tone: "fail" },
   { id: "telekinesis", label: "Parts move without contact", tone: "warn" },
+  { id: "incomplete", label: "Incomplete grip or mechanics", tone: "warn" },
   { id: "clean", label: "Judged, no hard failure", tone: "pass" },
 ];
 
-export function renderOutcomes(container, rows, tiers) {
+export function renderOutcomes(container, rows, tiers, config) {
   clear(container);
+  const hasRealRuns = rows.some((r) => r.evidence === "verified" || r.evidence === "provisional");
+  const visibleRows = hasRealRuns ? rows.filter((r) => r.evidence === "verified" || r.evidence === "provisional") : rows;
   const buckets = new Map(OUTCOMES.map((o) => [o.id, []]));
-  for (const row of rows) {
+  for (const row of visibleRows) {
     for (const t of tiers) {
       const c = row.cells[t.id];
       if (!c) continue;
-      buckets.get(runOutcome(c)).push(`${row.shortName} · T${tiers.indexOf(t) + 1}`);
+      buckets.get(runOutcome(c, config)).push(`${row.shortName} · T${tiers.indexOf(t) + 1}`);
     }
   }
   const max = Math.max(1, ...[...buckets.values()].map((b) => b.length));

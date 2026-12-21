@@ -1,27 +1,13 @@
 {
   "schema": "fps_animbench_telemetry_v1",
-  "blender_version": "4.5.18 LTS",
+  "blender_version": "4.5.10 LTS",
   "scene": {
     "frame_start": 1,
     "frame_end": 60,
     "frame_count": 60,
     "fps": 30
   },
-  "glb": {
-    "file": "animation.glb",
-    "size_bytes": 376264,
-    "export_sec": 0.3231,
-    "exported_objects": [
-      "FPS_Rig",
-      "mesh_wpn_frame",
-      "mesh_wpn_slide",
-      "mesh_wpn_mag",
-      "mesh_wpn_trigger",
-      "mesh_hand_R",
-      "mesh_hand_L",
-      "cam_fps"
-    ]
-  },
+  "glb": null,
   "summary": {
     "frames_with_collisions": 56,
     "max_colliding_polygons": 210,
@@ -35,6 +21,7 @@
     "max_mag_off_axis_m": 0.0,
     "max_trigger_pull_deg": 0.0,
     "max_abs_recoil_pitch_deg": 0.0,
+    "max_pos_recoil_pitch_deg": 0.0,
     "min_index_to_trigger_m": 0.0421,
     "min_left_hand_to_grip_m": 0.01054,
     "start_left_hand_to_grip_m": 0.05564,
@@ -43,7 +30,20 @@
     "min_left_hand_to_slide_grab_m": 0.0,
     "idle_return_max_pos_err_m": 0.0,
     "idle_return_max_rot_err_deg": 0.0,
+    "idle_return_ref": "canonical_f1",
     "idle_return_by_bone": {
+      "hand_ik.L": {
+        "pos_err_m": 0.0,
+        "rot_err_deg": 0.0
+      },
+      "hand_ik.R": {
+        "pos_err_m": 0.0,
+        "rot_err_deg": 0.0
+      },
+      "wpn_mag": {
+        "pos_err_m": 0.0,
+        "rot_err_deg": 0.0
+      },
       "wpn_root": {
         "pos_err_m": 0.0,
         "rot_err_deg": 0.0
@@ -52,19 +52,7 @@
         "pos_err_m": 0.0,
         "rot_err_deg": 0.0
       },
-      "wpn_mag": {
-        "pos_err_m": 0.0,
-        "rot_err_deg": 0.0
-      },
       "wpn_trigger": {
-        "pos_err_m": 0.0,
-        "rot_err_deg": 0.0
-      },
-      "hand_ik.L": {
-        "pos_err_m": 0.0,
-        "rot_err_deg": 0.0
-      },
-      "hand_ik.R": {
         "pos_err_m": 0.0,
         "rot_err_deg": 0.0
       }
@@ -83,249 +71,48 @@
       50,
       60
     ],
-    "clip_frames": [
-      1,
-      3,
-      5,
-      7,
-      9,
-      11,
-      13,
-      15,
-      17,
-      19,
-      21,
-      23,
-      25,
-      27,
-      29,
-      31,
-      33,
-      35,
-      37,
-      39,
-      41,
-      43,
-      45,
-      47,
-      49,
-      51,
-      53,
-      55,
-      57,
-      59,
-      60
-    ],
-    "total_render_sec": 212.8086,
+    "clip_frames": [],
+    "total_render_sec": 7.4412,
     "raw_frames": {
       "1": {
         "fps_file": "frame_0001_xray_fps.png",
         "side_file": "frame_0001_xray_side.png",
-        "render_sec": 6.2039,
+        "render_sec": 1.2018,
         "sbs_file": "frame_0001_xray_sbs.png"
-      },
-      "3": {
-        "fps_file": "frame_0003_xray_fps.png",
-        "side_file": "frame_0003_xray_side.png",
-        "render_sec": 5.9874,
-        "sbs_file": "frame_0003_xray_sbs.png"
-      },
-      "5": {
-        "fps_file": "frame_0005_xray_fps.png",
-        "side_file": "frame_0005_xray_side.png",
-        "render_sec": 6.2152,
-        "sbs_file": "frame_0005_xray_sbs.png"
-      },
-      "7": {
-        "fps_file": "frame_0007_xray_fps.png",
-        "side_file": "frame_0007_xray_side.png",
-        "render_sec": 6.3892,
-        "sbs_file": "frame_0007_xray_sbs.png"
-      },
-      "9": {
-        "fps_file": "frame_0009_xray_fps.png",
-        "side_file": "frame_0009_xray_side.png",
-        "render_sec": 6.3004,
-        "sbs_file": "frame_0009_xray_sbs.png"
-      },
-      "11": {
-        "fps_file": "frame_0011_xray_fps.png",
-        "side_file": "frame_0011_xray_side.png",
-        "render_sec": 6.3009,
-        "sbs_file": "frame_0011_xray_sbs.png"
       },
       "13": {
         "fps_file": "frame_0013_xray_fps.png",
         "side_file": "frame_0013_xray_side.png",
-        "render_sec": 6.2993,
+        "render_sec": 1.304,
         "sbs_file": "frame_0013_xray_sbs.png"
-      },
-      "15": {
-        "fps_file": "frame_0015_xray_fps.png",
-        "side_file": "frame_0015_xray_side.png",
-        "render_sec": 6.301,
-        "sbs_file": "frame_0015_xray_sbs.png"
-      },
-      "17": {
-        "fps_file": "frame_0017_xray_fps.png",
-        "side_file": "frame_0017_xray_side.png",
-        "render_sec": 6.3893,
-        "sbs_file": "frame_0017_xray_sbs.png"
-      },
-      "19": {
-        "fps_file": "frame_0019_xray_fps.png",
-        "side_file": "frame_0019_xray_side.png",
-        "render_sec": 6.2822,
-        "sbs_file": "frame_0019_xray_sbs.png"
-      },
-      "21": {
-        "fps_file": "frame_0021_xray_fps.png",
-        "side_file": "frame_0021_xray_side.png",
-        "render_sec": 6.1195,
-        "sbs_file": "frame_0021_xray_sbs.png"
       },
       "22": {
         "fps_file": "frame_0022_xray_fps.png",
         "side_file": "frame_0022_xray_side.png",
-        "render_sec": 6.1915,
+        "render_sec": 1.2036,
         "sbs_file": "frame_0022_xray_sbs.png"
-      },
-      "23": {
-        "fps_file": "frame_0023_xray_fps.png",
-        "side_file": "frame_0023_xray_side.png",
-        "render_sec": 6.1054,
-        "sbs_file": "frame_0023_xray_sbs.png"
-      },
-      "25": {
-        "fps_file": "frame_0025_xray_fps.png",
-        "side_file": "frame_0025_xray_side.png",
-        "render_sec": 6.1961,
-        "sbs_file": "frame_0025_xray_sbs.png"
-      },
-      "27": {
-        "fps_file": "frame_0027_xray_fps.png",
-        "side_file": "frame_0027_xray_side.png",
-        "render_sec": 6.1914,
-        "sbs_file": "frame_0027_xray_sbs.png"
-      },
-      "29": {
-        "fps_file": "frame_0029_xray_fps.png",
-        "side_file": "frame_0029_xray_side.png",
-        "render_sec": 6.1049,
-        "sbs_file": "frame_0029_xray_sbs.png"
-      },
-      "31": {
-        "fps_file": "frame_0031_xray_fps.png",
-        "side_file": "frame_0031_xray_side.png",
-        "render_sec": 6.2026,
-        "sbs_file": "frame_0031_xray_sbs.png"
-      },
-      "33": {
-        "fps_file": "frame_0033_xray_fps.png",
-        "side_file": "frame_0033_xray_side.png",
-        "render_sec": 6.2176,
-        "sbs_file": "frame_0033_xray_sbs.png"
-      },
-      "35": {
-        "fps_file": "frame_0035_xray_fps.png",
-        "side_file": "frame_0035_xray_side.png",
-        "render_sec": 6.2988,
-        "sbs_file": "frame_0035_xray_sbs.png"
-      },
-      "37": {
-        "fps_file": "frame_0037_xray_fps.png",
-        "side_file": "frame_0037_xray_side.png",
-        "render_sec": 6.3932,
-        "sbs_file": "frame_0037_xray_sbs.png"
-      },
-      "39": {
-        "fps_file": "frame_0039_xray_fps.png",
-        "side_file": "frame_0039_xray_side.png",
-        "render_sec": 6.5019,
-        "sbs_file": "frame_0039_xray_sbs.png"
-      },
-      "41": {
-        "fps_file": "frame_0041_xray_fps.png",
-        "side_file": "frame_0041_xray_side.png",
-        "render_sec": 6.3915,
-        "sbs_file": "frame_0041_xray_sbs.png"
-      },
-      "43": {
-        "fps_file": "frame_0043_xray_fps.png",
-        "side_file": "frame_0043_xray_side.png",
-        "render_sec": 6.3948,
-        "sbs_file": "frame_0043_xray_sbs.png"
       },
       "44": {
         "fps_file": "frame_0044_xray_fps.png",
         "side_file": "frame_0044_xray_side.png",
-        "render_sec": 6.3134,
+        "render_sec": 1.3115,
         "sbs_file": "frame_0044_xray_sbs.png"
-      },
-      "45": {
-        "fps_file": "frame_0045_xray_fps.png",
-        "side_file": "frame_0045_xray_side.png",
-        "render_sec": 6.3909,
-        "sbs_file": "frame_0045_xray_sbs.png"
-      },
-      "47": {
-        "fps_file": "frame_0047_xray_fps.png",
-        "side_file": "frame_0047_xray_side.png",
-        "render_sec": 6.394,
-        "sbs_file": "frame_0047_xray_sbs.png"
-      },
-      "49": {
-        "fps_file": "frame_0049_xray_fps.png",
-        "side_file": "frame_0049_xray_side.png",
-        "render_sec": 6.4059,
-        "sbs_file": "frame_0049_xray_sbs.png"
       },
       "50": {
         "fps_file": "frame_0050_xray_fps.png",
         "side_file": "frame_0050_xray_side.png",
-        "render_sec": 6.407,
+        "render_sec": 1.2434,
         "sbs_file": "frame_0050_xray_sbs.png"
-      },
-      "51": {
-        "fps_file": "frame_0051_xray_fps.png",
-        "side_file": "frame_0051_xray_side.png",
-        "render_sec": 6.3807,
-        "sbs_file": "frame_0051_xray_sbs.png"
-      },
-      "53": {
-        "fps_file": "frame_0053_xray_fps.png",
-        "side_file": "frame_0053_xray_side.png",
-        "render_sec": 6.3018,
-        "sbs_file": "frame_0053_xray_sbs.png"
-      },
-      "55": {
-        "fps_file": "frame_0055_xray_fps.png",
-        "side_file": "frame_0055_xray_side.png",
-        "render_sec": 6.2007,
-        "sbs_file": "frame_0055_xray_sbs.png"
-      },
-      "57": {
-        "fps_file": "frame_0057_xray_fps.png",
-        "side_file": "frame_0057_xray_side.png",
-        "render_sec": 6.0937,
-        "sbs_file": "frame_0057_xray_sbs.png"
-      },
-      "59": {
-        "fps_file": "frame_0059_xray_fps.png",
-        "side_file": "frame_0059_xray_side.png",
-        "render_sec": 5.8985,
-        "sbs_file": "frame_0059_xray_sbs.png"
       },
       "60": {
         "fps_file": "frame_0060_xray_fps.png",
         "side_file": "frame_0060_xray_side.png",
-        "render_sec": 5.8944,
+        "render_sec": 1.1577,
         "sbs_file": "frame_0060_xray_sbs.png"
       }
     },
     "outputs": {
-      "contact_sheet": "xray_contact_sheet.png",
-      "clip": "xray_clip.mp4"
+      "contact_sheet": "xray_contact_sheet.png"
     }
   },
   "frames": [
@@ -1148,15 +935,15 @@
     {
       "frame": 21,
       "collisions": {
-        "total_overlap_pairs": 68,
-        "hand_weapon_overlap_pairs": 68,
+        "total_overlap_pairs": 69,
+        "hand_weapon_overlap_pairs": 69,
         "total_colliding_polygons": 43,
         "by_mesh_poly_count": {
           "mesh_wpn_mag": 18,
           "mesh_hand_L": 25
         },
         "nonzero_pairs": {
-          "mesh_wpn_mag__mesh_hand_L": 68
+          "mesh_wpn_mag__mesh_hand_L": 69
         }
       },
       "anatomy": {
@@ -1187,15 +974,15 @@
     {
       "frame": 22,
       "collisions": {
-        "total_overlap_pairs": 69,
-        "hand_weapon_overlap_pairs": 69,
+        "total_overlap_pairs": 68,
+        "hand_weapon_overlap_pairs": 68,
         "total_colliding_polygons": 43,
         "by_mesh_poly_count": {
           "mesh_wpn_mag": 18,
           "mesh_hand_L": 25
         },
         "nonzero_pairs": {
-          "mesh_wpn_mag__mesh_hand_L": 69
+          "mesh_wpn_mag__mesh_hand_L": 68
         }
       },
       "anatomy": {
@@ -1226,15 +1013,15 @@
     {
       "frame": 23,
       "collisions": {
-        "total_overlap_pairs": 69,
-        "hand_weapon_overlap_pairs": 69,
+        "total_overlap_pairs": 68,
+        "hand_weapon_overlap_pairs": 68,
         "total_colliding_polygons": 43,
         "by_mesh_poly_count": {
           "mesh_wpn_mag": 18,
           "mesh_hand_L": 25
         },
         "nonzero_pairs": {
-          "mesh_wpn_mag__mesh_hand_L": 69
+          "mesh_wpn_mag__mesh_hand_L": 68
         }
       },
       "anatomy": {
@@ -1265,15 +1052,15 @@
     {
       "frame": 24,
       "collisions": {
-        "total_overlap_pairs": 69,
-        "hand_weapon_overlap_pairs": 69,
+        "total_overlap_pairs": 68,
+        "hand_weapon_overlap_pairs": 68,
         "total_colliding_polygons": 43,
         "by_mesh_poly_count": {
           "mesh_wpn_mag": 18,
           "mesh_hand_L": 25
         },
         "nonzero_pairs": {
-          "mesh_wpn_mag__mesh_hand_L": 69
+          "mesh_wpn_mag__mesh_hand_L": 68
         }
       },
       "anatomy": {
@@ -1304,15 +1091,15 @@
     {
       "frame": 25,
       "collisions": {
-        "total_overlap_pairs": 69,
-        "hand_weapon_overlap_pairs": 69,
+        "total_overlap_pairs": 68,
+        "hand_weapon_overlap_pairs": 68,
         "total_colliding_polygons": 43,
         "by_mesh_poly_count": {
           "mesh_wpn_mag": 18,
           "mesh_hand_L": 25
         },
         "nonzero_pairs": {
-          "mesh_wpn_mag__mesh_hand_L": 69
+          "mesh_wpn_mag__mesh_hand_L": 68
         }
       },
       "anatomy": {
@@ -1343,15 +1130,15 @@
     {
       "frame": 26,
       "collisions": {
-        "total_overlap_pairs": 69,
-        "hand_weapon_overlap_pairs": 69,
+        "total_overlap_pairs": 68,
+        "hand_weapon_overlap_pairs": 68,
         "total_colliding_polygons": 43,
         "by_mesh_poly_count": {
           "mesh_wpn_mag": 18,
           "mesh_hand_L": 25
         },
         "nonzero_pairs": {
-          "mesh_wpn_mag__mesh_hand_L": 69
+          "mesh_wpn_mag__mesh_hand_L": 68
         }
       },
       "anatomy": {
@@ -1382,15 +1169,15 @@
     {
       "frame": 27,
       "collisions": {
-        "total_overlap_pairs": 69,
-        "hand_weapon_overlap_pairs": 69,
+        "total_overlap_pairs": 68,
+        "hand_weapon_overlap_pairs": 68,
         "total_colliding_polygons": 43,
         "by_mesh_poly_count": {
           "mesh_wpn_mag": 18,
           "mesh_hand_L": 25
         },
         "nonzero_pairs": {
-          "mesh_wpn_mag__mesh_hand_L": 69
+          "mesh_wpn_mag__mesh_hand_L": 68
         }
       },
       "anatomy": {
@@ -1421,15 +1208,15 @@
     {
       "frame": 28,
       "collisions": {
-        "total_overlap_pairs": 69,
-        "hand_weapon_overlap_pairs": 69,
+        "total_overlap_pairs": 68,
+        "hand_weapon_overlap_pairs": 68,
         "total_colliding_polygons": 43,
         "by_mesh_poly_count": {
           "mesh_wpn_mag": 18,
           "mesh_hand_L": 25
         },
         "nonzero_pairs": {
-          "mesh_wpn_mag__mesh_hand_L": 69
+          "mesh_wpn_mag__mesh_hand_L": 68
         }
       },
       "anatomy": {
@@ -1460,15 +1247,15 @@
     {
       "frame": 29,
       "collisions": {
-        "total_overlap_pairs": 69,
-        "hand_weapon_overlap_pairs": 69,
+        "total_overlap_pairs": 68,
+        "hand_weapon_overlap_pairs": 68,
         "total_colliding_polygons": 43,
         "by_mesh_poly_count": {
           "mesh_wpn_mag": 18,
           "mesh_hand_L": 25
         },
         "nonzero_pairs": {
-          "mesh_wpn_mag__mesh_hand_L": 69
+          "mesh_wpn_mag__mesh_hand_L": 68
         }
       },
       "anatomy": {
@@ -1538,15 +1325,15 @@
     {
       "frame": 31,
       "collisions": {
-        "total_overlap_pairs": 70,
-        "hand_weapon_overlap_pairs": 70,
+        "total_overlap_pairs": 68,
+        "hand_weapon_overlap_pairs": 68,
         "total_colliding_polygons": 43,
         "by_mesh_poly_count": {
           "mesh_wpn_mag": 18,
           "mesh_hand_L": 25
         },
         "nonzero_pairs": {
-          "mesh_wpn_mag__mesh_hand_L": 70
+          "mesh_wpn_mag__mesh_hand_L": 68
         }
       },
       "anatomy": {
@@ -1616,15 +1403,15 @@
     {
       "frame": 33,
       "collisions": {
-        "total_overlap_pairs": 69,
-        "hand_weapon_overlap_pairs": 69,
+        "total_overlap_pairs": 68,
+        "hand_weapon_overlap_pairs": 68,
         "total_colliding_polygons": 43,
         "by_mesh_poly_count": {
           "mesh_wpn_mag": 18,
           "mesh_hand_L": 25
         },
         "nonzero_pairs": {
-          "mesh_wpn_mag__mesh_hand_L": 69
+          "mesh_wpn_mag__mesh_hand_L": 68
         }
       },
       "anatomy": {

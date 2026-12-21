@@ -137,7 +137,7 @@ function renderCharts() {
     showCalibration: state.showCalibration,
     onSelect: selectRun,
   });
-  renderOutcomes($("chart-outcomes"), leaderboard.rows, leaderboard.tiers);
+  renderOutcomes($("chart-outcomes"), leaderboard.rows, leaderboard.tiers, state.config);
 }
 
 function wireCharts() {

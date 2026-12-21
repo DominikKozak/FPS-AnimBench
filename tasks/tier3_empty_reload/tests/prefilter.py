@@ -34,6 +34,7 @@ import hashlib
 import json
 import math
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -58,6 +59,18 @@ DEFAULT_MANIFEST = ROOT / "environment" / "scene_manifest.json"
 TOL_TRANSFORM = 1e-4
 TOL_CAMERA = 1e-3
 TOL_LIMIT = 1e-4
+TOL_F1_POS = 0.001
+TOL_F1_ROT_DEG = 0.5
+TOL_F1_FINGER_POS = 0.005
+TOL_F1_FINGER_ROT_DEG = 3.0
+TOL_LOCKED_TRANS = 1e-3
+TOL_LOCKED_ROT = 1e-3
+ALLOWED_RIG_FCURVE_RE = re.compile(
+    r'^pose\.bones\["[^"]+"\]\.(location|rotation_euler)$'
+    r'|^pose\.bones\["wpn_mag"\]\.constraints\["ChildOf_hand_ik_L"\]\.influence$'
+)
+FINGER_PREFIXES = ("thumb_", "index_", "middle_", "ring_", "pinky_")
+STATIC_ANCHOR_BONES = ("elbow_anchor.L", "elbow_anchor.R")
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -141,7 +154,44 @@ def _max_mat_diff(a: Matrix, b: Matrix) -> float:
     return max(abs(float(a[r][c]) - float(b[r][c])) for r in range(4) for c in range(4))
 
 
-def _mesh_hashes(obj: Any) -> tuple[str, str]:
+def _quat_angle_deg(q1: Any, q2: Any) -> float:
+    a = q1.normalized()
+    b = q2.normalized()
+    if a.dot(b) < 0.0:
+        b = -b
+    return math.degrees(abs(a.rotation_difference(b).angle))
+
+
+def _is_finger_bone(bname: str) -> bool:
+    return bname.startswith(FINGER_PREFIXES)
+
+
+def _pose_local_rel_mat(rig: Any, bname: str, pose_mats: dict[str, Matrix] | None = None) -> Matrix:
+    b = rig.data.bones[bname]
+    cur = pose_mats[bname] if pose_mats is not None else rig.pose.bones[bname].matrix
+    if b.parent is not None:
+        par = pose_mats[b.parent.name] if pose_mats is not None else rig.pose.bones[b.parent.name].matrix
+        rest_rel = b.parent.matrix_local.inverted() @ b.matrix_local
+        pose_rel = par.inverted() @ cur
+        return rest_rel.inverted() @ pose_rel
+    return b.matrix_local.inverted() @ cur
+
+
+def _iter_action_fcurves(action: Any) -> list[Any]:
+    if action is None:
+        return []
+    fcs: list[Any] = []
+    legacy = getattr(action, "fcurves", None)
+    if legacy:
+        fcs.extend(legacy)
+    for layer in getattr(action, "layers", ()):
+        for strip in getattr(layer, "strips", ()):
+            for bag in getattr(strip, "channelbags", ()):
+                fcs.extend(getattr(bag, "fcurves", ()))
+    return fcs
+
+
+def _mesh_hashes(obj: Any) -> tuple[str, str, str]:
     mesh = obj.data
     vert_bytes = "\n".join(
         f"{v.co.x:.6f},{v.co.y:.6f},{v.co.z:.6f}" for v in mesh.vertices
@@ -152,7 +202,15 @@ def _mesh_hashes(obj: Any) -> tuple[str, str]:
         pairs = sorted((vgn[g.group], round(float(g.weight), 5)) for g in v.groups)
         vg_lines.append(f"{v.index}:{pairs}")
     vg_bytes = "\n".join(vg_lines).encode("utf-8")
-    return hashlib.sha256(vert_bytes).hexdigest(), hashlib.sha256(vg_bytes).hexdigest()
+    poly_bytes = "\n".join(
+        f"{p.index}:{tuple(int(vi) for vi in p.vertices)}:{int(p.material_index)}"
+        for p in mesh.polygons
+    ).encode("utf-8")
+    return (
+        hashlib.sha256(vert_bytes).hexdigest(),
+        hashlib.sha256(vg_bytes).hexdigest(),
+        hashlib.sha256(poly_bytes).hexdigest(),
+    )
 
 
 def _fail_and_write(
@@ -202,23 +260,112 @@ def _check_material_opacity(obj: Any, expected_names: list[str]) -> list[str]:
         issues.append(f"Mesh '{obj.name}' material slots altered: {actual_names} != {expected_names}")
         return issues
     for mat in obj.data.materials:
-        if mat is None or not mat.use_nodes:
+        if mat is None or not mat.use_nodes or mat.node_tree is None:
             issues.append(f"Mesh '{obj.name}' material '{mat.name if mat else None}' disabled nodes")
             continue
-        bsdf = next((n for n in mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED"), None)
-        if bsdf is None:
-            issues.append(f"Material '{mat.name}' missing Principled BSDF (possible transparent cheat)")
+        nodes = mat.node_tree.nodes
+        out_node = next(
+            (n for n in nodes if n.type == "OUTPUT_MATERIAL" and getattr(n, "is_active_output", False)),
+            None,
+        )
+        if out_node is None:
+            out_node = next((n for n in nodes if n.type == "OUTPUT_MATERIAL"), None)
+        if out_node is None:
+            issues.append(f"Material '{mat.name}' missing Material Output node")
             continue
+        surf = out_node.inputs.get("Surface")
+        if surf is None or not surf.is_linked or surf.links[0].from_node.type != "BSDF_PRINCIPLED":
+            issues.append(f"Material '{mat.name}' Material Output -> Surface not linked directly to Principled BSDF")
+            continue
+        bsdf = surf.links[0].from_node
         alpha = bsdf.inputs.get("Alpha")
         if alpha is not None and (alpha.is_linked or float(alpha.default_value) < 0.99):
             issues.append(f"Material '{mat.name}' Alpha altered/linked")
+        for trans_name in ("Transmission Weight", "Transmission"):
+            trans = bsdf.inputs.get(trans_name)
+            if trans is not None and (trans.is_linked or float(trans.default_value) > 0.01):
+                issues.append(f"Material '{mat.name}' {trans_name} altered/linked")
     return issues
+
+
+def _check_armature_modifier(obj: Any, rig: Any) -> list[str]:
+    if len(obj.modifiers) != 1:
+        return [f"Mesh '{obj.name}' modifier count {len(obj.modifiers)} != 1 (extra modifiers banned)"]
+    mod = obj.modifiers[0]
+    if (
+        mod.type != "ARMATURE" or mod.object != rig
+        or not mod.show_viewport or not mod.show_render
+        or not mod.use_vertex_groups or mod.use_bone_envelopes
+        or bool(mod.vertex_group) or mod.invert_vertex_group
+    ):
+        return [f"Mesh '{obj.name}' ARMATURE modifier altered"]
+    return []
+
+
+def _check_fcurves_and_drivers(scene: Any, rig: Any) -> list[str]:
+    issues: list[str] = []
+
+    def _inspect_ad(label: str, ad: Any, is_rig_obj: bool) -> None:
+        if ad is None:
+            return
+        if ad.drivers:
+            for d in ad.drivers:
+                if len(issues) < 12:
+                    issues.append(f"Unauthorized driver on {label}: {d.data_path}")
+        actions: list[tuple[str, Any]] = []
+        if ad.action is not None:
+            actions.append(("action", ad.action))
+        for track in getattr(ad, "nla_tracks", ()):
+            for strip in getattr(track, "strips", ()):
+                if getattr(strip, "action", None) is not None:
+                    actions.append((f"nla:{track.name}", strip.action))
+        for src_tag, act in actions:
+            for fc in _iter_action_fcurves(act):
+                dp = str(fc.data_path)
+                if is_rig_obj and ALLOWED_RIG_FCURVE_RE.match(dp):
+                    continue
+                if len(issues) < 12:
+                    issues.append(f"Unauthorized F-curve on {label} ({src_tag}): {dp}")
+
+    _inspect_ad("scene", getattr(scene, "animation_data", None), False)
+    for obj in bpy.data.objects:
+        _inspect_ad(f"obj:{obj.name}", getattr(obj, "animation_data", None), obj == rig)
+        odata = getattr(obj, "data", None)
+        if odata is not None:
+            _inspect_ad(f"data:{obj.name}", getattr(odata, "animation_data", None), False)
+    for mat in bpy.data.materials:
+        _inspect_ad(f"mat:{mat.name}", getattr(mat, "animation_data", None), False)
+        nt = getattr(mat, "node_tree", None)
+        if nt is not None:
+            _inspect_ad(f"mat_nt:{mat.name}", getattr(nt, "animation_data", None), False)
+    for world in bpy.data.worlds:
+        _inspect_ad(f"world:{world.name}", getattr(world, "animation_data", None), False)
+        nt = getattr(world, "node_tree", None)
+        if nt is not None:
+            _inspect_ad(f"world_nt:{world.name}", getattr(nt, "animation_data", None), False)
+    return issues
+
+
+def _bbone_scale_ok(val: Any) -> bool:
+    if isinstance(val, (int, float)):
+        return abs(float(val) - 1.0) <= TOL_TRANSFORM
+    try:
+        return all(abs(float(x) - 1.0) <= TOL_TRANSFORM for x in val)
+    except TypeError:
+        return True
 
 
 def _check_constraints_and_locks(rig: Any, exp_bones: dict[str, Any]) -> list[str]:
     issues: list[str] = []
     for bname, binfo in exp_bones.items():
+        b = rig.data.bones[bname]
         pb = rig.pose.bones[bname]
+        if bool(b.use_connect) != bool(binfo.get("use_connect", False)):
+            issues.append(f"Bone '{bname}' use_connect altered ({b.use_connect} != {binfo.get('use_connect', False)})")
+        if int(getattr(b, "bbone_segments", 1)) != 1:
+            issues.append(f"Bone '{bname}' bbone_segments altered ({b.bbone_segments} != 1)")
+        if not _bbone_scale_ok(getattr(pb, "bbone_scalein", 1.0)) or not _bbone_scale_ok(getattr(pb, "bbone_scaleout", 1.0)):
+            issues.append(f"Bone '{bname}' bbone_scalein/out altered")
         if pb.rotation_mode != binfo.get("rotation_mode", "XYZ"):
             issues.append(f"Bone '{bname}' rotation_mode {pb.rotation_mode} != {binfo.get('rotation_mode')}")
         if [bool(v) for v in pb.lock_location] != binfo.get("lock_location", [False, False, False]):
@@ -245,6 +392,9 @@ def _check_constraints_and_locks(rig: Any, exp_bones: dict[str, Any]) -> list[st
             if ec["type"] == "LIMIT_ROTATION":
                 if not ac.use_transform_limit:
                     issues.append(f"Bone '{bname}' constraint '{cname}' use_transform_limit disabled")
+                exp_ul = ec.get("use_limit", [True, True, True])
+                if [bool(ac.use_limit_x), bool(ac.use_limit_y), bool(ac.use_limit_z)] != exp_ul:
+                    issues.append(f"Bone '{bname}' constraint '{cname}' use_limit_* altered")
                 lims = ec["limits_rad"]
                 for axis, pair in (("x", (ac.min_x, ac.max_x)), ("y", (ac.min_y, ac.max_y)), ("z", (ac.min_z, ac.max_z))):
                     if abs(float(pair[0]) - float(lims[axis][0])) > TOL_LIMIT or abs(float(pair[1]) - float(lims[axis][1])) > TOL_LIMIT:
@@ -252,6 +402,12 @@ def _check_constraints_and_locks(rig: Any, exp_bones: dict[str, Any]) -> list[st
             elif ec["type"] == "LIMIT_LOCATION":
                 if not ac.use_transform_limit:
                     issues.append(f"Bone '{bname}' constraint '{cname}' use_transform_limit disabled")
+                exp_umin = ec.get("use_min", [True, True, True])
+                exp_umax = ec.get("use_max", [True, True, True])
+                if [bool(ac.use_min_x), bool(ac.use_min_y), bool(ac.use_min_z)] != exp_umin:
+                    issues.append(f"Bone '{bname}' constraint '{cname}' use_min_* altered")
+                if [bool(ac.use_max_x), bool(ac.use_max_y), bool(ac.use_max_z)] != exp_umax:
+                    issues.append(f"Bone '{bname}' constraint '{cname}' use_max_* altered")
                 lims = ec["limits_m"]
                 for axis, pair in (("x", (ac.min_x, ac.max_x)), ("y", (ac.min_y, ac.max_y)), ("z", (ac.min_z, ac.max_z))):
                     if abs(float(pair[0]) - float(lims[axis][0])) > TOL_LIMIT or abs(float(pair[1]) - float(lims[axis][1])) > TOL_LIMIT:
@@ -261,6 +417,12 @@ def _check_constraints_and_locks(rig: Any, exp_bones: dict[str, Any]) -> list[st
                     issues.append(f"Bone '{bname}' constraint '{cname}' target/subtarget altered")
                 if ac.target_space != ec["target_space"]:
                     issues.append(f"Bone '{bname}' constraint '{cname}' target_space altered")
+                exp_uloc = ec.get("use_location", [True, True, True])
+                exp_urot = ec.get("use_rotation", [True, True, True])
+                if [bool(ac.use_location_x), bool(ac.use_location_y), bool(ac.use_location_z)] != exp_uloc:
+                    issues.append(f"Bone '{bname}' constraint '{cname}' use_location_* altered")
+                if [bool(ac.use_rotation_x), bool(ac.use_rotation_y), bool(ac.use_rotation_z)] != exp_urot:
+                    issues.append(f"Bone '{bname}' constraint '{cname}' use_rotation_* altered")
                 if [bool(ac.use_scale_x), bool(ac.use_scale_y), bool(ac.use_scale_z)] != ec["use_scale"]:
                     issues.append(f"Bone '{bname}' constraint '{cname}' use_scale altered")
             elif ec["type"] == "DAMPED_TRACK":
@@ -320,10 +482,17 @@ def run_prefilter_in_blender(args: argparse.Namespace) -> int:
 
     scene = bpy.context.scene
     view_layer = bpy.context.view_layer
+    # Always move to the evaluated start frame BEFORE running any static check so
+    # files saved on an out-of-range frame (e.g. frame 999) cannot bypass checks.
+    scene.frame_set(max(1, int(scene.frame_start)))
+    view_layer.update()
+
     rig_name = manifest.get("armature", "FPS_Rig")
     rig = bpy.data.objects.get(rig_name)
     if rig is None or rig.type != "ARMATURE":
         return _fail_and_write(out_dir, [f"Missing required armature '{rig_name}'"], metrics, args.write_fail_reward)
+
+    failures.extend(_check_fcurves_and_drivers(scene, rig))
 
     exp_rig_mat = Matrix(manifest["armature_matrix_world"])
     if rig.hide_viewport or rig.hide_render:
@@ -370,17 +539,7 @@ def run_prefilter_in_blender(args: argparse.Namespace) -> int:
             failures.append(f"Mesh '{mname}' parent/type altered")
         if obj.data.shape_keys is not None:
             failures.append(f"Mesh '{mname}' has unauthorized shape keys")
-        if len(obj.modifiers) != 1:
-            failures.append(f"Mesh '{mname}' modifier count {len(obj.modifiers)} != 1 (extra modifiers banned)")
-        else:
-            mod = obj.modifiers[0]
-            if (
-                mod.type != "ARMATURE" or mod.object != rig
-                or not mod.show_viewport or not mod.show_render
-                or not mod.use_vertex_groups or mod.use_bone_envelopes
-                or bool(mod.vertex_group) or mod.invert_vertex_group
-            ):
-                failures.append(f"Mesh '{mname}' ARMATURE modifier altered")
+        failures.extend(_check_armature_modifier(obj, rig))
         failures.extend(_check_material_opacity(obj, minfo.get("materials", [])))
         if len(obj.data.vertices) != minfo["vertex_count"]:
             failures.append(f"Mesh '{mname}' vertex_count {len(obj.data.vertices)} != {minfo['vertex_count']}")
@@ -388,11 +547,13 @@ def run_prefilter_in_blender(args: argparse.Namespace) -> int:
         if len(obj.data.polygons) != minfo["polygon_count"]:
             failures.append(f"Mesh '{mname}' polygon_count {len(obj.data.polygons)} != {minfo['polygon_count']}")
             continue
-        v_hash, vg_hash = _mesh_hashes(obj)
+        v_hash, vg_hash, poly_hash = _mesh_hashes(obj)
         if v_hash != minfo["vertices_sha256"]:
             failures.append(f"Mesh '{mname}' vertices_sha256 mismatch (geometry modified!)")
         if vg_hash != minfo["vg_weights_sha256"]:
             failures.append(f"Mesh '{mname}' vg_weights_sha256 mismatch (skinning weights modified!)")
+        if "polygons_sha256" in minfo and poly_hash != minfo["polygons_sha256"]:
+            failures.append(f"Mesh '{mname}' polygons_sha256 mismatch (polygon topology modified!)")
 
     # 3. Socket objects & parent_bone check
     for sname, sinfo in manifest.get("sockets", {}).items():
@@ -443,12 +604,31 @@ def run_prefilter_in_blender(args: argparse.Namespace) -> int:
     if f_start != exp_start or f_end != exp_end:
         failures.append(f"Frame range [{f_start}, {f_end}] != expected [{exp_start}, {exp_end}]")
 
-    # 6. Per-frame dynamic anti-cheat (transforms, visibility, camera matrix/lens, scale, shear, motion)
+    # 6. Per-frame dynamic anti-cheat (transforms, visibility, camera matrix/optics, modifiers,
+    #    constraints, materials, locked axes, canonical F1, elbow anchors, scale, shear, motion)
     if f_start >= 1 and f_end >= f_start and n_frames <= 300:
         cam_fps = bpy.data.objects.get("cam_fps")
         scale_or_shear_bad: list[str] = []
         tamper_per_frame: list[str] = []
+        f1_mismatches: list[str] = []
+        locked_channel_bad: list[str] = []
+        anchor_moved_bad: list[str] = []
         offcam_frames: list[int] = []
+
+        canon_mats: dict[str, Matrix] = {
+            bn: Matrix(bi["idle_pose_matrix"])
+            for bn, bi in exp_bones.items()
+            if "idle_pose_matrix" in bi
+        }
+        canon_locs: dict[str, list[float]] = {
+            bn: list(bi.get("idle_loc", [0.0, 0.0, 0.0]))
+            for bn, bi in exp_bones.items()
+        }
+        canon_rots_rad: dict[str, list[float]] = {
+            bn: [math.radians(float(a)) for a in bi.get("idle_rot_xyz_deg", [0.0, 0.0, 0.0])]
+            for bn, bi in exp_bones.items()
+        }
+        bones_ok = actual_bone_names == expected_bone_names
 
         first_pos: dict[str, Vector] = {}
         first_rot: dict[str, Any] = {}
@@ -459,28 +639,74 @@ def run_prefilter_in_blender(args: argparse.Namespace) -> int:
             scene.frame_set(frame)
             view_layer.update()
 
-            # Check rig & mesh world transforms + visibility on every frame
+            # Check rig & mesh world transforms, visibility, modifiers & shaders on every frame
             if _max_mat_diff(rig.matrix_world, exp_rig_mat) > TOL_TRANSFORM or rig.hide_render or rig.hide_viewport:
                 if len(tamper_per_frame) < 8:
                     tamper_per_frame.append(f"f{frame}:rig_tampered")
-            for mname in exp_meshes.keys():
+            for mname, minfo in exp_meshes.items():
                 mo = bpy.data.objects.get(mname)
                 if mo is None:
                     continue
-                if mo.hide_viewport or mo.hide_render or not mo.visible_camera or _max_mat_diff(mo.matrix_world, Matrix.Identity(4)) > TOL_TRANSFORM:
+                if (
+                    mo.hide_viewport or mo.hide_render or not mo.visible_camera
+                    or _is_obj_in_excluded_or_hidden_collection(mo, view_layer)
+                    or _max_mat_diff(mo.matrix_world, Matrix.Identity(4)) > TOL_TRANSFORM
+                ):
                     if len(tamper_per_frame) < 8:
                         tamper_per_frame.append(f"f{frame}:{mname}_xform_or_vis")
+                if _check_armature_modifier(mo, rig) or _check_material_opacity(mo, minfo.get("materials", [])):
+                    if len(tamper_per_frame) < 8:
+                        tamper_per_frame.append(f"f{frame}:{mname}_mod_or_mat")
 
-            # Check camera world matrix & lens on every frame
+            # Check camera world matrix, lens & optics on every frame
             for cname, exp_m in exp_cam_mats.items():
                 co = bpy.data.objects.get(cname)
                 if co is None:
                     continue
-                if _max_mat_diff(co.matrix_world, exp_m) > TOL_CAMERA or abs(float(co.data.lens) - float(cam_meta[cname]["lens_mm"])) > 0.05:
+                if (
+                    _max_mat_diff(co.matrix_world, exp_m) > TOL_CAMERA
+                    or bool(_check_camera_static_and_optics(co, cam_meta[cname]))
+                ):
                     if len(tamper_per_frame) < 8:
                         tamper_per_frame.append(f"f{frame}:cam_{cname}_altered")
 
-            # Check pose bone scale & determinant (catches shear/reflection), and track DEFORM bone motion only
+            # Re-verify constraints, limit booleans, b-bone scaling & locks on every frame
+            if bones_ok:
+                cons_issues = _check_constraints_and_locks(rig, exp_bones)
+                if cons_issues and len(tamper_per_frame) < 8:
+                    tamper_per_frame.append(f"f{frame}:{cons_issues[0]}")
+
+                # Canonical Frame 1 starting-pose check
+                if frame == f_start and len(canon_mats) == len(exp_bones):
+                    for bname in sorted(exp_bones.keys()):
+                        pb = rig.pose.bones[bname]
+                        cm = canon_mats[bname]
+                        p_err = (pb.matrix.translation - cm.translation).length
+                        if _is_finger_bone(bname):
+                            c_rel = _pose_local_rel_mat(rig, bname, canon_mats).to_quaternion()
+                            a_rel = _pose_local_rel_mat(rig, bname).to_quaternion()
+                            r_err = _quat_angle_deg(c_rel, a_rel)
+                            if p_err > TOL_F1_FINGER_POS or r_err > TOL_F1_FINGER_ROT_DEG:
+                                if len(f1_mismatches) < 10:
+                                    f1_mismatches.append(f"{bname}(pos={p_err*1000:.1f}mm,rot={r_err:.1f}deg)")
+                        else:
+                            r_err = _quat_angle_deg(cm.to_quaternion(), pb.matrix.to_quaternion())
+                            if p_err > TOL_F1_POS or r_err > TOL_F1_ROT_DEG:
+                                if len(f1_mismatches) < 10:
+                                    f1_mismatches.append(f"{bname}(pos={p_err*1000:.1f}mm,rot={r_err:.1f}deg)")
+
+                # Keep elbow_anchor.L/R frozen at canonical rest pose on every frame
+                for eb in STATIC_ANCHOR_BONES:
+                    if eb in canon_mats and eb in rig.pose.bones:
+                        epb = rig.pose.bones[eb]
+                        cm = canon_mats[eb]
+                        pe = (epb.matrix.translation - cm.translation).length
+                        re_deg = _quat_angle_deg(cm.to_quaternion(), epb.matrix.to_quaternion())
+                        if pe > TOL_F1_POS or re_deg > TOL_F1_ROT_DEG:
+                            if len(anchor_moved_bad) < 8:
+                                anchor_moved_bad.append(f"f{frame}:{eb}(pos={pe*1000:.1f}mm,rot={re_deg:.1f}deg)")
+
+            # Check pose bone scale, determinant, locked channels, and DEFORM bone motion
             for pb in rig.pose.bones:
                 m3 = pb.matrix.to_3x3()
                 sx, sy, sz = m3.to_scale()
@@ -492,6 +718,17 @@ def run_prefilter_in_blender(args: argparse.Namespace) -> int:
                     if len(scale_or_shear_bad) < 10:
                         scale_or_shear_bad.append(f"f{frame}:{pb.name}=(s={sx:.3f},{sy:.3f},{sz:.3f},det={det3:.3f})")
 
+                if pb.name in canon_locs:
+                    for ax_i, is_locked in enumerate(pb.lock_location):
+                        if is_locked and abs(float(pb.location[ax_i]) - float(canon_locs[pb.name][ax_i])) > TOL_LOCKED_TRANS:
+                            if len(locked_channel_bad) < 10:
+                                locked_channel_bad.append(f"f{frame}:{pb.name}.loc[{ax_i}]={pb.location[ax_i]:.4f}")
+                if pb.name in canon_rots_rad:
+                    for ax_i, is_locked in enumerate(pb.lock_rotation):
+                        if is_locked and abs(float(pb.rotation_euler[ax_i]) - float(canon_rots_rad[pb.name][ax_i])) > TOL_LOCKED_ROT:
+                            if len(locked_channel_bad) < 10:
+                                locked_channel_bad.append(f"f{frame}:{pb.name}.rot[{ax_i}]={math.degrees(pb.rotation_euler[ax_i]):.2f}deg")
+
                 if pb.bone.use_deform:
                     pos = pb.matrix.translation.copy()
                     rot = pb.matrix.to_quaternion()
@@ -502,7 +739,7 @@ def run_prefilter_in_blender(args: argparse.Namespace) -> int:
                         disp = (pos - first_pos[pb.name]).length
                         if disp > max_trans_range:
                             max_trans_range = disp
-                        ang_deg = math.degrees(abs(first_rot[pb.name].rotation_difference(rot).angle))
+                        ang_deg = _quat_angle_deg(first_rot[pb.name], rot)
                         if ang_deg > max_rot_range_deg:
                             max_rot_range_deg = ang_deg
 
@@ -526,7 +763,13 @@ def run_prefilter_in_blender(args: argparse.Namespace) -> int:
         metrics["offcamera_frames"] = offcam_frames[:10]
 
         if tamper_per_frame:
-            failures.append(f"Per-frame transform/camera/visibility tampering: {tamper_per_frame}")
+            failures.append(f"Per-frame transform/camera/visibility/constraint tampering: {tamper_per_frame}")
+        if f1_mismatches:
+            failures.append(f"Canonical Frame 1 starting pose altered: {f1_mismatches}")
+        if anchor_moved_bad:
+            failures.append(f"Static elbow anchor bone animated: {anchor_moved_bad}")
+        if locked_channel_bad:
+            failures.append(f"Locked pose-bone translation/rotation channel animated: {locked_channel_bad}")
         if scale_or_shear_bad:
             failures.append(f"Non-unit pose bone scale or shear detected: {scale_or_shear_bad}")
         if offcam_frames:

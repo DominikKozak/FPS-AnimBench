@@ -207,6 +207,15 @@ def _build_summary_cache(
     if judge_mode is None and stage == "prefilter":
         judge_mode = "deterministic"
 
+    col_obj = (judge_obj or {}).get("collision_check") if isinstance((judge_obj or {}).get("collision_check"), dict) else {}
+    grip_obj = (judge_obj or {}).get("support_grip_check") if isinstance((judge_obj or {}).get("support_grip_check"), dict) else {}
+    eval_obj = (judge_obj or {}).get("evaluation") if isinstance((judge_obj or {}).get("evaluation"), dict) else {}
+
+    collision_band = int(col_obj["band"]) if isinstance(col_obj.get("band"), (int, float)) else None
+    collision_severe = col_obj["severe"] if isinstance(col_obj.get("severe"), bool) else None
+    support_grip_seated = grip_obj["seated"] if isinstance(grip_obj.get("seated"), bool) else None
+    mechanics_score = int(eval_obj["mechanics"]) if isinstance(eval_obj.get("mechanics"), (int, float)) else None
+
     return {
         "reward": round(reward, 4) if reward is not None else None,
         "total_score": total_score,
@@ -219,6 +228,10 @@ def _build_summary_cache(
         "max_colliding_polygons": int(telem_summary["max_colliding_polygons"])
         if telemetry_obj is not None and isinstance(telem_summary.get("max_colliding_polygons"), (int, float))
         else None,
+        "collision_band": collision_band,
+        "collision_severe": collision_severe,
+        "support_grip_seated": support_grip_seated,
+        "mechanics_score": mechanics_score,
         "frame_count": frame_count,
         "playback_frame_count": playback_frame_count,
         "fps": fps,

@@ -213,9 +213,18 @@ function idleReturnFinding(summary, tierId, rules) {
   const posMm = Number(summary.idle_return_max_pos_err_m ?? NaN) * 1000;
   const rotDeg = Number(summary.idle_return_max_rot_err_deg ?? NaN);
   if (!Number.isFinite(posMm) && !Number.isFinite(rotDeg)) return null;
-  const bad = posMm > cfg.max_pos_err_mm || rotDeg > cfg.max_rot_err_deg;
-  if (!bad) {
-    return { severity: "pass", title: "Returns cleanly to the starting grip", evidence: `idle_return_err=${posMm.toFixed(1)} mm / ${rotDeg.toFixed(1)}°` };
+  const posOk = Number(cfg.max_pos_err_mm ?? 5);
+  const posWarn = Number(cfg.warn_pos_err_mm ?? 25);
+  const rotOk = Number(cfg.max_rot_err_deg ?? 3);
+  const rotWarn = Number(cfg.warn_rot_err_deg ?? 15);
+  const posVal = Number.isFinite(posMm) ? posMm : 0;
+  const rotVal = Number.isFinite(rotDeg) ? rotDeg : 0;
+  if (posVal <= posOk && rotVal <= rotOk) {
+    return {
+      severity: "pass",
+      title: "Returns cleanly to the starting grip",
+      evidence: `idle_return_err=${posVal.toFixed(1)} mm / ${rotVal.toFixed(1)}°`,
+    };
   }
   let worstBone = null;
   let worstErr = -1;
@@ -227,55 +236,97 @@ function idleReturnFinding(summary, tierId, rules) {
     }
   }
   const who = BONE_NAMES[worstBone] || "The rig";
+  const severe = posVal > posWarn || rotVal > rotWarn;
   return {
-    severity: "warn",
-    title: `Doesn't return to the starting pose — ${who.toLowerCase()} ends ${fmtDistanceMm(posMm)} / ${fmtDeg(rotDeg)} off`,
+    severity: severe ? "fail" : "warn",
+    title: `Doesn't return to the starting pose — ${who.toLowerCase()} ends ${fmtDistanceMm(posVal)} / ${fmtDeg(rotVal)} off`,
     short: "doesn't return to the starting pose",
-    evidence: `idle_return_max_pos_err=${posMm.toFixed(1)} mm · rot_err=${rotDeg.toFixed(1)}°${worstBone ? ` · ${worstBone}` : ""}`,
+    evidence: `idle_return_max_pos_err=${posVal.toFixed(1)} mm · rot_err=${rotVal.toFixed(1)}°${worstBone ? ` · ${worstBone}` : ""}`,
   };
 }
 
 function tier1GripFinding(telemetry, tierId, rules) {
   const cfg = rules?.tier1_grip;
   if (tierId !== "tier1_trigger_discipline" || !cfg || !cfg.contact_metric) return null;
+  const exp = rules?.tier_expectations?.[tierId] || {};
   const frames = Array.isArray(telemetry?.frames) ? telemetry.frames : [];
+  const first = frames[0];
   const last = frames[frames.length - 1];
   const raw = last?.contacts?.[cfg.contact_metric];
   if (typeof raw !== "number") return null; // metric not exported yet: skip silently
+  const startRaw = first?.contacts?.[cfg.contact_metric];
   const mm = raw * 1000;
+  const startMm = typeof startRaw === "number" ? startRaw * 1000 : null;
   // Same rule as vlm_judge.py `support_grip` (task_rubric.json): the metric is measured from the
   // hand bone head, so even the rig's correct seated grip reads `reference_mm`, not 0.
   const ref = Number(cfg.reference_mm ?? 0);
   const maxMm = Number(cfg.max_final_mm ?? ref + Number(cfg.tolerance_mm ?? 0));
+  const minApproach = Number(exp.min_grip_approach_mm ?? 10);
+  const maxRetreat = Number(exp.max_grip_retreat_mm ?? 10);
   const evidence =
     `${cfg.contact_metric}=${mm.toFixed(1)} mm @ F${last.frame} · limit ${maxMm.toFixed(1)} mm` +
-    (ref ? ` (seated reference ${ref.toFixed(1)} mm)` : "");
-  return mm <= maxMm
-    ? { severity: "pass", title: "Left hand ends on the grip", evidence }
-    : {
-        severity: "warn",
-        title: `Left hand stops short of the grip — ${fmtDistanceMm(mm - (ref || 0))} past the seated position`,
-        short: "support hand misses the grip",
-        evidence,
-      };
+    (ref ? ` (seated reference ${ref.toFixed(1)} mm)` : "") +
+    (startMm !== null ? ` · start ${startMm.toFixed(1)} mm` : "");
+  if (startMm !== null && mm > startMm + maxRetreat) {
+    return {
+      severity: "fail",
+      title: `Left hand moved away from the grip (${fmtDistanceMm(startMm)} → ${fmtDistanceMm(mm)})`,
+      short: "support hand abandoned grip",
+      evidence,
+    };
+  }
+  if (mm <= maxMm) {
+    return { severity: "pass", title: "Left hand ends on the grip", evidence };
+  }
+  if (startMm !== null && startMm - mm < minApproach) {
+    return {
+      severity: "fail",
+      title: `Left hand never approached the grip (${fmtDistanceMm(startMm)} → ${fmtDistanceMm(mm)})`,
+      short: "support hand stayed idle",
+      evidence,
+    };
+  }
+  return {
+    severity: "warn",
+    title: `Left hand stops short of the grip — ${fmtDistanceMm(mm - (ref || 0))} past the seated position`,
+    short: "support hand misses the grip",
+    evidence,
+  };
 }
 
-function mechanicsFindings(summary, tierId, rules) {
+function mechanicsFindings(summary, telemetry, tierId, rules) {
   const exp = rules?.tier_expectations?.[tierId];
   if (!exp) return [];
   const out = [];
+  const frames = Array.isArray(telemetry?.frames) ? telemetry.frames : [];
+  const last = frames[frames.length - 1];
   const trig = Number(summary.max_trigger_pull_deg ?? 0);
   const slideMm = Number(summary.max_slide_travel_m ?? 0) * 1000;
-  const recoil = Number(summary.max_abs_recoil_pitch_deg ?? 0);
+  const posRecoil = Number.isFinite(Number(summary.max_pos_recoil_pitch_deg))
+    ? Number(summary.max_pos_recoil_pitch_deg)
+    : frames.length
+      ? Math.max(...frames.map((f) => Number(f.mechanics?.recoil_pitch_deg ?? 0)))
+      : Number(summary.max_abs_recoil_pitch_deg ?? 0);
   const magMm = Number(summary.max_mag_extract_m ?? 0) * 1000;
   const magOffMm = Number(summary.max_mag_off_axis_m ?? 0) * 1000;
 
   if (typeof exp.trigger_max_deg === "number") {
     out.push(
-      trig <= exp.trigger_max_deg
+      trig < exp.trigger_max_deg
         ? { severity: "pass", title: "Trigger never moves — finger stays outside the guard", evidence: `max_trigger_pull=${trig.toFixed(1)}°` }
         : { severity: "fail", title: `Trigger moves during a trigger-discipline task (${fmtDeg(trig)})`, short: "trigger moves", evidence: `max_trigger_pull=${trig.toFixed(1)}°` }
     );
+  }
+  if (typeof exp.index_min_clearance_mm === "number" && typeof last?.contacts?.index_to_trigger_m === "number") {
+    const endIdxMm = last.contacts.index_to_trigger_m * 1000;
+    if (endIdxMm < exp.index_min_clearance_mm) {
+      out.push({
+        severity: "warn",
+        title: `Index finger ends close to the trigger (${fmtDistanceMm(endIdxMm)}, needs ≥ ${exp.index_min_clearance_mm} mm)`,
+        short: "index near trigger",
+        evidence: `end index_to_trigger=${endIdxMm.toFixed(1)} mm`,
+      });
+    }
   }
   if (typeof exp.trigger_min_deg === "number" && trig < exp.trigger_min_deg) {
     out.push({ severity: "warn", title: `Trigger is barely pulled (${fmtDeg(trig)})`, short: "trigger not pulled", evidence: `max_trigger_pull=${trig.toFixed(1)}°` });
@@ -283,13 +334,18 @@ function mechanicsFindings(summary, tierId, rules) {
   if (typeof exp.slide_min_mm === "number" && slideMm < exp.slide_min_mm) {
     out.push({
       severity: "warn",
-      title: `Slide doesn't cycle fully (${fmtDistanceMm(slideMm)}, needs ${exp.slide_min_mm}–45 mm)`,
+      title: `Slide doesn't cycle fully (${fmtDistanceMm(slideMm)}, needs ≥ ${exp.slide_min_mm} mm)`,
       short: "slide doesn't cycle",
       evidence: `max_slide_travel=${slideMm.toFixed(1)} mm`,
     });
   }
-  if (typeof exp.recoil_min_deg === "number" && recoil < exp.recoil_min_deg) {
-    out.push({ severity: "warn", title: `Little or no recoil (${fmtDeg(recoil)})`, short: "no recoil", evidence: `max_abs_recoil_pitch=${recoil.toFixed(1)}°` });
+  if (typeof exp.recoil_min_deg === "number" && posRecoil < exp.recoil_min_deg) {
+    out.push({
+      severity: "warn",
+      title: `Little or no upward recoil (${fmtDeg(posRecoil)})`,
+      short: "no upward recoil",
+      evidence: `max_pos_recoil_pitch=${posRecoil.toFixed(1)}°`,
+    });
   }
   if (typeof exp.mag_min_mm === "number" && magMm < exp.mag_min_mm) {
     out.push({
@@ -305,6 +361,30 @@ function mechanicsFindings(summary, tierId, rules) {
       title: `Magazine drifts off the magwell axis by ${fmtDistanceMm(magOffMm)}`,
       short: "magazine drifts off-axis",
       evidence: `max_mag_off_axis=${magOffMm.toFixed(1)} mm`,
+    });
+  }
+  if (typeof exp.max_unwanted_slide_mm === "number" && slideMm > exp.max_unwanted_slide_mm) {
+    out.push({
+      severity: "warn",
+      title: `Slide moves unexpectedly during this task (${fmtDistanceMm(slideMm)})`,
+      short: "unexpected slide motion",
+      evidence: `max_slide_travel=${slideMm.toFixed(1)} mm`,
+    });
+  }
+  if (typeof exp.max_unwanted_mag_mm === "number" && Math.abs(magMm) > exp.max_unwanted_mag_mm) {
+    out.push({
+      severity: "warn",
+      title: `Magazine moves unexpectedly during this task (${fmtDistanceMm(magMm)})`,
+      short: "unexpected magazine motion",
+      evidence: `max_mag_extract=${magMm.toFixed(1)} mm`,
+    });
+  }
+  if (typeof exp.max_unwanted_trigger_deg === "number" && trig > exp.max_unwanted_trigger_deg) {
+    out.push({
+      severity: "warn",
+      title: `Trigger is pulled unexpectedly during reload (${fmtDeg(trig)})`,
+      short: "unexpected trigger pull",
+      evidence: `max_trigger_pull=${trig.toFixed(1)}°`,
     });
   }
   return out;
@@ -343,7 +423,7 @@ export function buildHumanVerdict({ verdict, telemetry, tierId, run, rules, judg
   for (const flag of verdict.telekinesisFlags) findings.push(translateTelekinesis(flag));
   const col = collisionFinding(summary, telemetry, rules);
   if (col) findings.push(col);
-  findings.push(...mechanicsFindings(summary, tierId, rules));
+  findings.push(...mechanicsFindings(summary, telemetry, tierId, rules));
   const idle = idleReturnFinding(summary, tierId, rules);
   if (idle) findings.push(idle);
   const grip = tier1GripFinding(telemetry, tierId, rules);

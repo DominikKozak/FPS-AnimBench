@@ -21,11 +21,18 @@ const DEFAULT_CONFIG = {
   verdict_rules: {
     idle_return: {
       tiers: ["tier2_fire_and_recoil", "tier3_empty_reload"],
-      max_pos_err_mm: 15,
-      max_rot_err_deg: 5,
+      max_pos_err_mm: 5.0,
+      warn_pos_err_mm: 25.0,
+      max_rot_err_deg: 3.0,
+      warn_rot_err_deg: 15.0,
     },
     tier1_grip: null,
     tier_expectations: {},
+    collision_severity: {
+      minor_max_polys: 30,
+      severe_max_polys: 80,
+      severe_sustained_frame_ratio: 0.3,
+    },
   },
 };
 
@@ -170,6 +177,10 @@ export async function buildLeaderboard(manifest, config) {
           stage: sc.stage || null,
           framesWithCollisions: Number(sc.frames_with_collisions ?? 0),
           maxCollidingPolygons: Number(sc.max_colliding_polygons ?? 0),
+          collisionBand: typeof sc.collision_band === "number" ? sc.collision_band : null,
+          collisionSevere: typeof sc.collision_severe === "boolean" ? sc.collision_severe : null,
+          supportGripSeated: typeof sc.support_grip_seated === "boolean" ? sc.support_grip_seated : null,
+          mechanicsScore: typeof sc.mechanics_score === "number" ? sc.mechanics_score : null,
           telekinesisCount: Number(sc.telekinesis_count ?? 0),
           judge,
           evidence: runEvidenceClass(providerClass, judge, config),
@@ -233,10 +244,14 @@ export async function buildLeaderboard(manifest, config) {
   return { rows, tiers, counts };
 }
 
-// Exclusive "where did this run end" category, by severity.
-export function runOutcome(cell) {
+// Exclusive "where did this run end" category, aligned with geometry-grader-v1 bands.
+export function runOutcome(cell, config) {
   if (cell.stage === "prefilter") return "prefilter";
-  if (cell.maxCollidingPolygons > 0 || cell.framesWithCollisions > 0) return "collision";
+  const minor = Number(config?.verdict_rules?.collision_severity?.minor_max_polys ?? 30);
+  const severe = cell.collisionSevere === true;
+  const heavyCollision = cell.collisionBand !== null ? cell.collisionBand === 0 : cell.maxCollidingPolygons > minor;
+  if (severe || heavyCollision) return "collision";
   if (cell.telekinesisCount > 0) return "telekinesis";
+  if (cell.supportGripSeated === false || cell.mechanicsScore === 0) return "incomplete";
   return "clean";
 }

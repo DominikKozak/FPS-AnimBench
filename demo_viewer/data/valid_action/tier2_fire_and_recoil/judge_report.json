@@ -3,10 +3,10 @@
   "mode": "deterministic",
   "provider": "geometry",
   "model": "geometry-grader-v1",
-  "latency_sec": 0.0,
-  "total_score": 8,
+  "latency_sec": 0.0001,
+  "total_score": 7,
   "max_score": 10,
-  "reward": 0.8,
+  "reward": 0.7,
   "reference_files": [],
   "deterministic_telekinesis_flags": [
     "telekinetic_trigger: 4 frame(s) trig_deg > 5 while idx_to_trig_mm > 25 (e.g. F2: trig_deg=5.7, idx_to_trig_mm=42.2)",
@@ -32,8 +32,8 @@
   ],
   "judge_locked": true,
   "evaluation": {
-    "mechanics": 2,
-    "mechanics_reason": "Fire check: slide=42.0mm, trig=22.0deg, recoil=8.0deg.",
+    "mechanics": 1,
+    "mechanics_reason": "Fire check: slide=42.0mm, trig=22.0deg, recoil=+8.0deg. Cross-tier unwanted mag motion (115.0mm>20mm).",
     "contacts": 0,
     "contacts_reason": "Multiple telekinetic contact mismatches: telekinetic_trigger: 4 frame(s) trig_deg > 5 while idx_to_trig_mm > 25 (e.g. F2: trig_deg=5.7, idx_to_trig_mm=42.2); telekinetic_magazine: 2 frame(s) |mag_mm| > 20 while lh_to_mag_mm > 45 (e.g. F9: mag_mm=94.8, lh_to_mag_mm=52.6)",
     "collisions": 2,
@@ -41,11 +41,11 @@
     "anatomy": 2,
     "anatomy_reason": "All finger limits respected and wrists stayed below 85 deg overbend threshold.",
     "readability": 2,
-    "readability_reason": "Returns cleanly to idle (max_pos_err=0.0000m).",
+    "readability_reason": "Returns cleanly to canonical idle (pos_err=0.0mm, rot_err=0.00deg).",
     "telekinesis_flags": [
       "telekinetic_trigger: 4 frame(s) trig_deg > 5 while idx_to_trig_mm > 25 (e.g. F2: trig_deg=5.7, idx_to_trig_mm=42.2)",
       "telekinetic_magazine: 2 frame(s) |mag_mm| > 20 while lh_to_mag_mm > 45 (e.g. F9: mag_mm=94.8, lh_to_mag_mm=52.6)"
     ],
-    "overall_summary": "[geometry-grader-v1] Total 8/10 (telekinesis_flags=2, max_col_polys=0)."
+    "overall_summary": "[geometry-grader-v1] Total 7/10 (telekinesis_flags=2, max_col_polys=0)."
   }
 }

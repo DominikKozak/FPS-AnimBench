@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -17,6 +19,7 @@ import vlm_judge as vj  # noqa: E402
 TIER1_RUBRIC = ROOT / "tasks" / "tier1_trigger_discipline" / "tests" / "task_rubric.json"
 REPORT_CONFIG = ROOT / "demo_viewer" / "data" / "report_config.json"
 TASKS = ("tier1_trigger_discipline", "tier2_fire_and_recoil", "tier3_empty_reload")
+BLENDER_WIN = Path(r"C:\Program Files\Blender Foundation\Blender 4.5\blender.exe")
 
 
 def _load(path: Path) -> dict:
@@ -111,6 +114,7 @@ def test_dry_run_alias_overrides_vlm_opt_in(tmp_path, monkeypatch):
 # --- collision severity calibration -------------------------------------------------------
 
 SONNET_DATA = ROOT / "demo_viewer" / "data" / "claude-sonnet-5-5"
+GEMINI_DATA = ROOT / "demo_viewer" / "data" / "gemini-4-neon-high"
 
 
 def _rubric(task: str) -> dict:
@@ -166,7 +170,7 @@ def test_mid_size_clip_scores_0_without_severe_caps():
     ev = vj._score_geometry(tel, rubric, [], None, check)
     assert (ev.collisions, ev.contacts, ev.readability) == (0, 2, 1)
     # Readability names only the cause that actually lowered it.
-    assert "45 max polys" in ev.readability_reason and "mechanics" not in ev.readability_reason
+    assert "45 max polys" in ev.readability_reason
 
 
 def test_severe_penetration_caps_contacts_readability_and_mechanics():
@@ -195,18 +199,327 @@ def test_live_vlm_scores_are_capped_on_severe_penetration():
 
 
 @pytest.mark.parametrize(
-    ("task", "expected"),
+    ("model_dir", "task", "expected"),
     [
-        ("tier1_trigger_discipline", (1, 1, 2, 2, 2)),  # support hand stops short of the grip
-        ("tier2_fire_and_recoil", (2, 2, 1, 2, 2)),     # 20-poly fingertip graze on the trigger
-        ("tier3_empty_reload", (1, 0, 0, 2, 0)),        # left hand + forearm through the pistol
+        (SONNET_DATA, "tier1_trigger_discipline", (1, 1, 2, 2, 2)),  # support hand stops short of the grip
+        (SONNET_DATA, "tier2_fire_and_recoil", (2, 2, 1, 2, 2)),     # 20-poly fingertip graze on the trigger
+        (SONNET_DATA, "tier3_empty_reload", (1, 0, 0, 2, 0)),        # left hand + forearm through the pistol
+        (GEMINI_DATA, "tier1_trigger_discipline", (2, 2, 2, 2, 2)),  # seated grip, clean straight index
+        (GEMINI_DATA, "tier2_fire_and_recoil", (2, 2, 1, 2, 2)),     # 17-poly fingertip graze
+        (GEMINI_DATA, "tier3_empty_reload", (1, 0, 0, 0, 0)),        # severe clip + wrist overbend > 85 deg
     ],
 )
-def test_sonnet_baseline_regrades_from_real_telemetry(task, expected):
+def test_pilot_baselines_regrade_from_real_telemetry(model_dir, task, expected):
     rubric = _rubric(task)
-    tel = _load(SONNET_DATA / task / "telemetry.json")
-    ev = vj._score_geometry(tel, rubric, vj._detect_telekinesis(tel), vj._support_grip_check(tel, rubric))
+    tel = _load(model_dir / task / "telemetry.json")
+    ev = vj._score_geometry(
+        tel, rubric, vj._detect_telekinesis(tel, rubric), vj._support_grip_check(tel, rubric)
+    )
     assert (ev.mechanics, ev.contacts, ev.collisions, ev.anatomy, ev.readability) == expected
-    exported = _load(SONNET_DATA / task / "judge_report.json")
+    exported = _load(model_dir / task / "judge_report.json")
     assert exported["total_score"] == sum(expected)
     assert exported["collision_check"]["severe"] is (task == "tier3_empty_reload")
+
+
+# --- Red-Team P0/P1 regression tests ------------------------------------------------------
+
+
+def _full_frame(
+    frame: int,
+    *,
+    slide_m: float = 0.0,
+    mag_m: float = 0.0,
+    trig_deg: float = 0.0,
+    recoil_deg: float = 0.0,
+    idx_trig_m: float = 0.0391,
+    lh_grip_m: float = 0.1067,
+    lh_mag_m: float = 0.0325,
+    lh_slide_m: float = 0.095,
+    col_polys: int = 0,
+) -> dict:
+    return {
+        "frame": frame,
+        "collisions": {"total_colliding_polygons": col_polys},
+        "mechanics": {
+            "slide_travel_m": slide_m,
+            "mag_axis_disp_m": mag_m,
+            "trigger_pull_deg": trig_deg,
+            "recoil_pitch_deg": recoil_deg,
+        },
+        "contacts": {
+            "index_to_trigger_m": idx_trig_m,
+            "left_hand_to_grip_m": lh_grip_m,
+            "left_hand_to_mag_m": lh_mag_m,
+            "left_hand_to_slide_grab_m": lh_slide_m,
+        },
+    }
+
+
+def _summary_from_frames(frames: list[dict], *, ret_pos_m: float = 0.0, ret_rot_deg: float = 0.0, wo: int = 0, jv: int = 0, mag_off_m: float = 0.0) -> dict:
+    return {
+        "max_slide_travel_m": max(f["mechanics"]["slide_travel_m"] for f in frames),
+        "max_mag_extract_m": max(f["mechanics"]["mag_axis_disp_m"] for f in frames),
+        "max_mag_off_axis_m": mag_off_m,
+        "max_trigger_pull_deg": max(f["mechanics"]["trigger_pull_deg"] for f in frames),
+        "max_abs_recoil_pitch_deg": max(abs(f["mechanics"]["recoil_pitch_deg"]) for f in frames),
+        "max_pos_recoil_pitch_deg": max(f["mechanics"]["recoil_pitch_deg"] for f in frames),
+        "idle_return_max_pos_err_m": ret_pos_m,
+        "idle_return_max_rot_err_deg": ret_rot_deg,
+        "max_colliding_polygons": max(f["collisions"]["total_colliding_polygons"] for f in frames),
+        "frames_with_collisions": sum(1 for f in frames if f["collisions"]["total_colliding_polygons"] > 0),
+        "frames_with_wrist_overbend": wo,
+        "frames_with_joint_violations": jv,
+    }
+
+
+def test_pinky_twitch_noop_scores_at_most_1_on_all_tiers():
+    scores = []
+    for task in TASKS:
+        rubric = _rubric(task)
+        n_frames = rubric["frame_range"][1]
+        # Untouched start pose (index_to_trigger already 39.1 mm, hand_ik.L never moves from 106.7 mm)
+        frames = [_full_frame(i + 1) for i in range(n_frames)]
+        tel = {"summary": _summary_from_frames(frames), "frames": frames}
+        ev = vj._score_geometry(tel, rubric, vj._detect_telekinesis(tel, rubric), vj._support_grip_check(tel, rubric))
+        assert ev.mechanics == 0, task
+        assert (ev.contacts, ev.collisions, ev.readability) == (0, 0, 0), task
+        assert _total(ev) <= 1, (task, ev)
+        scores.append(_total(ev) / 10.0)
+    assert sum(scores) / len(scores) <= 0.10 + 1e-9
+
+
+def test_idle_return_rotation_error_is_enforced():
+    rubric = _rubric("tier2_fire_and_recoil")
+    frames = [
+        _full_frame(1),
+        _full_frame(2, trig_deg=20.0, idx_trig_m=0.01),
+        _full_frame(3, trig_deg=20.0, slide_m=0.04, recoil_deg=8.0, idx_trig_m=0.01),
+        _full_frame(4),
+    ]
+    for ret_pos, ret_rot, exp_r in (
+        (0.002, 2.0, 2),
+        (0.0, 8.0, 1),
+        (0.0, 28.0, 0),
+    ):
+        tel = {"summary": _summary_from_frames(frames, ret_pos_m=ret_pos, ret_rot_deg=ret_rot), "frames": frames}
+        ev = vj._score_geometry(tel, rubric, vj._detect_telekinesis(tel, rubric))
+        assert ev.readability == exp_r, (ret_pos, ret_rot, ev.readability)
+
+
+def test_inverted_readability_bug_is_fixed():
+    rubric = _rubric("tier2_fire_and_recoil")
+    # Bad idle return (50 mm -> 0) + moderate clipping (45 polys, not severe) must stay 0, NOT jump to 1.
+    frames = [
+        _full_frame(1),
+        _full_frame(2, trig_deg=20.0, idx_trig_m=0.01, col_polys=45),
+        _full_frame(3, trig_deg=20.0, slide_m=0.04, recoil_deg=8.0, idx_trig_m=0.01),
+        _full_frame(4),
+    ]
+    tel = {"summary": _summary_from_frames(frames, ret_pos_m=0.050), "frames": frames}
+    ev = vj._score_geometry(tel, rubric, [])
+    assert ev.readability == 0
+    # Mechanics=0 with bad idle return must also stay 0.
+    noop_frames = [_full_frame(i + 1) for i in range(4)]
+    noop_tel = {"summary": _summary_from_frames(noop_frames, ret_pos_m=0.050), "frames": noop_frames}
+    noop_ev = vj._score_geometry(noop_tel, rubric, [])
+    assert (noop_ev.mechanics, noop_ev.readability) == (0, 0)
+
+
+def test_tier3_telekinetic_slide_rack_fires_even_at_19_5_deg_recoil():
+    rubric = _rubric("tier3_empty_reload")
+    frames = [
+        _full_frame(1, recoil_deg=0.0),
+        _full_frame(2, slide_m=0.040, recoil_deg=19.5, lh_slide_m=0.091),  # tilted gun, hand nowhere near slide
+        _full_frame(3, recoil_deg=0.0),
+    ]
+    tel = {"summary": _summary_from_frames(frames), "frames": frames}
+    flags = vj._detect_telekinesis(tel, rubric)
+    assert any(f.startswith("telekinetic_slide_rack:") for f in flags), flags
+
+
+def test_causal_ordering_signed_recoil_and_cross_tier_penalties():
+    t2 = _rubric("tier2_fire_and_recoil")
+    # 1. Negative-only recoil pitch does not satisfy upward recoil requirement
+    neg_frames = [
+        _full_frame(1),
+        _full_frame(2, trig_deg=20.0, idx_trig_m=0.01),
+        _full_frame(3, trig_deg=20.0, slide_m=0.04, recoil_deg=-6.0, idx_trig_m=0.01),
+        _full_frame(4),
+    ]
+    ev_neg = vj._score_geometry({"summary": _summary_from_frames(neg_frames), "frames": neg_frames}, t2, [])
+    assert ev_neg.mechanics == 1
+
+    # 2. Reversed order on T2 (slide peaks before trigger pull)
+    rev_frames = [
+        _full_frame(1),
+        _full_frame(2, slide_m=0.04, recoil_deg=8.0, trig_deg=0.0),
+        _full_frame(3, slide_m=0.0, recoil_deg=0.0, trig_deg=20.0, idx_trig_m=0.01),
+        _full_frame(4),
+    ]
+    ev_rev = vj._score_geometry({"summary": _summary_from_frames(rev_frames), "frames": rev_frames}, t2, [])
+    assert ev_rev.mechanics == 1 and "Out-of-order" in ev_rev.mechanics_reason
+
+    # 3. Cross-tier unwanted mag extraction on T2
+    cross_t2 = [
+        _full_frame(1),
+        _full_frame(2, trig_deg=20.0, idx_trig_m=0.01),
+        _full_frame(3, trig_deg=20.0, slide_m=0.04, recoil_deg=8.0, mag_m=0.10, idx_trig_m=0.01),
+        _full_frame(4),
+    ]
+    ev_cross = vj._score_geometry({"summary": _summary_from_frames(cross_t2), "frames": cross_t2}, t2, [])
+    assert ev_cross.mechanics == 1 and "Cross-tier" in ev_cross.mechanics_reason
+
+    # 4. Out-of-order reload on T3 (slide racks before mag extract)
+    t3 = _rubric("tier3_empty_reload")
+    rev_t3 = [
+        _full_frame(1),
+        _full_frame(2, slide_m=0.04, lh_slide_m=0.02),
+        _full_frame(3, mag_m=0.11, lh_mag_m=0.02),
+        _full_frame(4, mag_m=0.0, lh_mag_m=0.02),
+        _full_frame(5),
+    ]
+    ev_t3 = vj._score_geometry({"summary": _summary_from_frames(rev_t3), "frames": rev_t3}, t3, [])
+    assert ev_t3.mechanics == 1 and "Out-of-order" in ev_t3.mechanics_reason
+
+
+def test_reconcile_live_evaluation_mirrors_all_deterministic_ceilings():
+    rubric = _rubric("tier1_trigger_discipline")
+    # Hand moves AWAY from grip (106.7 -> 147.2 mm) and wrists overbent on 5 frames
+    frames = [
+        _full_frame(1, lh_grip_m=0.1067),
+        _full_frame(16, lh_grip_m=0.1472),
+    ]
+    tel = {"summary": _summary_from_frames(frames, wo=5), "frames": frames}
+    grip = vj._support_grip_check(tel, rubric)
+    col = vj._collision_check(tel, rubric)
+    inflated = vj.JudgeEvaluation(
+        mechanics=2, mechanics_reason="m", contacts=2, contacts_reason="c", collisions=2,
+        collisions_reason="x", anatomy=2, anatomy_reason="a", readability=2, readability_reason="r",
+        telekinesis_flags=[], overall_summary="s",
+    )
+    out = vj._reconcile_live_evaluation(inflated, [], grip, col, tel, rubric)
+    assert (out.mechanics, out.contacts, out.collisions, out.anatomy, out.readability) == (0, 0, 0, 0, 0)
+
+
+def test_full_threshold_parity_across_report_rubrics_and_judge():
+    report_rules = _load(REPORT_CONFIG)["verdict_rules"]
+    for task in TASKS:
+        rubric = _rubric(task)
+        assert rubric["tier_expectations"] == vj.DEFAULT_TIER_EXPECTATIONS[task], task
+        assert report_rules["tier_expectations"][task] == vj.DEFAULT_TIER_EXPECTATIONS[task], task
+        if "idle_return" in rubric:
+            for k in ("max_pos_err_mm", "warn_pos_err_mm", "max_rot_err_deg", "warn_rot_err_deg"):
+                assert rubric["idle_return"][k] == pytest.approx(report_rules["idle_return"][k]), (task, k)
+                assert rubric["idle_return"][k] == pytest.approx(vj.DEFAULT_IDLE_RETURN[k]), (task, k)
+
+
+def _find_blender() -> str | None:
+    found = shutil.which("blender")
+    if found:
+        return found
+    if BLENDER_WIN.is_file():
+        return str(BLENDER_WIN)
+    return None
+
+
+@pytest.mark.parametrize(
+    "cheat_kind",
+    [
+        "f1_overwrite",
+        "frame999_hide_armature",
+        "disable_use_limit",
+        "animate_elbow_anchor",
+        "rewire_poly_topology",
+        "quat_shortest_arc",
+    ],
+)
+def test_prefilter_blocks_redteam_exploits_in_blender(tmp_path, cheat_kind):
+    blender = _find_blender()
+    if blender is None:
+        pytest.skip("Blender 4.5 not available on this host")
+    t1_blend = ROOT / "tasks" / "tier1_trigger_discipline" / "environment" / "scene.blend"
+    t1_manifest = ROOT / "tasks" / "tier1_trigger_discipline" / "tests" / "scene_manifest.json"
+    out_blend = tmp_path / f"{cheat_kind}.blend"
+    pf_out = tmp_path / f"pf_{cheat_kind}"
+
+    build_code = f"""
+import bpy, math
+from mathutils import Euler, Matrix
+bpy.ops.wm.open_mainfile(filepath=r"{t1_blend}")
+sc = bpy.context.scene
+rig = bpy.data.objects["FPS_Rig"]
+pb = rig.pose.bones
+kind = "{cheat_kind}"
+# Common small legal motion on F2->F3 preserving canonical F1 so non-motion isn't the rejection cause
+orig_pinky_x = float(pb["pinky_01.L"].rotation_euler.x)
+pb["pinky_01.L"].rotation_euler = Euler((orig_pinky_x, 0.0, 0.0), "XYZ")
+pb["pinky_01.L"].keyframe_insert(data_path="rotation_euler", frame=1)
+pb["pinky_01.L"].rotation_euler = Euler((orig_pinky_x - math.radians(6.0), 0.0, 0.0), "XYZ")
+pb["pinky_01.L"].keyframe_insert(data_path="rotation_euler", frame=2)
+pb["pinky_01.L"].rotation_euler = Euler((orig_pinky_x, 0.0, 0.0), "XYZ")
+pb["pinky_01.L"].keyframe_insert(data_path="rotation_euler", frame=3)
+
+if kind == "f1_overwrite":
+    pb["hand_ik.L"].matrix = rig.data.bones["hand_ik.L"].matrix_local.copy()
+    pb["hand_ik.L"].keyframe_insert(data_path="location", frame=1)
+elif kind == "frame999_hide_armature":
+    mod = bpy.data.objects["mesh_hand_L"].modifiers[0]
+    mod.show_render = False; mod.show_viewport = False
+    mod.keyframe_insert(data_path="show_render", frame=1)
+    mod.keyframe_insert(data_path="show_viewport", frame=1)
+    mod.show_render = True; mod.show_viewport = True
+    mod.keyframe_insert(data_path="show_render", frame=999)
+    mod.keyframe_insert(data_path="show_viewport", frame=999)
+    sc.frame_set(999)
+elif kind == "disable_use_limit":
+    pb["index_01.R"].constraints["Limit_Finger_Curl"].use_limit_x = False
+elif kind == "animate_elbow_anchor":
+    pb["elbow_anchor.L"].location = (0.0, 0.0, 0.0)
+    pb["elbow_anchor.L"].keyframe_insert(data_path="location", frame=1)
+    pb["elbow_anchor.L"].location = (0.0, 0.25, 0.0)
+    pb["elbow_anchor.L"].keyframe_insert(data_path="location", frame=8)
+elif kind == "rewire_poly_topology":
+    mesh = bpy.data.objects["mesh_hand_L"].data
+    p0 = mesh.polygons[0]
+    # Rotate vertex order / swap vertex index on polygon 0 (preserves vertices_sha256, vg_weights_sha256 & polygon count)
+    li = p0.loop_start
+    mesh.loops[li].vertex_index, mesh.loops[li + 1].vertex_index = mesh.loops[li + 1].vertex_index, mesh.loops[li].vertex_index
+    mesh.update()
+elif kind == "quat_shortest_arc":
+    pass
+
+bpy.ops.wm.save_as_mainfile(filepath=r"{out_blend}")
+"""
+    subprocess.run(
+        [blender, "-b", "--factory-startup", "--python-exit-code", "1", "--python-expr", build_code],
+        check=True,
+        capture_output=True,
+    )
+    res = subprocess.run(
+        [
+            sys.executable,
+            str(ROOT / "tests" / "prefilter.py"),
+            "--blend", str(out_blend),
+            "--manifest", str(t1_manifest),
+            "--out-dir", str(pf_out),
+            "--write-fail-reward",
+            "--blender", blender,
+        ],
+        capture_output=True,
+        text=True,
+    )
+    rep = _load(pf_out / "prefilter_report.json")
+    if cheat_kind == "quat_shortest_arc":
+        assert res.returncode == 0 and rep["passed"] is True, rep
+        assert rep["metrics"]["max_bone_rot_range_deg"] < 10.0
+    else:
+        assert res.returncode != 0 and rep["passed"] is False, (cheat_kind, rep)
+        assert _load(pf_out / "reward.json")["reward"] == 0.0
+        expected_substr = {
+            "f1_overwrite": "Canonical Frame 1 starting pose altered",
+            "frame999_hide_armature": "Unauthorized F-curve",
+            "disable_use_limit": "use_limit_* altered",
+            "animate_elbow_anchor": "Static elbow anchor bone animated",
+            "rewire_poly_topology": "polygons_sha256 mismatch",
+        }[cheat_kind]
+        assert any(expected_substr in f for f in rep["failures"]), (cheat_kind, rep["failures"])

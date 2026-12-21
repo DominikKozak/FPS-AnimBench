@@ -366,17 +366,28 @@ def _eval_world_bvh(obj: Any, depsgraph: Any) -> tuple[Any, list[Vector]]:
     return tree, corners
 
 
+def _quat_angle_deg(q1: Any, q2: Any) -> float:
+    a = q1.normalized()
+    b = q2.normalized()
+    if a.dot(b) < 0.0:
+        b = -b
+    return math.degrees(abs(a.rotation_difference(b).angle))
+
+
+def _pose_local_rel_mat(rig: Any, bname: str, pose_mats: dict[str, Matrix] | None = None) -> Matrix:
+    b = rig.data.bones[bname]
+    cur = pose_mats[bname] if pose_mats is not None else rig.pose.bones[bname].matrix
+    if b.parent is not None:
+        par = pose_mats[b.parent.name] if pose_mats is not None else rig.pose.bones[b.parent.name].matrix
+        rest_rel = b.parent.matrix_local.inverted() @ b.matrix_local
+        pose_rel = par.inverted() @ cur
+        return rest_rel.inverted() @ pose_rel
+    return b.matrix_local.inverted() @ cur
+
+
 def _local_rel_euler_xyz(rig: Any, bname: str) -> tuple[float, float, float]:
     """Compute pose-bone rotation in its own rest-local frame (catches matrix overrides too)."""
-    b = rig.data.bones[bname]
-    pb = rig.pose.bones[bname]
-    if b.parent is not None:
-        parent_pb = rig.pose.bones[b.parent.name]
-        rest_rel = b.parent.matrix_local.inverted() @ b.matrix_local
-        pose_rel = parent_pb.matrix.inverted() @ pb.matrix
-        delta_mat = rest_rel.inverted() @ pose_rel
-    else:
-        delta_mat = b.matrix_local.inverted() @ pb.matrix
+    delta_mat = _pose_local_rel_mat(rig, bname)
     eul = delta_mat.to_euler("XYZ")
     return (math.degrees(eul.x), math.degrees(eul.y), math.degrees(eul.z))
 
@@ -411,18 +422,35 @@ def _select_contact_frames(frames_data: list[dict[str, Any]], max_count: int) ->
         return all_nums
 
     picks: list[int] = [f_start]
-    peak_slide = max(frames_data, key=lambda r: r["mechanics"]["slide_travel_m"])["frame"]
-    peak_mag = max(frames_data, key=lambda r: r["mechanics"]["mag_axis_disp_m"])["frame"]
-    peak_recoil = max(frames_data, key=lambda r: abs(r["mechanics"]["recoil_pitch_deg"]))["frame"]
-    worst_col = max(frames_data, key=lambda r: r["collisions"]["total_colliding_polygons"])
+    if f_end not in picks and len(picks) < max_count:
+        picks.append(f_end)
 
-    for cand in (
+    worst_col = max(frames_data, key=lambda r: r["collisions"]["total_colliding_polygons"])
+    worst_wrist = max(
+        frames_data,
+        key=lambda r: max(
+            float(r["anatomy"]["wrist_bend_deg"]["L"]),
+            float(r["anatomy"]["wrist_bend_deg"]["R"]),
+        ),
+    )
+    worst_jv = max(frames_data, key=lambda r: len(r["anatomy"]["finger_limit_violations"]))
+    peak_trig = max(frames_data, key=lambda r: float(r["mechanics"]["trigger_pull_deg"]))
+    peak_slide = max(frames_data, key=lambda r: float(r["mechanics"]["slide_travel_m"]))
+    peak_mag = max(frames_data, key=lambda r: float(r["mechanics"]["mag_axis_disp_m"]))
+    peak_recoil = max(frames_data, key=lambda r: abs(float(r["mechanics"]["recoil_pitch_deg"])))
+
+    candidates = (
         worst_col["frame"] if worst_col["collisions"]["total_colliding_polygons"] > 0 else None,
-        peak_slide,
-        peak_mag,
-        peak_recoil,
-        f_end,
-    ):
+        worst_wrist["frame"]
+        if max(float(worst_wrist["anatomy"]["wrist_bend_deg"]["L"]), float(worst_wrist["anatomy"]["wrist_bend_deg"]["R"])) > 85.0
+        else None,
+        worst_jv["frame"] if worst_jv["anatomy"]["finger_limit_violations"] else None,
+        peak_trig["frame"] if float(peak_trig["mechanics"]["trigger_pull_deg"]) > 5.0 else None,
+        peak_slide["frame"] if float(peak_slide["mechanics"]["slide_travel_m"]) > 0.01 else None,
+        peak_mag["frame"] if float(peak_mag["mechanics"]["mag_axis_disp_m"]) > 0.01 else None,
+        peak_recoil["frame"] if abs(float(peak_recoil["mechanics"]["recoil_pitch_deg"])) > 2.0 else None,
+    )
+    for cand in candidates:
         if cand is not None and int(cand) not in picks and len(picks) < max_count:
             picks.append(int(cand))
 
@@ -487,6 +515,10 @@ def _configure_cycles_cpu(width: int, height: int, samples: int) -> None:
     scene.view_settings.look = "None"
     scene.view_settings.exposure = 0.0
     scene.view_settings.gamma = 1.0
+    # Prevent Video Sequencer or Compositor node graphs from spoofing rendered X-Ray PNGs.
+    scene.render.use_sequencer = False
+    scene.render.use_compositing = False
+    scene.use_nodes = False
 
 
 def run_xray_in_blender(args: argparse.Namespace) -> int:
@@ -538,9 +570,16 @@ def run_xray_in_blender(args: argparse.Namespace) -> int:
 
     frames_data: list[dict[str, Any]] = []
     colliding_faces_cache: dict[int, dict[str, set[int]]] = {}
-    start_poses: dict[str, Matrix] = {}
-    end_poses: dict[str, Matrix] = {}
-    track_bones = ("wpn_root", "wpn_slide", "wpn_mag", "wpn_trigger", "hand_ik.L", "hand_ik.R")
+    primary_track_bones = ("wpn_root", "wpn_slide", "wpn_mag", "wpn_trigger", "hand_ik.L", "hand_ik.R")
+    deform_bones = sorted(bn for bn, bi in manifest_bones.items() if bi.get("use_deform", True))
+    canon_pose_mats: dict[str, Matrix] = {
+        bn: Matrix(bi["idle_pose_matrix"])
+        for bn, bi in manifest_bones.items()
+        if "idle_pose_matrix" in bi
+    }
+    start_pose_mats: dict[str, Matrix] = {}
+    end_pose_mats: dict[str, Matrix] = {}
+    end_tails: dict[str, Vector] = {}
 
     for frame in range(f_start, f_end + 1):
         scene.frame_set(frame)
@@ -548,9 +587,10 @@ def run_xray_in_blender(args: argparse.Namespace) -> int:
         deps = bpy.context.evaluated_depsgraph_get()
 
         if frame == f_start:
-            start_poses = {bn: (rig.matrix_world @ rig.pose.bones[bn].matrix).copy() for bn in track_bones}
+            start_pose_mats = {bn: rig.pose.bones[bn].matrix.copy() for bn in manifest_bones.keys()}
         if frame == f_end:
-            end_poses = {bn: (rig.matrix_world @ rig.pose.bones[bn].matrix).copy() for bn in track_bones}
+            end_pose_mats = {bn: rig.pose.bones[bn].matrix.copy() for bn in manifest_bones.keys()}
+            end_tails = {bn: (rig.matrix_world @ rig.pose.bones[bn].tail).copy() for bn in deform_bones}
 
         # BVHTree pairwise collisions across all 6 canonical meshes
         bvh_map: dict[str, tuple[Any, list[Vector]]] = {
@@ -669,16 +709,27 @@ def run_xray_in_blender(args: argparse.Namespace) -> int:
             }
         )
 
-    # Idle return error (frame_end vs frame_start)
+    # Idle return error (frame_end vs canonical Frame 1 across ALL deform bones)
+    ref_pose_mats = canon_pose_mats if len(canon_pose_mats) == len(manifest_bones) else start_pose_mats
     idle_return_err: dict[str, dict[str, float]] = {}
     max_ret_pos = 0.0
     max_ret_deg = 0.0
-    for bn in track_bones:
-        p_err = (end_poses[bn].translation - start_poses[bn].translation).length
-        q_err = math.degrees(abs(start_poses[bn].to_quaternion().rotation_difference(end_poses[bn].to_quaternion()).angle))
-        idle_return_err[bn] = {"pos_err_m": round(float(p_err), 5), "rot_err_deg": round(float(q_err), 3)}
+    for bn in deform_bones:
+        ref_m = ref_pose_mats[bn]
+        end_m = end_pose_mats[bn]
+        ref_world_head = (rig.matrix_world @ ref_m).translation
+        end_world_head = (rig.matrix_world @ end_m).translation
+        bone_len = float(rig.data.bones[bn].length)
+        ref_world_tail = (rig.matrix_world @ (ref_m @ Vector((0.0, bone_len, 0.0))))
+        end_world_tail = end_tails[bn]
+        p_err = max((end_world_head - ref_world_head).length, (end_world_tail - ref_world_tail).length)
+        ref_rel_q = _pose_local_rel_mat(rig, bn, ref_pose_mats).to_quaternion()
+        end_rel_q = _pose_local_rel_mat(rig, bn, end_pose_mats).to_quaternion()
+        q_err = _quat_angle_deg(ref_rel_q, end_rel_q)
         max_ret_pos = max(max_ret_pos, p_err)
         max_ret_deg = max(max_ret_deg, q_err)
+        if bn in primary_track_bones or p_err > 0.001 or q_err > 0.5:
+            idle_return_err[bn] = {"pos_err_m": round(float(p_err), 5), "rot_err_deg": round(float(q_err), 3)}
 
     worst_col_row = max(frames_data, key=lambda r: r["collisions"]["total_colliding_polygons"])
     summary = {
@@ -694,6 +745,7 @@ def run_xray_in_blender(args: argparse.Namespace) -> int:
         "max_mag_off_axis_m": max(r["mechanics"]["mag_off_axis_m"] for r in frames_data),
         "max_trigger_pull_deg": max(r["mechanics"]["trigger_pull_deg"] for r in frames_data),
         "max_abs_recoil_pitch_deg": max(abs(r["mechanics"]["recoil_pitch_deg"]) for r in frames_data),
+        "max_pos_recoil_pitch_deg": max(r["mechanics"]["recoil_pitch_deg"] for r in frames_data),
         "min_index_to_trigger_m": min(r["contacts"]["index_to_trigger_m"] for r in frames_data),
         "min_left_hand_to_grip_m": min(r["contacts"]["left_hand_to_grip_m"] for r in frames_data),
         "start_left_hand_to_grip_m": frames_data[0]["contacts"]["left_hand_to_grip_m"],
@@ -702,6 +754,7 @@ def run_xray_in_blender(args: argparse.Namespace) -> int:
         "min_left_hand_to_slide_grab_m": min(r["contacts"]["left_hand_to_slide_grab_m"] for r in frames_data),
         "idle_return_max_pos_err_m": round(float(max_ret_pos), 5),
         "idle_return_max_rot_err_deg": round(float(max_ret_deg), 3),
+        "idle_return_ref": "canonical_f1" if len(canon_pose_mats) == len(manifest_bones) else "candidate_f1",
         "idle_return_by_bone": idle_return_err,
     }
 

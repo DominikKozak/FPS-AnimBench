@@ -136,6 +136,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         if args.end < args.start:
             parser.error("--end must be >= --start.")
         args.frame_list = list(range(args.start, args.end + 1, args.step))
+        if args.end not in args.frame_list:
+            args.frame_list.append(args.end)
     return args
 
 
@@ -658,6 +660,7 @@ def blender_main(args: argparse.Namespace) -> None:
 
     for frame in args.frame_list:
         scene.frame_set(frame)
+        bpy.context.view_layer.update()
 
         fps_name = f"frame_{frame:04d}_fps.png"
         scene.camera = fps_cam

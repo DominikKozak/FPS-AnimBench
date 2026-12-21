@@ -20,15 +20,105 @@
     "max_mag_off_axis_m": 0.0,
     "max_trigger_pull_deg": 0.0,
     "max_abs_recoil_pitch_deg": 0.0,
+    "max_pos_recoil_pitch_deg": 0.0,
     "min_index_to_trigger_m": 0.03907,
     "min_left_hand_to_grip_m": 0.05591,
     "start_left_hand_to_grip_m": 0.10669,
     "end_left_hand_to_grip_m": 0.05591,
     "min_left_hand_to_mag_m": 0.028,
     "min_left_hand_to_slide_grab_m": 0.08537,
-    "idle_return_max_pos_err_m": 0.067,
-    "idle_return_max_rot_err_deg": 0.0,
+    "idle_return_max_pos_err_m": 0.09861,
+    "idle_return_max_rot_err_deg": 39.0,
+    "idle_return_ref": "canonical_f1",
     "idle_return_by_bone": {
+      "forearm.L": {
+        "pos_err_m": 0.067,
+        "rot_err_deg": 4.181
+      },
+      "hand_ik.L": {
+        "pos_err_m": 0.067,
+        "rot_err_deg": 0.0
+      },
+      "hand_ik.R": {
+        "pos_err_m": 0.0,
+        "rot_err_deg": 0.0
+      },
+      "index_01.L": {
+        "pos_err_m": 0.07997,
+        "rot_err_deg": 39.0
+      },
+      "index_01.R": {
+        "pos_err_m": 0.01227,
+        "rot_err_deg": 23.631
+      },
+      "index_02.L": {
+        "pos_err_m": 0.08923,
+        "rot_err_deg": 24.0
+      },
+      "index_02.R": {
+        "pos_err_m": 0.02146,
+        "rot_err_deg": 4.0
+      },
+      "index_03.L": {
+        "pos_err_m": 0.09679,
+        "rot_err_deg": 14.0
+      },
+      "index_03.R": {
+        "pos_err_m": 0.02869,
+        "rot_err_deg": 2.0
+      },
+      "middle_01.L": {
+        "pos_err_m": 0.08084,
+        "rot_err_deg": 39.0
+      },
+      "middle_02.L": {
+        "pos_err_m": 0.09084,
+        "rot_err_deg": 24.0
+      },
+      "middle_03.L": {
+        "pos_err_m": 0.09861,
+        "rot_err_deg": 14.0
+      },
+      "pinky_01.L": {
+        "pos_err_m": 0.07709,
+        "rot_err_deg": 36.0
+      },
+      "pinky_02.L": {
+        "pos_err_m": 0.08435,
+        "rot_err_deg": 22.0
+      },
+      "pinky_03.L": {
+        "pos_err_m": 0.08993,
+        "rot_err_deg": 12.0
+      },
+      "ring_01.L": {
+        "pos_err_m": 0.07966,
+        "rot_err_deg": 38.0
+      },
+      "ring_02.L": {
+        "pos_err_m": 0.08816,
+        "rot_err_deg": 23.0
+      },
+      "ring_03.L": {
+        "pos_err_m": 0.09483,
+        "rot_err_deg": 14.0
+      },
+      "thumb_01.L": {
+        "pos_err_m": 0.067,
+        "rot_err_deg": 0.499
+      },
+      "thumb_02.L": {
+        "pos_err_m": 0.06688,
+        "rot_err_deg": 1.0
+      },
+      "thumb_03.L": {
+        "pos_err_m": 0.06657,
+        "rot_err_deg": 0.5
+      },
+      "wpn_mag": {
+        "pos_err_m": 0.0,
+        "rot_err_deg": 0.0
+      },
       "wpn_root": {
         "pos_err_m": 0.0,
         "rot_err_deg": 0.0
@@ -37,19 +127,7 @@
         "pos_err_m": 0.0,
         "rot_err_deg": 0.0
       },
-      "wpn_mag": {
-        "pos_err_m": 0.0,
-        "rot_err_deg": 0.0
-      },
       "wpn_trigger": {
-        "pos_err_m": 0.0,
-        "rot_err_deg": 0.0
-      },
-      "hand_ik.L": {
-        "pos_err_m": 0.067,
-        "rot_err_deg": 0.0
-      },
-      "hand_ik.R": {
         "pos_err_m": 0.0,
         "rot_err_deg": 0.0
       }

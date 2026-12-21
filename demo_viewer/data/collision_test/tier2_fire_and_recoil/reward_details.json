@@ -1,12 +1,12 @@
 {
-  "reward": 0.2,
-  "total_score": 2,
+  "reward": 0.0,
+  "total_score": 0,
   "stage": "vlm_judge",
   "mode": "deterministic",
   "provider": "geometry",
   "model": "geometry-grader-v1",
   "telekinesis_flags": [],
-  "overall_summary": "[geometry-grader-v1] Total 2/10 (telekinesis_flags=0, max_col_polys=192).",
+  "overall_summary": "[geometry-grader-v1] Total 0/10 (telekinesis_flags=0, max_col_polys=192).",
   "telemetry_summary": {
     "frames_with_collisions": 2,
     "max_colliding_polygons": 192,
@@ -20,6 +20,7 @@
     "max_mag_off_axis_m": 0.0,
     "max_trigger_pull_deg": 0.0,
     "max_abs_recoil_pitch_deg": 0.0,
+    "max_pos_recoil_pitch_deg": 0.0,
     "min_index_to_trigger_m": 0.0421,
     "min_left_hand_to_grip_m": 0.05564,
     "start_left_hand_to_grip_m": 0.05564,
@@ -28,7 +29,20 @@
     "min_left_hand_to_slide_grab_m": 0.03001,
     "idle_return_max_pos_err_m": 0.0,
     "idle_return_max_rot_err_deg": 0.0,
+    "idle_return_ref": "canonical_f1",
     "idle_return_by_bone": {
+      "hand_ik.L": {
+        "pos_err_m": 0.0,
+        "rot_err_deg": 0.0
+      },
+      "hand_ik.R": {
+        "pos_err_m": 0.0,
+        "rot_err_deg": 0.0
+      },
+      "wpn_mag": {
+        "pos_err_m": 0.0,
+        "rot_err_deg": 0.0
+      },
       "wpn_root": {
         "pos_err_m": 0.0,
         "rot_err_deg": 0.0
@@ -37,19 +51,7 @@
         "pos_err_m": 0.0,
         "rot_err_deg": 0.0
       },
-      "wpn_mag": {
-        "pos_err_m": 0.0,
-        "rot_err_deg": 0.0
-      },
       "wpn_trigger": {
-        "pos_err_m": 0.0,
-        "rot_err_deg": 0.0
-      },
-      "hand_ik.L": {
-        "pos_err_m": 0.0,
-        "rot_err_deg": 0.0
-      },
-      "hand_ik.R": {
         "pos_err_m": 0.0,
         "rot_err_deg": 0.0
       }

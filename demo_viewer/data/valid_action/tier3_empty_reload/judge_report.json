@@ -3,14 +3,15 @@
   "mode": "deterministic",
   "provider": "geometry",
   "model": "geometry-grader-v1",
-  "latency_sec": 0.0,
-  "total_score": 8,
+  "latency_sec": 0.0001,
+  "total_score": 7,
   "max_score": 10,
-  "reward": 0.8,
+  "reward": 0.7,
   "reference_files": [],
   "deterministic_telekinesis_flags": [
     "telekinetic_trigger: 4 frame(s) trig_deg > 5 while idx_to_trig_mm > 25 (e.g. F2: trig_deg=5.7, idx_to_trig_mm=42.2)",
-    "telekinetic_magazine: 2 frame(s) |mag_mm| > 20 while lh_to_mag_mm > 45 (e.g. F9: mag_mm=94.8, lh_to_mag_mm=52.6)"
+    "telekinetic_magazine: 2 frame(s) |mag_mm| > 20 while lh_to_mag_mm > 45 (e.g. F9: mag_mm=94.8, lh_to_mag_mm=52.6)",
+    "telekinetic_slide_rack: 3 frame(s) slide_mm > 20 without firing trigger while lh_to_slide_mm > 65 (e.g. F3: slide_mm=31.1, lh_to_slide_mm=93.9)"
   ],
   "support_grip_check": null,
   "collision_check": {
@@ -32,20 +33,21 @@
   ],
   "judge_locked": true,
   "evaluation": {
-    "mechanics": 2,
-    "mechanics_reason": "Reload check: mag=115.0mm (off=0.0mm), slide=42.0mm.",
+    "mechanics": 1,
+    "mechanics_reason": "Reload check: mag=115.0mm (off=0.0mm), slide=42.0mm. Out-of-order reload phases (mag_out=F10, mag_in=F11, slide_rack=F3). Cross-tier unwanted trigger pull (22.0deg>5deg).",
     "contacts": 0,
-    "contacts_reason": "Multiple telekinetic contact mismatches: telekinetic_trigger: 4 frame(s) trig_deg > 5 while idx_to_trig_mm > 25 (e.g. F2: trig_deg=5.7, idx_to_trig_mm=42.2); telekinetic_magazine: 2 frame(s) |mag_mm| > 20 while lh_to_mag_mm > 45 (e.g. F9: mag_mm=94.8, lh_to_mag_mm=52.6)",
+    "contacts_reason": "Multiple telekinetic contact mismatches: telekinetic_trigger: 4 frame(s) trig_deg > 5 while idx_to_trig_mm > 25 (e.g. F2: trig_deg=5.7, idx_to_trig_mm=42.2); telekinetic_magazine: 2 frame(s) |mag_mm| > 20 while lh_to_mag_mm > 45 (e.g. F9: mag_mm=94.8, lh_to_mag_mm=52.6); telekinetic_slide_rack: 3 frame(s) slide_mm > 20 without firing trigger while lh_to_slide_mm > 65 (e.g. F3: slide_mm=31.1, lh_to_slide_mm=93.9)",
     "collisions": 2,
     "collisions_reason": "Zero BVH collisions across all evaluated frames.",
     "anatomy": 2,
     "anatomy_reason": "All finger limits respected and wrists stayed below 85 deg overbend threshold.",
     "readability": 2,
-    "readability_reason": "Returns cleanly to idle (max_pos_err=0.0000m).",
+    "readability_reason": "Returns cleanly to canonical idle (pos_err=0.0mm, rot_err=0.00deg).",
     "telekinesis_flags": [
       "telekinetic_trigger: 4 frame(s) trig_deg > 5 while idx_to_trig_mm > 25 (e.g. F2: trig_deg=5.7, idx_to_trig_mm=42.2)",
-      "telekinetic_magazine: 2 frame(s) |mag_mm| > 20 while lh_to_mag_mm > 45 (e.g. F9: mag_mm=94.8, lh_to_mag_mm=52.6)"
+      "telekinetic_magazine: 2 frame(s) |mag_mm| > 20 while lh_to_mag_mm > 45 (e.g. F9: mag_mm=94.8, lh_to_mag_mm=52.6)",
+      "telekinetic_slide_rack: 3 frame(s) slide_mm > 20 without firing trigger while lh_to_slide_mm > 65 (e.g. F3: slide_mm=31.1, lh_to_slide_mm=93.9)"
     ],
-    "overall_summary": "[geometry-grader-v1] Total 8/10 (telekinesis_flags=2, max_col_polys=0)."
+    "overall_summary": "[geometry-grader-v1] Total 7/10 (telekinesis_flags=3, max_col_polys=0)."
   }
 }

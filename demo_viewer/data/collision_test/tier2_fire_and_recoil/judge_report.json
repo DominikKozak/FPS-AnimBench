@@ -3,10 +3,10 @@
   "mode": "deterministic",
   "provider": "geometry",
   "model": "geometry-grader-v1",
-  "latency_sec": 0.0,
-  "total_score": 2,
+  "latency_sec": 0.0001,
+  "total_score": 0,
   "max_score": 10,
-  "reward": 0.2,
+  "reward": 0.0,
   "reference_files": [],
   "deterministic_telekinesis_flags": [],
   "support_grip_check": null,
@@ -33,16 +33,16 @@
   "judge_locked": true,
   "evaluation": {
     "mechanics": 0,
-    "mechanics_reason": "Fire check: slide=0.0mm, trig=0.0deg, recoil=0.0deg.",
+    "mechanics_reason": "Fire check: slide=0.0mm, trig=0.0deg, recoil=+0.0deg.",
     "contacts": 0,
-    "contacts_reason": "Capped to 0: severe hand-through-weapon penetration (192 max polys over 2 frame(s)) is not a valid physical contact. (Telemetry: No telekinetic motion flags detected against telemetry thresholds.)",
+    "contacts_reason": "Capped to 0: required task action failed (mechanics=0).",
     "collisions": 0,
-    "collisions_reason": "Severe penetration: 192 max polys over 2 frame(s) (peak 192 polys >= 80; 2/4 frames (50%) above 30 polys > 30%).",
-    "anatomy": 2,
-    "anatomy_reason": "All finger limits respected and wrists stayed below 85 deg overbend threshold.",
+    "collisions_reason": "Capped to 0: required task action failed (mechanics=0). (Severe penetration: 192 max polys over 2 frame(s) (peak 192 polys >= 80; 2/4 frames (50%) above 30 polys > 30%).)",
+    "anatomy": 0,
+    "anatomy_reason": "Capped to 0 (no-op total <= 1/10): required task action failed (mechanics=0).",
     "readability": 0,
-    "readability_reason": "Unreadable: severe hand-through-weapon penetration (192 max polys over 2 frame(s)) breaks the weapon silhouette.",
+    "readability_reason": "Capped to 0: required task action failed (mechanics=0).",
     "telekinesis_flags": [],
-    "overall_summary": "[geometry-grader-v1] Total 2/10 (telekinesis_flags=0, max_col_polys=192)."
+    "overall_summary": "[geometry-grader-v1] Total 0/10 (telekinesis_flags=0, max_col_polys=192)."
   }
 }

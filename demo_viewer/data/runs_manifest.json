@@ -1,7 +1,7 @@
 {
   "schema": "fps_animbench_viewer_manifest_v1",
   "project": "FPS-AnimBench",
-  "updated_at": "2026-12-20T23:32:44.701367Z",
+  "updated_at": "2026-12-21T00:22:20.191927Z",
   "tiers": [
     {
       "id": "tier1_trigger_discipline",
@@ -34,9 +34,9 @@
   "models": [
     {
       "id": "valid_action",
-      "name": "Pilot: Valid Action (geometry-grader-v1 8/10)",
+      "name": "Pilot: Valid Action (geometry-grader-v1 7/10)",
       "provider": "pilot-fixture",
-      "notes": "Synthetic collision-free fixture with telekinetic trigger & magazine movements caught by geometry-grader-v1 (8/10).",
+      "notes": "Synthetic collision-free combined 12-frame fixture with telekinetic trigger/magazine/slide-rack motion and out-of-order phases (geometry-grader-v1 7/10).",
       "runs": {
         "tier2_fire_and_recoil": {
           "tier": "tier2_fire_and_recoil",
@@ -49,16 +49,21 @@
             "xray_clip": "data/valid_action/tier2_fire_and_recoil/xray_clip.mp4",
             "reward": "data/valid_action/tier2_fire_and_recoil/reward.json",
             "reward_details": "data/valid_action/tier2_fire_and_recoil/reward_details.json",
-            "judge_report": "data/valid_action/tier2_fire_and_recoil/judge_report.json"
+            "judge_report": "data/valid_action/tier2_fire_and_recoil/judge_report.json",
+            "prefilter_report": "data/valid_action/tier2_fire_and_recoil/prefilter_report.json"
           },
           "summary_cache": {
-            "reward": 0.8,
-            "total_score": 8,
+            "reward": 0.7,
+            "total_score": 7,
             "max_score": 10,
             "stage": "vlm_judge",
             "prefilter_passed": true,
             "frames_with_collisions": 0,
             "max_colliding_polygons": 0,
+            "collision_band": 2,
+            "collision_severe": false,
+            "support_grip_seated": null,
+            "mechanics_score": 1,
             "frame_count": 12,
             "playback_frame_count": 6,
             "fps": 30.0,
@@ -83,20 +88,25 @@
             "xray_clip": "data/valid_action/tier3_empty_reload/xray_clip.mp4",
             "reward": "data/valid_action/tier3_empty_reload/reward.json",
             "reward_details": "data/valid_action/tier3_empty_reload/reward_details.json",
-            "judge_report": "data/valid_action/tier3_empty_reload/judge_report.json"
+            "judge_report": "data/valid_action/tier3_empty_reload/judge_report.json",
+            "prefilter_report": "data/valid_action/tier3_empty_reload/prefilter_report.json"
           },
           "summary_cache": {
-            "reward": 0.8,
-            "total_score": 8,
+            "reward": 0.7,
+            "total_score": 7,
             "max_score": 10,
             "stage": "vlm_judge",
             "prefilter_passed": true,
             "frames_with_collisions": 0,
             "max_colliding_polygons": 0,
+            "collision_band": 2,
+            "collision_severe": false,
+            "support_grip_seated": null,
+            "mechanics_score": 1,
             "frame_count": 12,
             "playback_frame_count": 6,
             "fps": 30.0,
-            "telekinesis_count": 2,
+            "telekinesis_count": 3,
             "judge_mode": "deterministic",
             "judge_model": "geometry-grader-v1",
             "judge_locked": true
@@ -110,9 +120,9 @@
     },
     {
       "id": "collision_test",
-      "name": "Pilot: Severe Collision (geometry-grader-v1 2/10)",
+      "name": "Pilot: Severe Collision (geometry-grader-v1 0/10)",
       "provider": "pilot-fixture",
-      "notes": "Synthetic clipping fixture where hand slams through weapon frame/slide (192 colliding polygons). Severe penetration caps contacts and readability (geometry-grader-v1 2/10).",
+      "notes": "Synthetic clipping fixture where hand slams through weapon frame/slide (192 colliding polygons) with no firing mechanics (geometry-grader-v1 0/10).",
       "runs": {
         "tier2_fire_and_recoil": {
           "tier": "tier2_fire_and_recoil",
@@ -125,16 +135,21 @@
             "xray_clip": "data/collision_test/tier2_fire_and_recoil/xray_clip.mp4",
             "reward": "data/collision_test/tier2_fire_and_recoil/reward.json",
             "reward_details": "data/collision_test/tier2_fire_and_recoil/reward_details.json",
-            "judge_report": "data/collision_test/tier2_fire_and_recoil/judge_report.json"
+            "judge_report": "data/collision_test/tier2_fire_and_recoil/judge_report.json",
+            "prefilter_report": "data/collision_test/tier2_fire_and_recoil/prefilter_report.json"
           },
           "summary_cache": {
-            "reward": 0.2,
-            "total_score": 2,
+            "reward": 0.0,
+            "total_score": 0,
             "max_score": 10,
             "stage": "vlm_judge",
             "prefilter_passed": true,
             "frames_with_collisions": 2,
             "max_colliding_polygons": 192,
+            "collision_band": 0,
+            "collision_severe": true,
+            "support_grip_seated": null,
+            "mechanics_score": 0,
             "frame_count": 4,
             "playback_frame_count": 4,
             "fps": 30.0,
@@ -266,6 +281,10 @@
             "prefilter_passed": true,
             "frames_with_collisions": 0,
             "max_colliding_polygons": 0,
+            "collision_band": 2,
+            "collision_severe": false,
+            "support_grip_seated": false,
+            "mechanics_score": 1,
             "frame_count": 16,
             "playback_frame_count": 16,
             "fps": 30.0,
@@ -274,7 +293,7 @@
             "judge_model": "geometry-grader-v1",
             "judge_locked": true
           },
-          "notes": "Harbor job live_tier1_claude_sonnet55_gemini (14 turns, 142 s). Official verdict re-scored offline by geometry-grader-v1 from the run's verifier telemetry."
+          "notes": "Harbor job live_tier1_claude_sonnet55_gemini (14 turns, 142 s). Official verdict re-scored offline by hardened geometry-grader-v1."
         },
         "tier2_fire_and_recoil": {
           "tier": "tier2_fire_and_recoil",
@@ -298,6 +317,10 @@
             "prefilter_passed": true,
             "frames_with_collisions": 16,
             "max_colliding_polygons": 20,
+            "collision_band": 1,
+            "collision_severe": false,
+            "support_grip_seated": null,
+            "mechanics_score": 2,
             "frame_count": 24,
             "playback_frame_count": 24,
             "fps": 30.0,
@@ -306,7 +329,7 @@
             "judge_model": "geometry-grader-v1",
             "judge_locked": true
           },
-          "notes": "Harbor job geo_tier2_claude_sonnet55 (13 turns, 97 s agent). Graded by geometry-grader-v1 in the offline Docker verifier, then re-scored offline with the collision-severity calibration."
+          "notes": "Harbor job geo_tier2_claude_sonnet55 (13 turns, 97 s agent). Re-scored offline by hardened geometry-grader-v1."
         },
         "tier3_empty_reload": {
           "tier": "tier3_empty_reload",
@@ -330,6 +353,10 @@
             "prefilter_passed": true,
             "frames_with_collisions": 56,
             "max_colliding_polygons": 210,
+            "collision_band": 0,
+            "collision_severe": true,
+            "support_grip_seated": null,
+            "mechanics_score": 1,
             "frame_count": 60,
             "playback_frame_count": 60,
             "fps": 30.0,
@@ -338,7 +365,7 @@
             "judge_model": "geometry-grader-v1",
             "judge_locked": true
           },
-          "notes": "Harbor job geo_tier3_claude_sonnet55 (6 turns, 113 s agent). Graded by geometry-grader-v1 in the offline Docker verifier, then re-scored offline with the collision-severity calibration."
+          "notes": "Harbor job geo_tier3_claude_sonnet55 (6 turns, 113 s agent). Re-scored offline by hardened geometry-grader-v1."
         }
       }
     },
@@ -370,6 +397,10 @@
             "prefilter_passed": true,
             "frames_with_collisions": 0,
             "max_colliding_polygons": 0,
+            "collision_band": 2,
+            "collision_severe": false,
+            "support_grip_seated": true,
+            "mechanics_score": 2,
             "frame_count": 16,
             "playback_frame_count": 16,
             "fps": 30.0,
@@ -378,7 +409,7 @@
             "judge_model": "geometry-grader-v1",
             "judge_locked": true
           },
-          "notes": "Harbor job geo_tier1_gemini_neon_high (25 turns, 352 s agent). Graded offline by geometry-grader-v1 in the Docker verifier."
+          "notes": "Harbor job geo_tier1_gemini_neon_high (25 turns, 352 s agent). Re-scored offline by hardened geometry-grader-v1."
         },
         "tier2_fire_and_recoil": {
           "tier": "tier2_fire_and_recoil",
@@ -402,6 +433,10 @@
             "prefilter_passed": true,
             "frames_with_collisions": 14,
             "max_colliding_polygons": 17,
+            "collision_band": 1,
+            "collision_severe": false,
+            "support_grip_seated": null,
+            "mechanics_score": 2,
             "frame_count": 24,
             "playback_frame_count": 24,
             "fps": 30.0,
@@ -410,7 +445,7 @@
             "judge_model": "geometry-grader-v1",
             "judge_locked": true
           },
-          "notes": "Harbor job geo_tier2_gemini_neon_high (24 turns, 427 s agent). Graded offline by geometry-grader-v1 in the Docker verifier."
+          "notes": "Harbor job geo_tier2_gemini_neon_high (24 turns, 427 s agent). Re-scored offline by hardened geometry-grader-v1."
         },
         "tier3_empty_reload": {
           "tier": "tier3_empty_reload",
@@ -434,6 +469,10 @@
             "prefilter_passed": true,
             "frames_with_collisions": 48,
             "max_colliding_polygons": 171,
+            "collision_band": 0,
+            "collision_severe": true,
+            "support_grip_seated": null,
+            "mechanics_score": 1,
             "frame_count": 60,
             "playback_frame_count": 60,
             "fps": 30.0,
@@ -442,7 +481,7 @@
             "judge_model": "geometry-grader-v1",
             "judge_locked": true
           },
-          "notes": "Harbor job geo_tier3_gemini_neon_high (44 turns, 1107 s agent). Graded offline by geometry-grader-v1 in the Docker verifier."
+          "notes": "Harbor job geo_tier3_gemini_neon_high (44 turns, 1107 s agent). Re-scored offline by hardened geometry-grader-v1."
         }
       }
     }

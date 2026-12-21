@@ -1,27 +1,13 @@
 {
   "schema": "fps_animbench_telemetry_v1",
-  "blender_version": "4.5.18 LTS",
+  "blender_version": "4.5.10 LTS",
   "scene": {
     "frame_start": 1,
     "frame_end": 24,
     "frame_count": 24,
     "fps": 30
   },
-  "glb": {
-    "file": "animation.glb",
-    "size_bytes": 332696,
-    "export_sec": 0.2504,
-    "exported_objects": [
-      "FPS_Rig",
-      "mesh_wpn_frame",
-      "mesh_wpn_slide",
-      "mesh_wpn_mag",
-      "mesh_wpn_trigger",
-      "mesh_hand_R",
-      "mesh_hand_L",
-      "cam_fps"
-    ]
-  },
+  "glb": null,
   "summary": {
     "frames_with_collisions": 16,
     "max_colliding_polygons": 20,
@@ -35,15 +21,41 @@
     "max_mag_off_axis_m": 0.0,
     "max_trigger_pull_deg": 22.0,
     "max_abs_recoil_pitch_deg": 9.0,
+    "max_pos_recoil_pitch_deg": 9.0,
     "min_index_to_trigger_m": 0.01643,
     "min_left_hand_to_grip_m": 0.05564,
     "start_left_hand_to_grip_m": 0.05564,
     "end_left_hand_to_grip_m": 0.05564,
     "min_left_hand_to_mag_m": 0.0325,
     "min_left_hand_to_slide_grab_m": 0.09065,
-    "idle_return_max_pos_err_m": 0.0,
-    "idle_return_max_rot_err_deg": 0.0,
+    "idle_return_max_pos_err_m": 0.00407,
+    "idle_return_max_rot_err_deg": 2.0,
+    "idle_return_ref": "canonical_f1",
     "idle_return_by_bone": {
+      "hand_ik.L": {
+        "pos_err_m": 0.0,
+        "rot_err_deg": 0.0
+      },
+      "hand_ik.R": {
+        "pos_err_m": 0.0,
+        "rot_err_deg": 0.0
+      },
+      "index_01.R": {
+        "pos_err_m": 0.00105,
+        "rot_err_deg": 2.0
+      },
+      "index_02.R": {
+        "pos_err_m": 0.00258,
+        "rot_err_deg": 2.0
+      },
+      "index_03.R": {
+        "pos_err_m": 0.00407,
+        "rot_err_deg": 1.0
+      },
+      "wpn_mag": {
+        "pos_err_m": 0.0,
+        "rot_err_deg": 0.0
+      },
       "wpn_root": {
         "pos_err_m": 0.0,
         "rot_err_deg": 0.0
@@ -52,19 +64,7 @@
         "pos_err_m": 0.0,
         "rot_err_deg": 0.0
       },
-      "wpn_mag": {
-        "pos_err_m": 0.0,
-        "rot_err_deg": 0.0
-      },
       "wpn_trigger": {
-        "pos_err_m": 0.0,
-        "rot_err_deg": 0.0
-      },
-      "hand_ik.L": {
-        "pos_err_m": 0.0,
-        "rot_err_deg": 0.0
-      },
-      "hand_ik.R": {
         "pos_err_m": 0.0,
         "rot_err_deg": 0.0
       }
@@ -78,187 +78,53 @@
     "contact_sheet_frames": [
       1,
       4,
-      6,
-      8,
-      10,
-      24
-    ],
-    "clip_frames": [
-      1,
-      2,
-      3,
-      4,
-      5,
-      6,
       7,
       8,
-      9,
       10,
-      11,
-      12,
-      13,
-      14,
-      15,
-      16,
-      17,
-      18,
-      19,
-      20,
-      21,
-      22,
-      23,
       24
     ],
-    "total_render_sec": 137.614,
+    "clip_frames": [],
+    "total_render_sec": 6.9339,
     "raw_frames": {
       "1": {
         "fps_file": "frame_0001_xray_fps.png",
         "side_file": "frame_0001_xray_side.png",
-        "render_sec": 5.7067,
+        "render_sec": 1.1401,
         "sbs_file": "frame_0001_xray_sbs.png"
-      },
-      "2": {
-        "fps_file": "frame_0002_xray_fps.png",
-        "side_file": "frame_0002_xray_side.png",
-        "render_sec": 5.6809,
-        "sbs_file": "frame_0002_xray_sbs.png"
-      },
-      "3": {
-        "fps_file": "frame_0003_xray_fps.png",
-        "side_file": "frame_0003_xray_side.png",
-        "render_sec": 5.7155,
-        "sbs_file": "frame_0003_xray_sbs.png"
       },
       "4": {
         "fps_file": "frame_0004_xray_fps.png",
         "side_file": "frame_0004_xray_side.png",
-        "render_sec": 5.6999,
+        "render_sec": 1.1631,
         "sbs_file": "frame_0004_xray_sbs.png"
-      },
-      "5": {
-        "fps_file": "frame_0005_xray_fps.png",
-        "side_file": "frame_0005_xray_side.png",
-        "render_sec": 5.7976,
-        "sbs_file": "frame_0005_xray_sbs.png"
-      },
-      "6": {
-        "fps_file": "frame_0006_xray_fps.png",
-        "side_file": "frame_0006_xray_side.png",
-        "render_sec": 5.7058,
-        "sbs_file": "frame_0006_xray_sbs.png"
       },
       "7": {
         "fps_file": "frame_0007_xray_fps.png",
         "side_file": "frame_0007_xray_side.png",
-        "render_sec": 5.6889,
+        "render_sec": 1.1686,
         "sbs_file": "frame_0007_xray_sbs.png"
       },
       "8": {
         "fps_file": "frame_0008_xray_fps.png",
         "side_file": "frame_0008_xray_side.png",
-        "render_sec": 5.7943,
+        "render_sec": 1.1519,
         "sbs_file": "frame_0008_xray_sbs.png"
-      },
-      "9": {
-        "fps_file": "frame_0009_xray_fps.png",
-        "side_file": "frame_0009_xray_side.png",
-        "render_sec": 5.7109,
-        "sbs_file": "frame_0009_xray_sbs.png"
       },
       "10": {
         "fps_file": "frame_0010_xray_fps.png",
         "side_file": "frame_0010_xray_side.png",
-        "render_sec": 5.7925,
+        "render_sec": 1.141,
         "sbs_file": "frame_0010_xray_sbs.png"
-      },
-      "11": {
-        "fps_file": "frame_0011_xray_fps.png",
-        "side_file": "frame_0011_xray_side.png",
-        "render_sec": 5.7921,
-        "sbs_file": "frame_0011_xray_sbs.png"
-      },
-      "12": {
-        "fps_file": "frame_0012_xray_fps.png",
-        "side_file": "frame_0012_xray_side.png",
-        "render_sec": 5.8052,
-        "sbs_file": "frame_0012_xray_sbs.png"
-      },
-      "13": {
-        "fps_file": "frame_0013_xray_fps.png",
-        "side_file": "frame_0013_xray_side.png",
-        "render_sec": 5.7896,
-        "sbs_file": "frame_0013_xray_sbs.png"
-      },
-      "14": {
-        "fps_file": "frame_0014_xray_fps.png",
-        "side_file": "frame_0014_xray_side.png",
-        "render_sec": 5.8917,
-        "sbs_file": "frame_0014_xray_sbs.png"
-      },
-      "15": {
-        "fps_file": "frame_0015_xray_fps.png",
-        "side_file": "frame_0015_xray_side.png",
-        "render_sec": 5.7048,
-        "sbs_file": "frame_0015_xray_sbs.png"
-      },
-      "16": {
-        "fps_file": "frame_0016_xray_fps.png",
-        "side_file": "frame_0016_xray_side.png",
-        "render_sec": 5.696,
-        "sbs_file": "frame_0016_xray_sbs.png"
-      },
-      "17": {
-        "fps_file": "frame_0017_xray_fps.png",
-        "side_file": "frame_0017_xray_side.png",
-        "render_sec": 5.6038,
-        "sbs_file": "frame_0017_xray_sbs.png"
-      },
-      "18": {
-        "fps_file": "frame_0018_xray_fps.png",
-        "side_file": "frame_0018_xray_side.png",
-        "render_sec": 5.6995,
-        "sbs_file": "frame_0018_xray_sbs.png"
-      },
-      "19": {
-        "fps_file": "frame_0019_xray_fps.png",
-        "side_file": "frame_0019_xray_side.png",
-        "render_sec": 5.7916,
-        "sbs_file": "frame_0019_xray_sbs.png"
-      },
-      "20": {
-        "fps_file": "frame_0020_xray_fps.png",
-        "side_file": "frame_0020_xray_side.png",
-        "render_sec": 5.6032,
-        "sbs_file": "frame_0020_xray_sbs.png"
-      },
-      "21": {
-        "fps_file": "frame_0021_xray_fps.png",
-        "side_file": "frame_0021_xray_side.png",
-        "render_sec": 5.6132,
-        "sbs_file": "frame_0021_xray_sbs.png"
-      },
-      "22": {
-        "fps_file": "frame_0022_xray_fps.png",
-        "side_file": "frame_0022_xray_side.png",
-        "render_sec": 5.7004,
-        "sbs_file": "frame_0022_xray_sbs.png"
-      },
-      "23": {
-        "fps_file": "frame_0023_xray_fps.png",
-        "side_file": "frame_0023_xray_side.png",
-        "render_sec": 5.6019,
-        "sbs_file": "frame_0023_xray_sbs.png"
       },
       "24": {
         "fps_file": "frame_0024_xray_fps.png",
         "side_file": "frame_0024_xray_side.png",
-        "render_sec": 5.899,
+        "render_sec": 1.1466,
         "sbs_file": "frame_0024_xray_sbs.png"
       }
     },
     "outputs": {
-      "contact_sheet": "xray_contact_sheet.png",
-      "clip": "xray_clip.mp4"
+      "contact_sheet": "xray_contact_sheet.png"
     }
   },
   "frames": [

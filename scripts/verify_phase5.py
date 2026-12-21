@@ -222,7 +222,7 @@ def main() -> int:
         if len(tmp_manifest["models"]) != 1:
             raise AssertionError(f"Idempotency failed: expected 1 model, got {len(tmp_manifest['models'])}")
         tmp_cache = tmp_manifest["models"][0]["runs"]["tier2_fire_and_recoil"]["summary_cache"]
-        assert tmp_cache["reward"] == 0.8
+        assert tmp_cache["reward"] == 0.7
         provenance = (tmp_cache.get("judge_mode"), tmp_cache.get("judge_model"), tmp_cache.get("judge_locked"))
         if provenance != ("deterministic", "geometry-grader-v1", True):
             raise AssertionError(f"Expected geometry-grader-v1 provenance in summary_cache, got {provenance!r}")

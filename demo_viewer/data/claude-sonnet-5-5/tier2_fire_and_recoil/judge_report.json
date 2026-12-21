@@ -3,7 +3,7 @@
   "mode": "deterministic",
   "provider": "geometry",
   "model": "geometry-grader-v1",
-  "latency_sec": 0.0,
+  "latency_sec": 0.0001,
   "total_score": 9,
   "max_score": 10,
   "reward": 0.9,
@@ -30,7 +30,7 @@
   "judge_locked": true,
   "evaluation": {
     "mechanics": 2,
-    "mechanics_reason": "Fire check: slide=42.0mm, trig=22.0deg, recoil=9.0deg.",
+    "mechanics_reason": "Fire check: slide=42.0mm, trig=22.0deg, recoil=+9.0deg.",
     "contacts": 2,
     "contacts_reason": "No telekinetic motion flags detected against telemetry thresholds.",
     "collisions": 1,
@@ -38,7 +38,7 @@
     "anatomy": 2,
     "anatomy_reason": "All finger limits respected and wrists stayed below 85 deg overbend threshold.",
     "readability": 2,
-    "readability_reason": "Returns cleanly to idle (max_pos_err=0.0000m).",
+    "readability_reason": "Returns cleanly to canonical idle (pos_err=4.1mm, rot_err=2.00deg).",
     "telekinesis_flags": [],
     "overall_summary": "[geometry-grader-v1] Total 9/10 (telekinesis_flags=0, max_col_polys=20)."
   }

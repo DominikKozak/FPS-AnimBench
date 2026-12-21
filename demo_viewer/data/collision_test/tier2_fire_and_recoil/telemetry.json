@@ -1,27 +1,13 @@
 {
   "schema": "fps_animbench_telemetry_v1",
-  "blender_version": "4.5.18 LTS",
+  "blender_version": "4.5.10 LTS",
   "scene": {
     "frame_start": 1,
     "frame_end": 4,
     "frame_count": 4,
     "fps": 30
   },
-  "glb": {
-    "file": "animation.glb",
-    "size_bytes": 300112,
-    "export_sec": 0.1548,
-    "exported_objects": [
-      "FPS_Rig",
-      "mesh_wpn_frame",
-      "mesh_wpn_slide",
-      "mesh_wpn_mag",
-      "mesh_wpn_trigger",
-      "mesh_hand_R",
-      "mesh_hand_L",
-      "cam_fps"
-    ]
-  },
+  "glb": null,
   "summary": {
     "frames_with_collisions": 2,
     "max_colliding_polygons": 192,
@@ -35,6 +21,7 @@
     "max_mag_off_axis_m": 0.0,
     "max_trigger_pull_deg": 0.0,
     "max_abs_recoil_pitch_deg": 0.0,
+    "max_pos_recoil_pitch_deg": 0.0,
     "min_index_to_trigger_m": 0.0421,
     "min_left_hand_to_grip_m": 0.05564,
     "start_left_hand_to_grip_m": 0.05564,
@@ -43,7 +30,20 @@
     "min_left_hand_to_slide_grab_m": 0.03001,
     "idle_return_max_pos_err_m": 0.0,
     "idle_return_max_rot_err_deg": 0.0,
+    "idle_return_ref": "canonical_f1",
     "idle_return_by_bone": {
+      "hand_ik.L": {
+        "pos_err_m": 0.0,
+        "rot_err_deg": 0.0
+      },
+      "hand_ik.R": {
+        "pos_err_m": 0.0,
+        "rot_err_deg": 0.0
+      },
+      "wpn_mag": {
+        "pos_err_m": 0.0,
+        "rot_err_deg": 0.0
+      },
       "wpn_root": {
         "pos_err_m": 0.0,
         "rot_err_deg": 0.0
@@ -52,19 +52,7 @@
         "pos_err_m": 0.0,
         "rot_err_deg": 0.0
       },
-      "wpn_mag": {
-        "pos_err_m": 0.0,
-        "rot_err_deg": 0.0
-      },
       "wpn_trigger": {
-        "pos_err_m": 0.0,
-        "rot_err_deg": 0.0
-      },
-      "hand_ik.L": {
-        "pos_err_m": 0.0,
-        "rot_err_deg": 0.0
-      },
-      "hand_ik.R": {
         "pos_err_m": 0.0,
         "rot_err_deg": 0.0
       }
@@ -81,42 +69,36 @@
       3,
       4
     ],
-    "clip_frames": [
-      1,
-      2,
-      3,
-      4
-    ],
-    "total_render_sec": 4.6205,
+    "clip_frames": [],
+    "total_render_sec": 4.573,
     "raw_frames": {
       "1": {
         "fps_file": "frame_0001_xray_fps.png",
         "side_file": "frame_0001_xray_side.png",
-        "render_sec": 1.1208,
+        "render_sec": 1.1206,
         "sbs_file": "frame_0001_xray_sbs.png"
       },
       "2": {
         "fps_file": "frame_0002_xray_fps.png",
         "side_file": "frame_0002_xray_side.png",
-        "render_sec": 1.1823,
+        "render_sec": 1.1735,
         "sbs_file": "frame_0002_xray_sbs.png"
       },
       "3": {
         "fps_file": "frame_0003_xray_fps.png",
         "side_file": "frame_0003_xray_side.png",
-        "render_sec": 1.1724,
+        "render_sec": 1.1614,
         "sbs_file": "frame_0003_xray_sbs.png"
       },
       "4": {
         "fps_file": "frame_0004_xray_fps.png",
         "side_file": "frame_0004_xray_side.png",
-        "render_sec": 1.1329,
+        "render_sec": 1.104,
         "sbs_file": "frame_0004_xray_sbs.png"
       }
     },
     "outputs": {
-      "contact_sheet": "xray_contact_sheet.png",
-      "clip": "xray_clip.mp4"
+      "contact_sheet": "xray_contact_sheet.png"
     }
   },
   "frames": [
