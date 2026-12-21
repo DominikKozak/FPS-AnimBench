@@ -176,8 +176,8 @@ function collisionFinding(summary, telemetry, rules) {
   const pairText = a && b ? ` (${MESH_NAMES[a] || a} ↔ ${MESH_NAMES[b] || b})` : "";
   const frameText = frame ? ` at frame ${frame}` : "";
   const evidence =
-    `max_colliding_polygons=${polys} · frames_with_collisions=${nFrames}${frame ? ` · worst F${frame}` : ""}` +
-    (graze ? ` · local graze (≤ ${minor} polys)` : severe ? ` · severe (≥ ${severePeak} polys or > ${Math.round(sustained * 100)}% of frames above ${minor})` : "");
+    `Peak ${polys} polygons · ${plural(nFrames, "frame")}${frame ? ` · worst at F${frame}` : ""}` +
+    (graze ? ` (≤ ${minor} graze band)` : severe ? ` (severe: ≥ ${severePeak} or > ${Math.round(sustained * 100)}% of frames > ${minor})` : "");
   if (graze) {
     return {
       severity: "warn",
@@ -223,7 +223,6 @@ function idleReturnFinding(summary, tierId, rules) {
     return {
       severity: "pass",
       title: "Returns cleanly to the starting grip",
-      evidence: `idle_return_err=${posVal.toFixed(1)} mm / ${rotVal.toFixed(1)}°`,
     };
   }
   let worstBone = null;
@@ -241,7 +240,7 @@ function idleReturnFinding(summary, tierId, rules) {
     severity: severe ? "fail" : "warn",
     title: `Doesn't return to the starting pose — ${who.toLowerCase()} ends ${fmtDistanceMm(posVal)} / ${fmtDeg(rotVal)} off`,
     short: "doesn't return to the starting pose",
-    evidence: `idle_return_max_pos_err=${posVal.toFixed(1)} mm · rot_err=${rotVal.toFixed(1)}°${worstBone ? ` · ${worstBone}` : ""}`,
+    evidence: `${posVal.toFixed(1)} mm / ${rotVal.toFixed(1)}° off${worstBone ? ` on ${who.toLowerCase()}` : ""} (limit ${posOk} mm / ${rotOk}°)`,
   };
 }
 
@@ -264,9 +263,9 @@ function tier1GripFinding(telemetry, tierId, rules) {
   const minApproach = Number(exp.min_grip_approach_mm ?? 10);
   const maxRetreat = Number(exp.max_grip_retreat_mm ?? 10);
   const evidence =
-    `${cfg.contact_metric}=${mm.toFixed(1)} mm @ F${last.frame} · limit ${maxMm.toFixed(1)} mm` +
+    `${mm.toFixed(1)} mm at F${last.frame} · limit ${maxMm.toFixed(1)} mm` +
     (ref ? ` (seated reference ${ref.toFixed(1)} mm)` : "") +
-    (startMm !== null ? ` · start ${startMm.toFixed(1)} mm` : "");
+    (startMm !== null ? ` · started at ${startMm.toFixed(1)} mm` : "");
   if (startMm !== null && mm > startMm + maxRetreat) {
     return {
       severity: "fail",
@@ -276,7 +275,7 @@ function tier1GripFinding(telemetry, tierId, rules) {
     };
   }
   if (mm <= maxMm) {
-    return { severity: "pass", title: "Left hand ends on the grip", evidence };
+    return { severity: "pass", title: "Left hand ends on the grip" };
   }
   if (startMm !== null && startMm - mm < minApproach) {
     return {
@@ -313,8 +312,8 @@ function mechanicsFindings(summary, telemetry, tierId, rules) {
   if (typeof exp.trigger_max_deg === "number") {
     out.push(
       trig < exp.trigger_max_deg
-        ? { severity: "pass", title: "Trigger never moves — finger stays outside the guard", evidence: `max_trigger_pull=${trig.toFixed(1)}°` }
-        : { severity: "fail", title: `Trigger moves during a trigger-discipline task (${fmtDeg(trig)})`, short: "trigger moves", evidence: `max_trigger_pull=${trig.toFixed(1)}°` }
+        ? { severity: "pass", title: "Trigger never moves — finger stays outside the guard" }
+        : { severity: "fail", title: `Trigger moves during a trigger-discipline task (${fmtDeg(trig)})`, short: "trigger moves", evidence: `Trigger rotated ${trig.toFixed(1)}° (limit < ${exp.trigger_max_deg}°)` }
     );
   }
   if (typeof exp.index_min_clearance_mm === "number" && typeof last?.contacts?.index_to_trigger_m === "number") {
@@ -432,19 +431,19 @@ export function buildHumanVerdict({ verdict, telemetry, tierId, run, rules, judg
   const joints = Number(summary.frames_with_joint_violations ?? 0);
   const wrist = Number(summary.frames_with_wrist_overbend ?? 0);
   if (wrist > 0) {
-    findings.push({ severity: "warn", title: `Wrist bends past its anatomical limit in ${plural(wrist, "frame")}`, short: "wrist overbends", evidence: `frames_with_wrist_overbend=${wrist}` });
+    findings.push({ severity: "warn", title: `Wrist bends past its anatomical limit in ${plural(wrist, "frame")}`, short: "wrist overbends" });
   }
   if (joints > 0) {
-    findings.push({ severity: "warn", title: `Finger joints exceed natural limits in ${plural(joints, "frame")}`, short: "finger joints overbend", evidence: `frames_with_joint_violations=${joints}` });
+    findings.push({ severity: "warn", title: `Finger joints exceed natural limits in ${plural(joints, "frame")}`, short: "finger joints overbend" });
   }
 
   if (telemetry?.summary) {
-    if (!col) findings.push({ severity: "pass", title: "No hand–weapon intersections in any frame", evidence: "max_colliding_polygons=0" });
+    if (!col) findings.push({ severity: "pass", title: "No hand–weapon intersections in any frame" });
     if (verdict.telekinesisFlags.length === 0) {
-      findings.push({ severity: "pass", title: "Weapon parts move only when a hand touches them", evidence: "telekinesis_flags=[]" });
+      findings.push({ severity: "pass", title: "Weapon parts move only when a hand touches them" });
     }
     if (joints === 0 && wrist === 0) {
-      findings.push({ severity: "pass", title: "Joints stay within anatomical limits", evidence: "joint/wrist violations=0" });
+      findings.push({ severity: "pass", title: "Joints stay within anatomical limits" });
     }
   }
 

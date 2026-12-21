@@ -146,34 +146,69 @@ export class ReportStage {
 
   buildCaseChips() {
     clear(this.dom.chips);
-    for (const c of this.config.featured_cases || []) {
-      const model = this.getModel(c.model);
-      if (!model?.runs?.[c.tier]) continue; // never show a featured case that has no data
-      const row = this.getRow(c.model);
-      const evidence = row?.cells?.[c.tier]?.evidence || row?.evidence;
+    const aiRows = this.leaderboard.rows.filter((r) => r.evidence === "verified" || r.evidence === "provisional");
+    const demoRows = this.leaderboard.rows.filter((r) => r.evidence === "fixture" || r.evidence === "baseline");
+
+    for (const row of aiRows.slice(0, 4)) {
       const btn = el("button", "case-chip");
       btn.type = "button";
-      btn.dataset.model = c.model;
-      btn.dataset.tier = c.tier;
-      btn.appendChild(el("span", "case-chip-label", c.label));
-      if (evidence) btn.appendChild(el("span", `case-chip-tag tag-${evidence}`, EVIDENCE[evidence]?.label.split(" · ")[0] || evidence));
-      btn.addEventListener("click", () => this.select(c.model, c.tier, { autoplay: true }));
+      btn.dataset.model = row.id;
+      btn.appendChild(el("span", "case-chip-label", row.shortName));
+      if (typeof row.mean === "number") {
+        btn.appendChild(el("span", "case-chip-tag num", `${(row.mean * 10).toFixed(1)}/10`));
+      }
+      btn.addEventListener("click", () => {
+        const model = this.getModel(row.id);
+        const nextTier = model?.runs?.[this.state.tierId] ? this.state.tierId : Object.keys(model?.runs || {})[0];
+        if (nextTier) this.select(row.id, nextTier, { autoplay: true });
+      });
       this.dom.chips.appendChild(btn);
     }
+
     clear(this.dom.more);
-    const placeholder = el("option", "", "All exported runs…");
+    const placeholder = el("option", "", "Switch model or grader demo…");
     placeholder.value = "";
     this.dom.more.appendChild(placeholder);
-    for (const row of this.leaderboard.rows) {
-      const group = el("optgroup");
-      group.label = `${row.displayName} — ${EVIDENCE[row.evidence]?.label || row.evidence}`;
-      this.tiers.forEach((t, i) => {
-        if (!row.cells[t.id]) return;
-        const opt = el("option", "", `T${i + 1} · ${t.title.replace(/^Tier \d+:\s*/, "")} — ${fmtReward(row.cells[t.id].reward)}`);
-        opt.value = `${row.id}::${t.id}`;
-        group.appendChild(opt);
-      });
-      if (group.childNodes.length) this.dom.more.appendChild(group);
+
+    if (aiRows.length) {
+      const aiGroup = el("optgroup");
+      aiGroup.label = "AI Models";
+      for (const row of aiRows) {
+        const meanLabel = typeof row.mean === "number" ? ` (${(row.mean * 10).toFixed(1)}/10)` : "";
+        const opt = el("option", "", `${row.displayName}${meanLabel}`);
+        opt.value = `model::${row.id}`;
+        aiGroup.appendChild(opt);
+      }
+      this.dom.more.appendChild(aiGroup);
+    }
+
+    if (demoRows.length) {
+      const demoLabels = {
+        "valid_action::tier2_fire_and_recoil": "Floating trigger (telekinesis test)",
+        "valid_action::tier3_empty_reload": "Floating magazine (telekinesis test)",
+        "collision_test::tier2_fire_and_recoil": "Severe clipping (192-poly collision test)",
+      };
+      const demoGroup = el("optgroup");
+      demoGroup.label = "Grader Sanity Demos (synthetic — not AI models)";
+      for (const row of demoRows) {
+        this.tiers.forEach((t, i) => {
+          const cell = row.cells[t.id];
+          if (!cell) return;
+          const key = `${row.id}::${t.id}`;
+          const custom = demoLabels[key];
+          const label =
+            row.id === "nop_idle"
+              ? `Untouched scene · T${i + 1} (pre-filter reject)`
+              : custom
+                ? `${custom} · T${i + 1}`
+                : `${row.shortName} · T${i + 1}`;
+          const scoreTxt = cell.stage === "prefilter" ? "0/10" : `${cell.totalScore ?? Math.round((cell.reward ?? 0) * 10)}/${cell.maxScore}`;
+          const opt = el("option", "", `${label} — ${scoreTxt}`);
+          opt.value = `run::${row.id}::${t.id}`;
+          demoGroup.appendChild(opt);
+        });
+      }
+      if (demoGroup.childNodes.length) this.dom.more.appendChild(demoGroup);
     }
   }
 
@@ -213,8 +248,16 @@ export class ReportStage {
       });
     }
     d.more.addEventListener("change", () => {
-      const [modelId, tierId] = d.more.value.split("::");
-      if (modelId && tierId) this.select(modelId, tierId, { autoplay: true });
+      const val = d.more.value;
+      if (val.startsWith("model::")) {
+        const modelId = val.slice("model::".length);
+        const model = this.getModel(modelId);
+        const nextTier = model?.runs?.[this.state.tierId] ? this.state.tierId : Object.keys(model?.runs || {})[0];
+        if (modelId && nextTier) this.select(modelId, nextTier, { autoplay: true });
+      } else if (val.startsWith("run::")) {
+        const [, modelId, tierId] = val.split("::");
+        if (modelId && tierId) this.select(modelId, tierId, { autoplay: true });
+      }
       d.more.value = "";
     });
     d.tabSummary.addEventListener("click", () => this.setTab("summary"));
@@ -407,19 +450,39 @@ export class ReportStage {
   updateSelectionUi() {
     const { modelId, tierId } = this.state;
     const model = this.getModel(modelId);
+    const row = this.getRow(modelId);
     for (const chip of this.dom.chips.querySelectorAll(".case-chip")) {
-      const on = chip.dataset.model === modelId && chip.dataset.tier === tierId;
+      const on = chip.dataset.model === modelId;
       chip.classList.toggle("active", on);
       chip.setAttribute("aria-pressed", on ? "true" : "false");
     }
     for (const btn of this.dom.tierBtns) {
-      const has = Boolean(model?.runs?.[btn.dataset.tier]);
-      btn.classList.toggle("active", btn.dataset.tier === tierId);
+      const tId = btn.dataset.tier;
+      const has = Boolean(model?.runs?.[tId]);
+      const tCell = row?.cells?.[tId];
+      btn.classList.toggle("active", tId === tierId);
       btn.classList.toggle("is-missing", !has);
       btn.setAttribute("aria-disabled", has ? "false" : "true");
-      btn.title = has ? "" : "Not run for this model";
+      btn.title = has
+        ? tId === "tier2_fire_and_recoil"
+          ? "Press 2 or click the viewport to fire"
+          : ""
+        : "Not run for this model";
+      const scoreEl = btn.querySelector(".stage-tier-score");
+      if (scoreEl) {
+        if (!tCell) {
+          scoreEl.textContent = "—";
+          scoreEl.dataset.tone = "muted";
+        } else if (tCell.stage === "prefilter") {
+          scoreEl.textContent = "0/10";
+          scoreEl.dataset.tone = "fail";
+        } else {
+          const s = tCell.totalScore !== null ? tCell.totalScore : Math.round((tCell.reward ?? 0) * 10);
+          scoreEl.textContent = `${s}/${tCell.maxScore}`;
+          scoreEl.dataset.tone = (tCell.reward ?? 0) < 0.5 ? "fail" : tCell.reward < 0.75 ? "warn" : "pass";
+        }
+      }
     }
-    const row = this.getRow(modelId);
     const cell = row?.cells?.[tierId];
     this.dom.hudName.textContent = row?.displayName || model?.name || "—";
     clear(this.dom.hudEvidence);
@@ -428,9 +491,10 @@ export class ReportStage {
     if (!cell) {
       this.dom.hudScore.textContent = "Not run";
     } else if (cell.stage === "prefilter") {
-      this.dom.hudScore.textContent = "0.00 · rejected";
+      this.dom.hudScore.textContent = "0/10 · rejected";
     } else {
-      this.dom.hudScore.textContent = `${fmtReward(cell.reward)}${cell.totalScore !== null ? ` · ${cell.totalScore}/${cell.maxScore}` : ""}`;
+      const s = cell.totalScore !== null ? `${cell.totalScore}/${cell.maxScore} · ` : "";
+      this.dom.hudScore.textContent = `${s}${fmtReward(cell.reward)}`;
     }
     this.dom.hudScore.dataset.tone = !cell ? "muted" : cell.stage === "prefilter" || (cell.reward ?? 0) < 0.5 ? "fail" : cell.reward < 0.75 ? "warn" : "pass";
     const verifiedIds = this.leaderboard.rows.filter((r) => r.evidence === "verified").map((r) => r.id);

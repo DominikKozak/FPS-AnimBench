@@ -9,38 +9,34 @@
   "_official_judge_comment": "Runs count as Verified only when scored by this official deterministic grader (no API, no fallback) or rejected by the pre-filter. Heuristic dry-runs and the optional VLM layer show as Provisional and are never ranked.",
   "model_overrides": {
     "valid_action": {
-      "display_name": "Synthetic: valid action",
-      "short_name": "Valid action",
-      "note": "Hand-built calibration fixture: collision-free, but trigger and magazine move without contact. Scored offline by geometry-grader-v1 (the grader, not an agent)."
+      "display_name": "Grader demo: floating parts",
+      "short_name": "Floating parts",
+      "note": "Synthetic grader test (not an AI model): trigger and magazine move without hand contact to verify anti-telekinesis detection."
     },
     "collision_test": {
-      "display_name": "Synthetic: severe clipping",
-      "short_name": "Clipping",
-      "note": "Hand-built calibration fixture: the left hand slams through the frame and slide (192 colliding polygons) with no firing action. Scored offline by geometry-grader-v1 (severe penetration + mechanics=0 caps yield 0/10)."
+      "display_name": "Grader demo: severe clipping",
+      "short_name": "Severe clipping",
+      "note": "Synthetic grader test (not an AI model): left hand slams through the pistol (192 colliding polygons) with no firing action."
     },
     "nop_idle": {
-      "display_name": "Baseline: no-op",
-      "short_name": "No-op",
-      "note": "Untouched starting scenes. The deterministic pre-filter rejects them before any judge runs."
+      "display_name": "Grader demo: untouched scene",
+      "short_name": "Untouched scene",
+      "note": "Synthetic grader test (not an AI model): unchanged starting scenes rejected by the deterministic pre-filter."
     },
     "claude-sonnet-5-5": {
       "display_name": "Claude Sonnet 5.5 · Claude Code",
       "short_name": "Sonnet 5.5",
+      "compute": "368 s · 723k in / 20k out · std",
       "note": "Exploratory N=1 run: Claude Code CLI (standard effort; steps measured in claude-code turns) on the Claude subscription (OAuth, $0 API). All 3 tiers re-scored offline by the hardened geometry-grader-v1."
     },
     "gemini-4-neon-high": {
       "display_name": "Gemini Neon (High) · Antigravity CLI",
       "short_name": "Gemini Neon",
+      "compute": "1,886 s (5.1×) · 7.15M in / 142k out · -high",
       "note": "Exploratory N=1 run: Antigravity CLI via antigravity-cli-oauth (-high reasoning effort, allowNonWorkspaceAccess=True; steps measured in agy planner steps) on Google AI Pro OAuth ($0 API). All 3 tiers re-scored offline by the hardened geometry-grader-v1."
     }
   },
   "featured_cases": [
-    {
-      "id": "sonnet55-trigger-discipline",
-      "label": "Sonnet 5.5 · T1",
-      "model": "claude-sonnet-5-5",
-      "tier": "tier1_trigger_discipline"
-    },
     {
       "id": "sonnet55-fire-recoil",
       "label": "Sonnet 5.5 · T2",
@@ -48,39 +44,9 @@
       "tier": "tier2_fire_and_recoil"
     },
     {
-      "id": "sonnet55-empty-reload",
-      "label": "Sonnet 5.5 · T3",
-      "model": "claude-sonnet-5-5",
-      "tier": "tier3_empty_reload"
-    },
-    {
-      "id": "gemini-trigger-discipline",
-      "label": "Gemini Neon · T1",
-      "model": "gemini-4-neon-high",
-      "tier": "tier1_trigger_discipline"
-    },
-    {
       "id": "gemini-fire-recoil",
       "label": "Gemini Neon · T2",
       "model": "gemini-4-neon-high",
-      "tier": "tier2_fire_and_recoil"
-    },
-    {
-      "id": "gemini-empty-reload",
-      "label": "Gemini Neon · T3",
-      "model": "gemini-4-neon-high",
-      "tier": "tier3_empty_reload"
-    },
-    {
-      "id": "floating-magazine",
-      "label": "Fixture: Floating mag",
-      "model": "valid_action",
-      "tier": "tier3_empty_reload"
-    },
-    {
-      "id": "hand-clips-weapon",
-      "label": "Fixture: Clipping",
-      "model": "collision_test",
       "tier": "tier2_fire_and_recoil"
     }
   ],

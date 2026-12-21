@@ -6,9 +6,9 @@ import { safeRelativeUrl } from "../inspector.js";
 
 export const EVIDENCE = {
   verified: { label: "Verified", tone: "accent", rankable: true },
-  provisional: { label: "Provisional · non-official judge", tone: "warn", rankable: false },
-  fixture: { label: "Pilot fixture", tone: "muted", rankable: false },
-  baseline: { label: "Calibration baseline", tone: "muted", rankable: false },
+  provisional: { label: "Provisional", tone: "warn", rankable: false },
+  fixture: { label: "Grader demo", tone: "muted", rankable: false },
+  baseline: { label: "Grader demo", tone: "muted", rankable: false },
 };
 
 const DEFAULT_CONFIG = {
@@ -199,12 +199,14 @@ export async function buildLeaderboard(manifest, config) {
         displayName: modelDisplayName(model, config),
         shortName: modelShortName(model, config),
         note: modelNote(model, config),
+        compute: config.model_overrides?.[model.id]?.compute || null,
         provider: model.provider || "unknown",
         evidence,
         cells,
         coverage: scored.length,
         mean,
         rank: null,
+        tied: false,
       };
     })
   );
@@ -220,6 +222,9 @@ export async function buildLeaderboard(manifest, config) {
     row.rank = lastRank;
     lastMean = row.mean;
   });
+  const rankCounts = new Map();
+  for (const row of rankable) rankCounts.set(row.rank, (rankCounts.get(row.rank) || 0) + 1);
+  for (const row of rankable) row.tied = (rankCounts.get(row.rank) || 0) > 1;
 
   const order = { verified: 0, provisional: 1, fixture: 2, baseline: 3 };
   rows.sort((a, b) => {

@@ -109,15 +109,15 @@
         <div class="section-head">
           <h2 id="playtest-title">Playtest a graded run</h2>
           <p>
-            Each case shows what the verifier actually returned for that animation, including the synthetic fixtures
-            we use to calibrate it. Press <kbd>1</kbd> <kbd>2</kbd> <kbd>R</kbd>, or click the viewport to fire.
+            Pick a model below, then switch tasks with <kbd>1</kbd> <kbd>2</kbd> <kbd>R</kbd> or click the viewport to
+            fire. Synthetic grader demos are in the dropdown to show how clipping and floating parts get caught.
           </p>
         </div>
 
         <div class="case-bar">
-          <div class="case-chips" id="case-chips" role="group" aria-label="Featured cases"></div>
+          <div class="case-chips" id="case-chips" role="group" aria-label="AI models"></div>
           <label class="case-more-wrap">
-            <span class="visually-hidden">Choose any exported run</span>
+            <span class="visually-hidden">Switch model or synthetic grader demo</span>
             <select id="case-more"></select>
           </label>
           <a class="case-compare-link" id="case-compare-link" href="./inspector.html?model=claude-sonnet-5-5&amp;b=gemini-4-neon-high&amp;tier=tier2_fire_and_recoil&amp;mode=compare">Compare A/B →</a>
@@ -166,13 +166,13 @@
             <div class="stage-controls">
               <div class="stage-tiers" role="group" aria-label="Tasks">
                 <button class="stage-tier" type="button" data-tier="tier1_trigger_discipline">
-                  <kbd>1</kbd><span>Trigger Discipline</span>
+                  <kbd>1</kbd><span class="stage-tier-name">Trigger Discipline</span><span class="stage-tier-score num"></span>
                 </button>
-                <button class="stage-tier" type="button" data-tier="tier2_fire_and_recoil">
-                  <kbd>LMB</kbd><span>Fire &amp; Recoil</span>
+                <button class="stage-tier" type="button" data-tier="tier2_fire_and_recoil" title="Press 2 or click the viewport to fire">
+                  <kbd>2</kbd><span class="stage-tier-name">Fire &amp; Recoil</span><span class="stage-tier-score num"></span>
                 </button>
                 <button class="stage-tier" type="button" data-tier="tier3_empty_reload">
-                  <kbd>R</kbd><span>Empty Reload</span>
+                  <kbd>R</kbd><span class="stage-tier-name">Empty Reload</span><span class="stage-tier-score num"></span>
                 </button>
               </div>
               <div class="stage-transport">
@@ -210,39 +210,36 @@
         <div class="section-head">
           <h2 id="results-title">Results</h2>
           <p>
-            Exploratory <code>N=1</code> <strong>(model + harness + effort)</strong> system runs computed from
-            <code>runs_manifest.json</code> — not a controlled apples-to-apples ranking.
-            <code>claude-code</code> (standard effort) totaled <strong>367.8 s</strong> and <strong>723k in / 19.9k out</strong> tokens,
-            while <code>antigravity-cli-oauth</code> (<code>-high</code> effort) totaled <strong>1,885.5 s (5.1×)</strong> and
-            <strong>7.15M in / 142.0k out</strong> tokens. All 6 saved artifacts were uniformly re-evaluated offline by the hardened
-            <code>geometry-grader-v1</code>.
+            Exploratory <code>N=1</code> system runs (<code>model + harness + effort</code>), not a controlled
+            apples-to-apples ranking. All 6 saved animations were uniformly re-evaluated offline by
+            <code>geometry-grader-v1</code>; runtime and token usage are shown directly in the table.
           </p>
         </div>
 
         <div class="callout" id="leaderboard-empty" hidden>
           <strong>No verified frontier runs yet.</strong>
-          The rows below are a provisional real-agent run and the pilot fixtures and baselines we use to validate the
-          grader. They are not model results and they are not ranked.
+          The rows below are a provisional real-agent run and the synthetic grader demos we use to validate the grader.
+          They are not ranked.
         </div>
 
         <div class="chart-grid">
           <figure class="chart-card chart-wide">
             <figcaption>
-              <span class="chart-title">Reward by task tier</span>
-              <span class="chart-sub">Tier 1 → Tier 3 gets harder: more frames, more parts that must be touched to move.</span>
+              <span class="chart-title">Score by task tier</span>
+              <span class="chart-sub">0–10 rubric score (reward = score / 10). Harder tasks require more coordinated hand–weapon contacts.</span>
             </figcaption>
             <div class="chart-toolbar">
               <div class="chart-legend" id="chart-slope-legend"></div>
-              <label class="chart-toggle"><input type="checkbox" id="chart-calibration" /> Show calibration samples</label>
+              <label class="chart-toggle"><input type="checkbox" id="chart-calibration" /> Show synthetic grader demos</label>
             </div>
             <div class="chart-host" id="chart-slope"></div>
-            <p class="chart-foot">Dashed grey lines are calibration samples; dashed colour lines are provisional. Gaps mean the tier was not run.</p>
+            <p class="chart-foot">Dashed grey lines are synthetic grader demos (not AI models). Click any point to play that run.</p>
           </figure>
 
           <figure class="chart-card">
             <figcaption>
-              <span class="chart-title">Where runs end</span>
-              <span class="chart-sub">First hard failure per real-agent run (calibration fixtures excluded).</span>
+              <span class="chart-title">Where AI runs end</span>
+              <span class="chart-sub" id="chart-outcomes-sub">First hard failure per real AI run (synthetic demos excluded).</span>
             </figcaption>
             <div class="chart-host" id="chart-outcomes"></div>
           </figure>
@@ -251,9 +248,16 @@
         <div class="table-wrap" role="region" aria-label="Leaderboard" tabindex="0">
           <table class="leaderboard" id="leaderboard-table"></table>
         </div>
+        <details class="calib-details" id="calib-details" hidden>
+          <summary id="calib-summary">Show synthetic grader demos (not AI models)</summary>
+          <div class="table-wrap" role="region" aria-label="Synthetic grader demos" tabindex="0">
+            <table class="leaderboard" id="calib-table"></table>
+          </div>
+        </details>
         <p class="table-foot">
-          Reward = rubric total / 10. A rank (#) is given only to verified runs — a real agent, scored by the official
-          <code>geometry-grader-v1</code> or rejected by the pre-filter — that cover all three tiers. Click a score to play that run.
+          Scores are out of 10 (reward = score / 10). A rank is assigned only to verified AI runs scored offline by
+          <code>geometry-grader-v1</code> across all three tiers; <code>=1</code> marks a tie. Click any score to play
+          that run.
         </p>
       </section>
 
@@ -372,13 +376,9 @@
           <div>
             <dt>Planned · human A/B arena</dt>
             <dd>
-              Weight, snap and timing (<em>game feel</em>) can't be measured with geometry alone. As an exploratory
-              <code>N=1</code> pilot observation on Tier 3 (confounded by 6 turns vs. 44 planner steps), both runs clear
-              similar mechanical distances (mag 110.0 vs. 112.9 mm, 0.0 mm off-axis; slide 40.0 vs. 42.0 mm;
-              <code>ChildOf = 1.0</code>) yet fail 3D collisions — illustrating a <em>conservatism vs. ambition</em>
-              contrast: Sonnet's higher score (3/10 vs. 1/10) reflects an upright trajectory (210 max polys, 0 overbend),
-              whereas Gemini Neon canted the weapon for an overhand rack (171 max polys) but broke the wrist limit
-              (peak 92.84° across 13 frames). v1.0 adds blind side-by-side human ratings built on the inspector's
+              Weight, snap and timing (<em>game feel</em>) can't be measured with geometry alone — e.g. on Tier 3 both
+              runs pass mechanical checks yet fail collisions with very different styles (upright vs. canted rack).
+              v1.0 adds blind side-by-side human ratings built on the inspector's
               <a href="./inspector.html?mode=compare">Compare A/B</a> mode.
             </dd>
           </div>
