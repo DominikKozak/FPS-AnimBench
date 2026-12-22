@@ -102,7 +102,8 @@ export function modelDisplayName(model, config) {
 }
 
 export function modelShortName(model, config) {
-  const o = config.model_overrides?.[model.id] || {};
+  const all = config.model_overrides || {};
+  const o = all[model.id] || all[model.repeat_of] || {}; // a repeated attempt uses its first attempt's name
   const name = o.short_name || o.display_name || model.name || model.id;
   return name.length > 24 ? `${name.slice(0, 23)}…` : name;
 }

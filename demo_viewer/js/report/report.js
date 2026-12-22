@@ -201,6 +201,7 @@ function renderLeaderboard() {
     modelTd.appendChild(name);
     if (row.metaText) modelTd.appendChild(el("span", "lb-meta", row.metaText));
     if (row.attempts.length > 1) modelTd.appendChild(el("span", "lb-meta", `mean of ${row.attempts.length} attempts`));
+    else if (aiRows.some((r) => r.attempts.length > 1)) modelTd.appendChild(el("span", "lb-meta", "single attempt"));
     tr.appendChild(modelTd);
     for (const t of tiers) tr.appendChild(tierCell(row, t));
     const meanTd = el("td", "col-mean num");

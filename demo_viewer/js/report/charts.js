@@ -180,6 +180,17 @@ export function renderScoreChart(container, { rows, tiers, identity, showCalibra
     }
   }
 
+  // Range over repeated attempts (lowest to highest score), drawn behind the mean.
+  for (const p of groups.flat()) {
+    if (p.score.n < 2 || p.score.max === p.score.min) continue;
+    const [y1, y2] = [yAt(p.score.max), yAt(p.score.min)];
+    const muted = many && p.row.id !== hot;
+    const range = svg("g", { class: "range", stroke: muted ? cssVar("--ink-3", "#8A877E") : styles.get(p.row.id).color });
+    range.appendChild(svg("line", { x1: p.x, x2: p.x, y1, y2 }));
+    for (const y of [y1, y2]) range.appendChild(svg("line", { x1: p.x - 4, x2: p.x + 4, y1: y, y2: y }));
+    root.appendChild(range);
+  }
+
   const tip = createTooltip(container);
   for (const group of groups) {
     for (const p of group) {

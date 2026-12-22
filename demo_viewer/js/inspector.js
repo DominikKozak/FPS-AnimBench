@@ -171,7 +171,7 @@ function buildXraySection(slotState, onOpenXray, slotKey) {
   const header = el("div", "card-header");
   header.appendChild(el("h3", "card-title", "X-Ray Multi-Angle Preview"));
   if (slotState.run?.visual_fallback) {
-    header.appendChild(el("span", "badge muted", "Idle Visual Fallback"));
+    header.appendChild(el("span", "badge muted", "Rejected run, rendered for viewing only"));
   }
   card.appendChild(header);
 
