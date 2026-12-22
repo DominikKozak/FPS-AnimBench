@@ -78,6 +78,11 @@ export function fmtDuration(seconds) {
   return `${Math.floor(s / 3600)} h ${String(Math.round((s % 3600) / 60)).padStart(2, "0")} min`;
 }
 
+export function fmtUsd(usd) {
+  if (typeof usd !== "number" || !Number.isFinite(usd)) return "—";
+  return usd > 0 && usd < 0.01 ? "< $0.01" : `≈ $${usd.toFixed(2)}`;
+}
+
 export function fmtTokens(n) {
   if (typeof n !== "number" || !Number.isFinite(n)) return "—";
   if (n >= 1e6) return `${(n / 1e6).toFixed(n >= 1e7 ? 1 : 2)}M`;

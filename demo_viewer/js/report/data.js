@@ -16,6 +16,7 @@ const DEFAULT_CONFIG = {
   provider_classes: { "pilot-fixture": "fixture", "baseline-nop": "baseline" },
   provider_families: { anthropic: "Claude", google: "Gemini", openai: "GPT" },
   model_overrides: {},
+  api_prices: { models: {} },
   featured_cases: [],
   default_case: null,
   chart_show_calibration: "auto",
@@ -185,9 +186,28 @@ export function judgeLabel(judge) {
 }
 
 // Per-tier mean over attempts, overall mean (0-1) and summed cost of one leaderboard row.
+// List prices for a model id. Keys are matched as id prefixes, longest first, so "claude-opus-5-6"
+// also covers "claude-opus-5-6-high" and "claude-opus-5-6-high-r2".
+function apiPrice(modelId, config) {
+  const prices = config.api_prices?.models || {};
+  const key = Object.keys(prices)
+    .filter((k) => modelId === k || modelId.startsWith(`${k}-`))
+    .sort((a, b) => b.length - a.length)[0];
+  return key ? prices[key] : null;
+}
+
+// API-equivalent cost of one run in USD: the harness's own figure when recorded, otherwise tokens at
+// list prices. Null when the cached share is unknown, because it changes the result several times over.
+function runCostUsd(stats, price) {
+  if (typeof stats?.cost_usd === "number") return stats.cost_usd;
+  const { tokens_in: input, tokens_cached: cached, tokens_out: output } = stats || {};
+  if (!price || ![input, cached, output].every((v) => typeof v === "number")) return null;
+  return ((input - cached) * price.input + cached * price.cached_input + output * price.output) / 1e6;
+}
+
 function aggregateRow(row, tierIds) {
   row.scores = {};
-  const totals = { duration: 0, tokensIn: 0, tokensOut: 0, hasDuration: false, hasTokens: false };
+  const totals = { duration: 0, tokensIn: 0, tokensOut: 0, hasDuration: false, hasTokens: false, cost: 0, costTasks: 0 };
   for (const tierId of tierIds) {
     const cells = row.attempts.map((r) => r.cells[tierId]).filter((c) => c && c.reward !== null);
     if (!cells.length) continue;
@@ -199,11 +219,17 @@ function aggregateRow(row, tierIds) {
       min: Math.min(...values),
       max: Math.max(...values),
     };
-    const avg = (key) => {
-      const known = cells.map((c) => c.stats?.[key]).filter((v) => typeof v === "number");
+    const avg = (pick) => {
+      const known = cells.map(pick).filter((v) => typeof v === "number");
       return known.length ? known.reduce((a, v) => a + v, 0) / known.length : null;
     };
-    const [d, ti, to] = [avg("duration_s"), avg("tokens_in"), avg("tokens_out")];
+    const [d, ti, to] = ["duration_s", "tokens_in", "tokens_out"].map((key) => avg((c) => c.stats?.[key]));
+    const usd = avg((c) => c.costUsd);
+    row.scores[tierId].costUsd = usd;
+    if (usd !== null) {
+      totals.cost += usd;
+      totals.costTasks += 1;
+    }
     if (d !== null) {
       totals.duration += d;
       totals.hasDuration = true;
@@ -248,6 +274,7 @@ export async function buildLeaderboard(manifest, config) {
           mechanicsScore: typeof sc.mechanics_score === "number" ? sc.mechanics_score : null,
           telekinesisCount: Number(sc.telekinesis_count ?? 0),
           stats: run.stats || null,
+          costUsd: runCostUsd(run.stats, apiPrice(model.id, config)),
           judge,
           evidence: runEvidenceClass(providerClass, judge, config),
         };

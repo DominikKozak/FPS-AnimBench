@@ -41,6 +41,36 @@
       "short_name": "Gemini 4 Neon"
     }
   },
+  "_api_prices_comment": "Standard list prices in USD per 1 million tokens, for the API cost column. A key covers every model id that starts with it (effort and repeat suffixes included). A run with its own recorded cost_usd in runs_manifest.json ignores these prices. Cache-write surcharges are not included.",
+  "api_prices": {
+    "as_of": "2026-12-22",
+    "models": {
+      "claude-opus-5-6": {
+        "input": 4.0,
+        "cached_input": 0.2,
+        "output": 20.0,
+        "source": "https://platform.claude.com/docs/en/about-claude/pricing"
+      },
+      "claude-sonnet-5-6": {
+        "input": 2.0,
+        "cached_input": 0.1,
+        "output": 10.0,
+        "source": "https://platform.claude.com/docs/en/about-claude/pricing"
+      },
+      "claude-sonnet-5-5": {
+        "input": 2.0,
+        "cached_input": 0.1,
+        "output": 10.0,
+        "source": "https://platform.claude.com/docs/en/about-claude/pricing"
+      },
+      "gemini-4-neon": {
+        "input": 3.0,
+        "cached_input": 0.15,
+        "output": 15.0,
+        "source": "https://aistudio.google.com/docs/pricing"
+      }
+    }
+  },
   "featured_cases": [
     {
       "id": "sonnet55-fire-recoil",

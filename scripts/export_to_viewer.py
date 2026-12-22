@@ -254,7 +254,7 @@ def _parse_iso(raw: Any) -> datetime | None:
 
 
 def _harbor_stats(trial_dir: Path) -> dict[str, Any]:
-    """Agent wall time and token usage from a Harbor trial's result.json."""
+    """Agent wall time, token usage and recorded cost from a Harbor trial's result.json."""
     result = _load_json(trial_dir / "result.json")
     if result is None:
         raise FileNotFoundError(f"--harbor-trial has no result.json: {trial_dir}")
@@ -264,15 +264,17 @@ def _harbor_stats(trial_dir: Path) -> dict[str, Any]:
     if start and end:
         stats["duration_s"] = round((end - start).total_seconds(), 1)
     usage = result.get("agent_result") or {}
-    for src, dst in (("n_input_tokens", "tokens_in"), ("n_output_tokens", "tokens_out")):
+    for src, dst in (("n_input_tokens", "tokens_in"), ("n_cache_tokens", "tokens_cached"), ("n_output_tokens", "tokens_out")):
         if isinstance(usage.get(src), (int, float)):
             stats[dst] = int(usage[src])
+    if isinstance(usage.get("cost_usd"), (int, float)):
+        stats["cost_usd"] = round(float(usage["cost_usd"]), 4)
     return stats
 
 
 def _run_stats(args: argparse.Namespace) -> dict[str, Any]:
     stats = _harbor_stats(Path(args.harbor_trial).resolve()) if args.harbor_trial else {}
-    for key in ("duration_s", "tokens_in", "tokens_out", "steps", "step_unit"):
+    for key in ("duration_s", "tokens_in", "tokens_cached", "tokens_out", "cost_usd", "steps", "step_unit"):
         value = getattr(args, key)
         if value is not None:
             stats[key] = value
@@ -477,15 +479,27 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help="Model id of the first attempt. Repeats are averaged into that row instead of adding a new one.",
     )
     meta.add_argument("--attempt", type=int, default=None, help="Attempt number of a repeated run (2, 3, ...).")
-    usage = parser.add_argument_group("run cost (Time / Tokens column)")
+    usage = parser.add_argument_group("run cost (API cost and Time / Tokens columns)")
     usage.add_argument(
         "--harbor-trial",
         default=None,
-        help="Harbor trial directory; agent time and tokens are read from its result.json.",
+        help="Harbor trial directory; agent time, tokens and cost are read from its result.json.",
     )
     usage.add_argument("--duration-s", type=float, default=None, help="Agent wall time in seconds.")
     usage.add_argument("--tokens-in", type=int, default=None, help="Input tokens, cached tokens included.")
+    usage.add_argument(
+        "--tokens-cached",
+        type=int,
+        default=None,
+        help="Input tokens read from the prompt cache (part of --tokens-in; 0 if none). Needed to estimate the API cost.",
+    )
     usage.add_argument("--tokens-out", type=int, default=None, help="Output tokens.")
+    usage.add_argument(
+        "--cost-usd",
+        type=float,
+        default=None,
+        help="API cost reported by the harness. Without it the report uses api_prices from report_config.json.",
+    )
     usage.add_argument("--steps", type=int, default=None, help="Agent steps or turns.")
     usage.add_argument("--step-unit", default=None, help="What a step is, e.g. 'turns' or 'planner steps'.")
     parser.add_argument("--viewer-dir", default="demo_viewer", help="Target demo_viewer directory.")

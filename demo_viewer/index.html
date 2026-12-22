@@ -11,6 +11,15 @@
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231A1A18'/%3E%3Cpath d='M9 21h14M9 16h9M9 11h14' stroke='%23FAF9F5' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E"
     />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://dominikkozak.github.io/FPS-AnimBench/" />
+    <meta property="og:title" content="Can an AI agent animate a hand that actually holds the weapon?" />
+    <meta property="og:description" content="Play AI-made first-person animations in 3D and see where the hand clips, floats or lets go. Scored by a geometry grader." />
+    <meta property="og:image" content="https://dominikkozak.github.io/FPS-AnimBench/share.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="First-person hands holding a pistol in the FPS-AnimBench 3D viewer" />
+    <meta name="twitter:card" content="summary_large_image" />
     <title>FPS-AnimBench</title>
     <script>
       window.__VIEWER_ERRORS__ = [];
@@ -54,6 +63,7 @@
           <a href="#tasks">Tasks</a>
           <a href="#method">Method</a>
           <a class="nav-inspector" href="./inspector.html">Full inspector →</a>
+          <a class="nav-github" href="https://github.com/DominikKozak/FPS-AnimBench">GitHub</a>
         </nav>
         <span class="pilot-pill">Pilot v0.1</span>
       </div>
@@ -62,58 +72,20 @@
     <main id="top">
       <!-- ① Hero -->
       <section class="hero wrap" aria-labelledby="hero-title">
-        <div class="hero-text">
-        <p class="kicker">Pilot v0.1 research preview · Agentic 3D benchmark · Harbor format · Blender 4.5 LTS</p>
         <h1 id="hero-title">Can an AI agent animate a hand that actually holds the weapon?</h1>
         <p class="lede">
-          Agents get a rigged first-person pistol scene in headless Blender and must keyframe trigger
-          discipline, a shot with recoil, and an empty reload. Writing plausible Blender Python is easy. Making
-          every moving part move <em>because a finger or hand touched it</em> is not. FPS-AnimBench scores this
-          with a deterministic 3D geometry grader: collisions, contact distances and joint angles measured on the
-          real meshes, frame by frame.
+          AI agents get a rigged pistol scene in Blender and animate it with code. A geometry grader then checks every
+          frame: does each part move <em>because a hand touched it</em>?
         </p>
-        <p class="preview-note">
-          <strong>Pilot v0.1 — Research Preview.</strong> This release validates the pipeline on 3 core tasks with a
-          procedural CC0 blockout rig and a deterministic geometry grader that runs offline for $0. The full
-          <strong>v1.0</strong> will add 50+ tasks, production rigs and blind human A/B ratings of game feel —
-          see the <a href="#roadmap">roadmap</a>.
+        <p class="hero-facts">
+          <span id="fact-tasks"></span><span id="fact-runs"></span><span id="fact-configs"></span><span id="fact-updated"></span><a href="#roadmap">Pilot v0.1: what comes next</a>
         </p>
-        </div>
-        <dl class="stats">
-          <div class="stat">
-            <dt>Tasks</dt>
-            <dd class="stat-value" id="stat-tasks">—</dd>
-            <dd class="stat-sub" id="stat-tasks-sub"></dd>
-          </div>
-          <div class="stat">
-            <dt>Graded runs</dt>
-            <dd class="stat-value" id="stat-runs">—</dd>
-            <dd class="stat-sub" id="stat-runs-sub"></dd>
-          </div>
-          <div class="stat">
-            <dt>Configurations</dt>
-            <dd class="stat-value" id="stat-configs">—</dd>
-            <dd class="stat-sub">model + harness + effort</dd>
-          </div>
-          <div class="stat">
-            <dt>Data updated</dt>
-            <dd class="stat-value stat-value-sm" id="stat-updated">—</dd>
-            <dd class="stat-sub">manifest</dd>
-          </div>
-        </dl>
         <p class="report-error" id="report-error" role="alert" hidden></p>
       </section>
 
       <!-- ② Playtest stage -->
       <section class="playtest wrap" id="playtest" aria-labelledby="playtest-title">
-        <div class="section-head">
-          <h2 id="playtest-title">Playtest a graded run</h2>
-          <p>
-            Pick a model, then a task under the 3D view. Red marks on the timeline show where the hand clips the weapon,
-            purple marks where a part moves without a hand on it. <span class="kbd-only">Press <kbd>?</kbd> for all shortcuts.</span>
-          </p>
-        </div>
-
+        <h2 class="visually-hidden" id="playtest-title">Playtest a graded run</h2>
         <div class="case-bar">
           <div class="picker" id="model-picker"></div>
           <div class="case-actions">
@@ -204,6 +176,10 @@
             <a class="inspector-link" id="inspector-link" href="./inspector.html">Open in the full inspector →</a>
           </aside>
         </div>
+        <p class="stage-note">
+          Pick a model above the 3D view and a task below it. On the timeline, red and amber mark where the hand clips the
+          weapon, purple where a part moves without a hand on it. <span class="kbd-only">Press <kbd>?</kbd> for all shortcuts.</span>
+        </p>
       </section>
 
       <!-- ③ Results -->
@@ -262,6 +238,10 @@
           Only verified AI runs with all three tasks get a rank; <code>=1</code> means a tie. Mean is the average of the
           three task scores, reward is the same number on a 0–1 scale. Click a score to play that run, or a column
           header to sort.
+        </p>
+        <p class="table-foot">
+          API cost is an estimate, not a bill: what the run's tokens would cost at the provider's list prices, cached
+          input included. The pilot agents themselves ran on subscriptions. <span id="price-date"></span>
         </p>
       </section>
 
@@ -349,7 +329,7 @@
           <li class="pipe-step">
             <span class="pipe-num num">2</span>
             <h3>Deterministic pre-filter</h3>
-            <p>SHA-256 of vertices, skin weights and polygon connectivity, canonical Frame 1 pose, rig rest pose, frame range, per-frame constraint/modifier/shader/camera/driver checks, minimum motion. Any violation sets the reward to 0.</p>
+            <p>SHA-256 of vertices, skin weights and polygon connectivity, canonical Frame 1 pose, rig rest pose, frame range, minimum motion, and per-frame checks of constraints, modifiers, shaders, camera and drivers. Any violation sets the reward to 0.</p>
           </li>
           <li class="pipe-step">
             <span class="pipe-num num">3</span>
@@ -472,7 +452,7 @@
         </div>
         <div class="footer-meta">
           <p>All assets are procedurally generated or CC0.</p>
-          <p><a href="./inspector.html">Technical inspector</a> · <a href="./data/runs_manifest.json">runs_manifest.json</a></p>
+          <p><a href="https://github.com/DominikKozak/FPS-AnimBench">Source on GitHub</a> · <a href="./inspector.html">Technical inspector</a> · <a href="./data/runs_manifest.json">runs_manifest.json</a></p>
         </div>
       </div>
     </footer>

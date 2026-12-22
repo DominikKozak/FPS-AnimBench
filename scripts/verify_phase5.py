@@ -21,11 +21,13 @@ REPORT_CONFIG_PATH = VIEWER_DIR / "data" / "report_config.json"
 PAGES_WORKFLOW = ROOT / ".github" / "workflows" / "pages.yml"
 REPORT_MODULES = ["dom", "data", "links", "issues", "verdicts", "charts", "picker", "stage", "report"]
 HTML_PAGES = ["index.html", "inspector.html"]
-# Only these external origins may be referenced by the static pages (pinned CDN + fonts).
+# Only these external origins may be referenced by the static pages (pinned CDN + fonts, own site + repo).
 ALLOWED_EXTERNAL = (
     "https://cdn.jsdelivr.net/npm/three@0.170.0/",
     "https://fonts.googleapis.com",
     "https://fonts.gstatic.com",
+    "https://dominikkozak.github.io/FPS-AnimBench/",
+    "https://github.com/DominikKozak/FPS-AnimBench",
 )
 
 
@@ -168,6 +170,10 @@ def main() -> int:
                 continue
             if not url.startswith(ALLOWED_EXTERNAL):
                 raise AssertionError(f"Unexpected external URL in {page}: {url}")
+        own_site = "https://dominikkozak.github.io/FPS-AnimBench/"
+        share = re.search(rf'property="og:image" content="{re.escape(own_site)}([^"]+)"', html)
+        if not share or not (VIEWER_DIR / share.group(1)).is_file():
+            raise AssertionError(f"{page} needs an og:image that exists in demo_viewer/")
         for ref in re.findall(r'(?:src|href)="([^"#]+)"', html):
             if ref.startswith(("data:", "https://")):
                 continue
@@ -273,6 +279,10 @@ def main() -> int:
             for i, v in enumerate(node):
                 _walk(v, f"{path}[{i}]")
     _walk(config)
+    for key, price in config.get("api_prices", {}).get("models", {}).items():
+        for field in ("input", "cached_input", "output"):
+            if not isinstance(price.get(field), (int, float)) or price[field] < 0:
+                raise AssertionError(f"api_prices.models[{key!r}].{field} must be a non-negative number (USD per 1M tokens)")
     idle_tiers = config.get("verdict_rules", {}).get("idle_return", {}).get("tiers", [])
     if "tier1_trigger_discipline" in idle_tiers:
         raise AssertionError("idle_return rule must not apply to tier1_trigger_discipline (one-way transition task)")

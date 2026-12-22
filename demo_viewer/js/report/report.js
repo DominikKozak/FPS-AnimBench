@@ -1,7 +1,7 @@
 // Entry point of the research report (index.html).
 
 import { EVIDENCE, buildLeaderboard, cellScore, isAiRow, loadConfig, loadManifest } from "./data.js";
-import { badge, clear, el, fmtDuration, fmtReward, fmtScore, fmtTokens, plural } from "./dom.js";
+import { badge, clear, el, fmtDuration, fmtReward, fmtScore, fmtTokens, fmtUsd, plural, scoreTone } from "./dom.js";
 import { chartIdentity, renderOutcomes, renderScoreChart, renderScoreLegend } from "./charts.js";
 import { readLink } from "./links.js";
 import { ReportStage } from "./stage.js";
@@ -25,21 +25,19 @@ function setText(id, text) {
   if (node) node.textContent = text;
 }
 
-function renderStats({ manifest, leaderboard }) {
+// One line of numbers under the headline.
+function renderFacts({ manifest, leaderboard }) {
   const { counts, rows } = leaderboard;
-  const frames = manifest.tiers.reduce((a, t) => a + Number(t.frame_count || 0), 0);
   const aiCount = counts.verifiedRuns + counts.provisionalRuns;
   const aiRows = rows.filter(isAiRow);
-  setText("stat-tasks", String(manifest.tiers.length));
-  setText("stat-tasks-sub", `${frames} keyframed frames in total`);
-  setText("stat-runs", String(aiCount));
-  setText("stat-runs-sub", `AI ${aiCount === 1 ? "run" : "runs"} · ${plural(counts.calibrationRuns, "grader demo")}`);
-  setText("stat-configs", String(aiRows.length));
+  setText("fact-tasks", plural(manifest.tiers.length, "task"));
+  setText("fact-runs", plural(aiCount, "AI run"));
+  setText("fact-configs", plural(aiRows.length, "configuration"));
   setText("results-count", plural(aiCount, "AI run"));
   if (aiRows.some((r) => r.attempts.length > 1)) setText("results-attempts", "with repeated attempts averaged");
   const updated = manifest.updated_at ? new Date(manifest.updated_at) : null;
   if (updated && !Number.isNaN(updated.getTime())) {
-    setText("stat-updated", updated.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }));
+    setText("fact-updated", `Updated ${updated.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}`);
   }
 }
 
@@ -77,6 +75,7 @@ function scoreButton(text, reward, stage, label, onClick) {
 
 function tierCell(row, tier) {
   const td = el("td", "col-tier num");
+  td.dataset.label = shortTitle(tier); // shown on phones, where each row is a card without column heads
   const score = row.scores[tier.id];
   // The first attempt that has this task is the one a click plays; the picker lists the others.
   const attempt = row.attempts.find((r) => r.cells[tier.id]);
@@ -86,24 +85,38 @@ function tierCell(row, tier) {
   }
   const cell = attempt.cells[tier.id];
   const text = `${fmtScore(score.mean)}/10`;
-  const btn = scoreButton(text, score.mean / 10, cell.stage, `Play ${row.fullLabel} on ${tier.title}: ${text}`, () =>
-    selectRun(attempt.id, tier.id)
-  );
+  const usd = score.costUsd === null ? null : fmtUsd(score.costUsd);
+  const label = `Play ${row.fullLabel} on ${tier.title}: ${text}${usd ? `, API cost ${usd}` : ""}`;
+  const btn = scoreButton(text, score.mean / 10, cell.stage, label, () => selectRun(attempt.id, tier.id));
+  btn.dataset.tone = scoreTone(score.mean / 10, cell.stage); // not for grader demos: there a low score is the right result
   if (score.n > 1) btn.appendChild(el("span", "lb-sub lb-attempts", `runs: ${score.values.map(fmtScore).join(", ")}`));
   else if (cell.stage === "prefilter") btn.appendChild(el("span", "lb-sub tone-fail", "rejected"));
+  if (usd) btn.appendChild(el("span", "lb-sub lb-usd num", usd));
   td.appendChild(btn);
+  return td;
+}
+
+// What the same tokens would cost on the paid API; the runs themselves may have used a subscription.
+function priceCell(row) {
+  const td = el("td", "col-price num");
+  td.dataset.label = "API cost";
+  const { cost, costTasks } = row.totals;
+  if (!costTasks) {
+    td.appendChild(el("span", "lb-missing", "unknown"));
+    return td;
+  }
+  td.appendChild(el("span", "lb-price", fmtUsd(cost)));
+  const partial = costTasks < row.coverage;
+  td.appendChild(el("span", "lb-sub", partial ? `${costTasks} of ${row.coverage} tasks` : `for ${plural(costTasks, "task")}`));
   return td;
 }
 
 function costCell(row) {
   const td = el("td", "col-cost");
+  td.dataset.label = "Time / Tokens";
   const t = row.totals;
-  const parts = [
-    t.hasDuration ? fmtDuration(t.duration) : null,
-    t.hasTokens ? `${fmtTokens(t.tokensIn)} in / ${fmtTokens(t.tokensOut)} out` : null,
-  ].filter(Boolean);
-  td.appendChild(el("span", "lb-cost num", parts.join(" · ") || "not recorded"));
-  if (row.metaText) td.appendChild(el("span", "lb-meta", row.metaText));
+  td.appendChild(el("span", "lb-cost num", t.hasDuration ? fmtDuration(t.duration) : "not recorded"));
+  if (t.hasTokens) td.appendChild(el("span", "lb-meta", `${fmtTokens(t.tokensIn)} in / ${fmtTokens(t.tokensOut)} out`));
   td.title = `Sum over ${plural(row.coverage, "task")}${row.attempts.length > 1 ? ", averaged over attempts" : ""}`;
   return td;
 }
@@ -111,6 +124,7 @@ function costCell(row) {
 const SORTS = {
   rank: { value: (r) => (r.rank === null ? null : -r.rank) },
   mean: { value: (r) => r.mean },
+  price: { value: (r) => (r.totals.costTasks ? -r.totals.cost : null) }, // cheapest first
   cost: { value: (r) => (r.totals.hasDuration ? -r.totals.duration : null) }, // fastest first
 };
 
@@ -127,6 +141,12 @@ function sortedRows(rows) {
   });
 }
 
+function renderPriceDate(config) {
+  const asOf = new Date(config.api_prices?.as_of || "");
+  if (Number.isNaN(asOf.getTime())) return;
+  setText("price-date", `Prices as of ${asOf.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}.`);
+}
+
 function renderLeaderboard() {
   const { rows, tiers, counts } = state.leaderboard;
   $("leaderboard-empty").hidden = counts.verifiedModels > 0;
@@ -140,6 +160,7 @@ function renderLeaderboard() {
     ["name", "Model", "col-model"],
     ...tiers.map((t, i) => [t.id, `T${i + 1} · ${shortTitle(t)}`, "col-tier num"]),
     ["mean", "Mean", "col-mean num"],
+    ["price", "API cost", "col-price num"],
     ["cost", "Time / Tokens", "col-cost"],
   ];
   for (const [key, label, cls] of heads) {
@@ -171,16 +192,25 @@ function renderLeaderboard() {
     const name = el("span", "lb-model-name", row.fullLabel);
     const key = state.identity?.styles.get(row.id)?.key;
     if (key) name.prepend(el("span", "legend-key", key));
+    else if (state.identity) {
+      const dot = el("span", "lb-dot"); // same color as this model's dots in the chart
+      dot.style.background = state.identity.styles.get(row.id)?.color;
+      name.prepend(dot);
+    }
     if (row.evidence === "provisional") name.appendChild(badge(EVIDENCE.provisional.label, EVIDENCE.provisional.tone));
     modelTd.appendChild(name);
+    if (row.metaText) modelTd.appendChild(el("span", "lb-meta", row.metaText));
     if (row.attempts.length > 1) modelTd.appendChild(el("span", "lb-meta", `mean of ${row.attempts.length} attempts`));
     tr.appendChild(modelTd);
     for (const t of tiers) tr.appendChild(tierCell(row, t));
     const meanTd = el("td", "col-mean num");
+    meanTd.dataset.label = "Mean";
+    meanTd.dataset.tone = scoreTone(row.mean);
     meanTd.appendChild(el("span", "lb-score", row.mean !== null ? `${(row.mean * 10).toFixed(1)}/10` : "—"));
     const partial = row.coverage < tiers.length;
     meanTd.appendChild(el("span", "lb-sub", partial ? `${row.coverage} of ${tiers.length} tasks` : `reward ${fmtReward(row.mean)}`));
     tr.appendChild(meanTd);
+    tr.appendChild(priceCell(row));
     tr.appendChild(costCell(row));
     tbody.appendChild(tr);
   }
@@ -323,9 +353,10 @@ async function init() {
     state.config = config;
     state.leaderboard = await buildLeaderboard(manifest, config);
     fillTierBindings(manifest);
-    renderStats(state);
+    renderFacts(state);
     state.identity = chartIdentity(state.leaderboard.rows, manifest);
     renderLeaderboard();
+    renderPriceDate(config);
     renderDemos();
     wireCharts();
     renderCharts();

@@ -64,7 +64,7 @@ Controls: `1` (Trigger Discipline), `2` / `LMB` (Fire & Recoil), `R` / `3` (Empt
 
 Links are shareable: `index.html?model=<id>&tier=<id>&frame=<n>` opens one run, `inspector.html?model=<a>&b=<b>&tier=<id>&mode=compare` opens an A/B comparison.
 
-**What to edit by hand:** `demo_viewer/data/report_config.json` holds display names, short chart names, notes, demo labels, family names, the featured run and the verdict wording thresholds. Scores always come from `runs_manifest.json`, which the export CLI writes. Colors and layout live in `report.css` (CSS variables at the top).
+**What to edit by hand:** `demo_viewer/data/report_config.json` holds display names, short chart names, notes, demo labels, family names, the featured run, the verdict wording thresholds and `api_prices` (USD per 1M tokens behind the API cost column; add a line there for each new model). Scores always come from `runs_manifest.json`, which the export CLI writes. Colors and layout live in `report.css` (CSS variables at the top). `default_case` picks the run that plays on its own when the page opens. `share.png` (1200×630) is the preview image for shared links; replace the file to change it.
 
 ### Syncing Tasks & Exporting Verifier Runs
 
@@ -82,7 +82,7 @@ uv run python scripts/export_to_viewer.py `
   --model-name "Claude Opus 5.6" `
   --provider anthropic --family Claude --harness "Claude Code" --effort high `
   --tier tier1_trigger_discipline `
-  --harbor-trial <path_to_harbor_trial>   # reads time and tokens; or --duration-s / --tokens-in / --tokens-out
+  --harbor-trial <path_to_harbor_trial>   # reads time, tokens and cost; or --duration-s / --tokens-in / --tokens-cached / --tokens-out / --cost-usd
 
 # Repeated attempt of the same configuration: own id, folded into the first attempt's row as a mean
 #   --model-id claude-opus-5-6-high-r2 --repeat-of claude-opus-5-6-high --attempt 2

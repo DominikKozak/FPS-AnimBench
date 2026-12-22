@@ -3,7 +3,7 @@
 
 import { PlaytestViewport } from "../viewport.js";
 import { extractVerdict, renderInspectorSingle, safeRelativeUrl } from "../inspector.js";
-import { badge, clear, el, fmtDuration, fmtReward, fmtTokens, scoreTone } from "./dom.js";
+import { badge, clear, el, fmtDuration, fmtReward, fmtTokens, fmtUsd, scoreTone } from "./dom.js";
 import { EVIDENCE, cellScore, isAiRow, loadRunDetails } from "./data.js";
 import { RUBRIC_LABELS, buildHumanVerdict } from "./verdicts.js";
 import { ModelPicker } from "./picker.js";
@@ -14,6 +14,7 @@ const $ = (id) => document.getElementById(id);
 const SEVERITY_GLYPH = { fail: "✕", warn: "!", pass: "✓" };
 const DRAG_THRESHOLD_PX = 6; // below this a press on the canvas is a click (fires Tier 2)
 const ZOOM_STEP = 0.8; // "+" multiplies the orbit distance by this, "−" divides by it
+const DEMO_HOLD_MS = 900; // pause on the last frame while the opening run repeats
 const DRAG_HINT_KEY = "fpsbench.dragHintSeen";
 
 function readFlag(key) {
@@ -115,6 +116,8 @@ export class ReportStage {
       loadSeq: 0,
       playing: false,
       loop: false,
+      demo: false, // opening playback: repeats until the visitor touches a control
+      demoHoldUntil: 0,
       speed: 1,
       progress: 0,
       lastTick: 0,
@@ -153,14 +156,14 @@ export class ReportStage {
     const linked = this.getModel(link.model);
     if (linked?.runs && Object.keys(linked.runs).length) {
       const tier = linked.runs[link.tier] ? link.tier : Object.keys(linked.runs)[0];
-      return this.select(linked.id, tier, { frame: link.frame });
+      return this.select(linked.id, tier, { frame: link.frame, demo: !link.frame });
     }
     const cases = this.config.featured_cases || [];
     const valid = cases.filter((c) => this.getModel(c.model)?.runs?.[c.tier]);
     const def = valid.find((c) => c.id === this.config.default_case) || valid[0];
-    if (def) return this.select(def.model, def.tier, { autoplay: false });
+    if (def) return this.select(def.model, def.tier, { demo: true });
     const first = this.manifest.models.find((m) => m.runs && Object.keys(m.runs).length);
-    if (first) return this.select(first.id, Object.keys(first.runs)[0], { autoplay: false });
+    if (first) return this.select(first.id, Object.keys(first.runs)[0], { demo: true });
     this.showOverlay("No runs exported yet", "Add a run with scripts/export_to_viewer.py.");
     return Promise.resolve();
   }
@@ -390,13 +393,14 @@ export class ReportStage {
     this.dom.overlay.hidden = false;
   }
 
-  async select(modelId, tierId, { autoplay = false, frame = null, sync = autoplay } = {}) {
+  async select(modelId, tierId, { autoplay = false, frame = null, sync = autoplay, demo = false } = {}) {
     const model = this.getModel(modelId);
     const runRaw = model?.runs?.[tierId];
     const seq = ++this.state.loadSeq;
     this.state.modelId = modelId;
     this.state.tierId = tierId;
     this.state.playing = false;
+    this.state.demo = false;
     this.state.progress = 0;
     this.state.lastFrame = -1;
     this.updateSelectionUi();
@@ -425,6 +429,7 @@ export class ReportStage {
       this.renderPanels();
       if (frame) this.jumpToFrame(frame);
       else if (autoplay) this.restart();
+      else if (demo) this.playDemo();
     } catch (err) {
       if (seq !== this.state.loadSeq) return;
       console.error("[report] Failed to load run:", err);
@@ -574,8 +579,19 @@ export class ReportStage {
     }
   }
 
+  // Plays the opening run on its own, so the page shows motion before anyone finds the Play button.
+  playDemo() {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    this.state.demo = true;
+    this.state.demoHoldUntil = 0;
+    this.state.playing = true;
+    this.state.lastTick = performance.now();
+    this.updateTransport();
+  }
+
   restart() {
     if (!this.state.slot) return;
+    this.state.demo = false;
     this.ensureVisibleIfOnScreen();
     this.state.progress = 0;
     this.state.playing = true;
@@ -586,6 +602,7 @@ export class ReportStage {
   togglePlay() {
     if (!this.state.slot) return;
     if (!this.state.playing && this.state.progress >= 1) this.state.progress = 0;
+    this.state.demo = false;
     this.state.playing = !this.state.playing;
     if (this.state.playing) this.ensureVisibleIfOnScreen();
     this.state.lastTick = performance.now();
@@ -689,6 +706,11 @@ export class ReportStage {
       if (next >= 1) {
         if (this.state.loop) {
           next %= 1;
+        } else if (this.state.demo) {
+          // Hold the last pose for a moment, then start over.
+          if (!this.state.demoHoldUntil) this.state.demoHoldUntil = now + DEMO_HOLD_MS;
+          next = now < this.state.demoHoldUntil ? 1 : 0;
+          if (next === 0) this.state.demoHoldUntil = 0;
         } else {
           next = 1;
           this.state.playing = false; // hold the final pose (Tier 1 ends in the safe grip)
@@ -787,6 +809,7 @@ export class ReportStage {
       row?.metaText,
       typeof cost.duration_s === "number" ? fmtDuration(cost.duration_s) : null,
       typeof cost.tokens_in === "number" ? `${fmtTokens(cost.tokens_in)} tokens in, ${fmtTokens(cost.tokens_out)} out` : null,
+      typeof cell.costUsd === "number" ? `${fmtUsd(cell.costUsd)} at API prices` : null,
     ].filter(Boolean);
     if (facts.length) panel.appendChild(el("p", "panel-note", facts.join(" · ")));
   }
