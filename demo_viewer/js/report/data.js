@@ -14,6 +14,7 @@ export const EVIDENCE = {
 const DEFAULT_CONFIG = {
   official_judge_model: "geometry-grader-v1",
   provider_classes: { "pilot-fixture": "fixture", "baseline-nop": "baseline" },
+  provider_families: { anthropic: "Claude", google: "Gemini", openai: "GPT" },
   model_overrides: {},
   featured_cases: [],
   default_case: null,
@@ -105,6 +106,33 @@ export function modelShortName(model, config) {
   return name.length > 24 ? `${name.slice(0, 23)}…` : name;
 }
 
+// Family, harness and effort come from the manifest (export_to_viewer.py --family/--harness/--effort);
+// report_config.json -> model_overrides can correct any of them.
+export function modelMeta(model, config) {
+  const o = config.model_overrides?.[model.id] || {};
+  const pick = (key) => o[key] || model[key] || null;
+  return {
+    family: pick("family") || config.provider_families?.[model.provider] || model.provider || "Other",
+    harness: pick("harness"),
+    effort: pick("effort"),
+    repeatOf: model.repeat_of || null,
+    attempt: Number(model.attempt || 1),
+  };
+}
+
+// "Claude Code · high effort", or "" when nothing is known.
+export function metaLine({ harness, effort }) {
+  return [harness, effort ? `${effort} effort` : null].filter(Boolean).join(" · ");
+}
+
+export function isAiRow(row) {
+  return row.evidence === "verified" || row.evidence === "provisional";
+}
+
+export function cellScore(cell) {
+  return cell.totalScore !== null ? cell.totalScore : Math.round((cell.reward ?? 0) * cell.maxScore);
+}
+
 export function modelNote(model, config) {
   const o = config.model_overrides?.[model.id] || {};
   return o.note || model.notes || "";
@@ -156,11 +184,48 @@ export function judgeLabel(judge) {
   return "Unknown";
 }
 
-// Classify every run, then aggregate per model. Returns { rows, tiers, counts }.
+// Per-tier mean over attempts, overall mean (0-1) and summed cost of one leaderboard row.
+function aggregateRow(row, tierIds) {
+  row.scores = {};
+  const totals = { duration: 0, tokensIn: 0, tokensOut: 0, hasDuration: false, hasTokens: false };
+  for (const tierId of tierIds) {
+    const cells = row.attempts.map((r) => r.cells[tierId]).filter((c) => c && c.reward !== null);
+    if (!cells.length) continue;
+    const values = cells.map((c) => c.reward * 10);
+    row.scores[tierId] = {
+      values,
+      n: values.length,
+      mean: values.reduce((a, v) => a + v, 0) / values.length,
+      min: Math.min(...values),
+      max: Math.max(...values),
+    };
+    const avg = (key) => {
+      const known = cells.map((c) => c.stats?.[key]).filter((v) => typeof v === "number");
+      return known.length ? known.reduce((a, v) => a + v, 0) / known.length : null;
+    };
+    const [d, ti, to] = [avg("duration_s"), avg("tokens_in"), avg("tokens_out")];
+    if (d !== null) {
+      totals.duration += d;
+      totals.hasDuration = true;
+    }
+    if (ti !== null || to !== null) {
+      totals.tokensIn += ti || 0;
+      totals.tokensOut += to || 0;
+      totals.hasTokens = true;
+    }
+  }
+  const scored = Object.values(row.scores);
+  row.coverage = scored.length;
+  row.mean = scored.length ? scored.reduce((a, s) => a + s.mean, 0) / scored.length / 10 : null;
+  row.totals = totals;
+}
+
+// Classify every run, then aggregate per model. Returns { rows, allRows, tiers, counts }: `rows` are
+// leaderboard rows (one per configuration), `allRows` also lists every repeated attempt.
 export async function buildLeaderboard(manifest, config) {
   const tiers = manifest.tiers;
   const tierIds = tiers.map((t) => t.id);
-  const rows = await Promise.all(
+  const allRows = await Promise.all(
     manifest.models.map(async (model) => {
       const providerClass = config.provider_classes?.[model.provider] || null;
       const cells = {};
@@ -182,34 +247,60 @@ export async function buildLeaderboard(manifest, config) {
           supportGripSeated: typeof sc.support_grip_seated === "boolean" ? sc.support_grip_seated : null,
           mechanicsScore: typeof sc.mechanics_score === "number" ? sc.mechanics_score : null,
           telekinesisCount: Number(sc.telekinesis_count ?? 0),
+          stats: run.stats || null,
           judge,
           evidence: runEvidenceClass(providerClass, judge, config),
         };
       }
       const cellList = Object.values(cells);
-      const scored = cellList.filter((c) => c.reward !== null);
-      const mean = scored.length ? scored.reduce((a, c) => a + c.reward, 0) / scored.length : null;
       let evidence = providerClass;
       if (!evidence) {
         evidence = cellList.length && cellList.every((c) => c.evidence === "verified") ? "verified" : "provisional";
       }
+      const meta = modelMeta(model, config);
       return {
         id: model.id,
         model,
         displayName: modelDisplayName(model, config),
         shortName: modelShortName(model, config),
         note: modelNote(model, config),
-        compute: config.model_overrides?.[model.id]?.compute || null,
+        runLabels: config.model_overrides?.[model.id]?.run_labels || {},
+        ...meta,
+        metaText: metaLine(meta),
         provider: model.provider || "unknown",
         evidence,
         cells,
-        coverage: scored.length,
-        mean,
+        attempts: [],
         rank: null,
         tied: false,
       };
     })
   );
+
+  // The same model at several effort levels needs the effort in its label to be told apart.
+  for (const row of allRows) {
+    const twins = allRows.filter((r) => r.shortName === row.shortName && r.effort !== row.effort);
+    const suffix = twins.length && row.effort ? `\u00a0·\u00a0${row.effort}` : "";
+    row.shortLabel = row.shortName + suffix;
+    row.fullLabel = row.displayName + suffix;
+  }
+
+  // Repeated attempts (manifest `repeat_of`) fold into the first attempt's row and are averaged there.
+  const byId = new Map(allRows.map((r) => [r.id, r]));
+  const rows = [];
+  for (const row of allRows) {
+    const base = row.repeatOf ? byId.get(row.repeatOf) : null;
+    if (base && base !== row && !base.repeatOf) base.attempts.push(row);
+    else {
+      row.repeatOf = null;
+      rows.push(row);
+    }
+  }
+  for (const row of rows) {
+    row.attempts = [row, ...row.attempts.sort((a, b) => a.attempt - b.attempt)];
+    if (EVIDENCE[row.evidence]?.rankable && row.attempts.some((r) => r.evidence !== "verified")) row.evidence = "provisional";
+    aggregateRow(row, tierIds);
+  }
 
   // Rank only verified models with full tier coverage; ties share a rank.
   const rankable = rows
@@ -237,7 +328,7 @@ export async function buildLeaderboard(manifest, config) {
     return (b.mean ?? -1) - (a.mean ?? -1);
   });
 
-  const allCells = rows.flatMap((r) => Object.values(r.cells));
+  const allCells = allRows.flatMap((r) => Object.values(r.cells));
   const counts = {
     models: rows.length,
     runs: allCells.length,
@@ -246,7 +337,7 @@ export async function buildLeaderboard(manifest, config) {
     provisionalRuns: allCells.filter((c) => c.evidence === "provisional").length,
     calibrationRuns: allCells.filter((c) => c.evidence === "fixture" || c.evidence === "baseline").length,
   };
-  return { rows, tiers, counts };
+  return { rows, allRows, tiers, counts };
 }
 
 // Exclusive "where did this run end" category, aligned with geometry-grader-v1 bands.

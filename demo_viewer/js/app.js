@@ -1,12 +1,14 @@
 import { PlaytestViewport } from "./viewport.js";
 import {
   extractVerdict,
-  getFrameTelemetry,
   renderInspectorCompare,
   renderInspectorSingle,
   safeRelativeUrl,
   toneForReward,
 } from "./inspector.js";
+import { buildLeaderboard, cellScore, isAiRow, loadConfig, loadManifest } from "./report/data.js";
+import { describeIssue, frameIssues, problemStarts } from "./report/issues.js";
+import { absolute, copyWithFeedback, inspectorHref, readLink, syncAddress } from "./report/links.js";
 
 async function fetchJsonSafe(url) {
   if (!url) return null;
@@ -20,6 +22,8 @@ async function fetchJsonSafe(url) {
 const state = {
   modeSeq: 0,
   manifest: null,
+  config: null,
+  leaderboard: null,
   mode: "single", // "single" | "compare"
   cameraMode: "fps", // "fps" | "orbit"
   modelAId: null,
@@ -33,8 +37,8 @@ const state = {
   lastTickMs: 0,
   ready: false,
   slots: {
-    a: { model: null, run: null, telemetry: null, rewardDetails: null, judgeReport: null, prefilterReport: null, loadSeq: 0 },
-    b: { model: null, run: null, telemetry: null, rewardDetails: null, judgeReport: null, prefilterReport: null, loadSeq: 0 },
+    a: { model: null, run: null, telemetry: null, rewardDetails: null, judgeReport: null, prefilterReport: null, issues: new Map(), loadSeq: 0 },
+    b: { model: null, run: null, telemetry: null, rewardDetails: null, judgeReport: null, prefilterReport: null, issues: new Map(), loadSeq: 0 },
   },
   modal: {
     open: false,
@@ -54,6 +58,9 @@ const dom = {
   wrapModelB: document.getElementById("wrap-model-b"),
   btnCamFps: document.getElementById("btn-cam-fps"),
   btnCamOrbit: document.getElementById("btn-cam-orbit"),
+  btnSwap: document.getElementById("btn-swap"),
+  btnCopyLink: document.getElementById("btn-copy-link"),
+  btnNextProblem: document.getElementById("btn-next-problem"),
   btnResetOrbit: document.getElementById("btn-reset-orbit"),
   cardA: document.getElementById("viewport-card-a"),
   cardB: document.getElementById("viewport-card-b"),
@@ -121,16 +128,37 @@ function getModelById(id) {
   return (state.manifest?.models || []).find((m) => m.id === id) || null;
 }
 
+function getRow(id) {
+  return state.leaderboard?.allRows.find((r) => r.id === id) || null;
+}
+
+// "Claude Opus 5.6 · high #2"
+function rowName(id) {
+  const row = getRow(id);
+  if (!row) return getModelById(id)?.name || "—";
+  return `${row.fullLabel}${row.repeatOf ? ` #${row.attempt}` : ""}`;
+}
+
+// AI models grouped by family in leaderboard order; synthetic grader demos in their own last group.
 function populateModelSelects() {
-  const models = state.manifest?.models || [];
+  const rows = state.leaderboard.rows;
+  const groups = new Map();
+  for (const row of rows.filter(isAiRow)) groups.set(row.family, [...(groups.get(row.family) || []), ...row.attempts]);
+  const demos = rows.filter((r) => !isAiRow(r));
+  if (demos.length) groups.set("Grader sanity demos (synthetic)", demos);
   const fill = (selectEl, selectedId) => {
     while (selectEl.firstChild) selectEl.removeChild(selectEl.firstChild);
-    for (const m of models) {
-      const opt = document.createElement("option");
-      opt.value = m.id;
-      opt.textContent = m.name;
-      if (m.id === selectedId) opt.selected = true;
-      selectEl.appendChild(opt);
+    for (const [label, members] of groups) {
+      const group = document.createElement("optgroup");
+      group.label = label;
+      for (const row of members) {
+        const opt = document.createElement("option");
+        opt.value = row.id;
+        opt.textContent = isAiRow(row) ? rowName(row.id) : row.shortName;
+        if (row.id === selectedId) opt.selected = true;
+        group.appendChild(opt);
+      }
+      selectEl.appendChild(group);
     }
   };
   fill(dom.selectModelA, state.modelAId);
@@ -142,7 +170,7 @@ function updateSlotHud(slotKey) {
   const vp = viewports[slotKey];
   const d = slotDom[slotKey];
 
-  d.name.textContent = s.model ? s.model.name : "—";
+  d.name.textContent = s.model ? rowName(s.model.id) : "—";
 
   if (!s.run) {
     d.score.textContent = "NO RUN";
@@ -151,9 +179,9 @@ function updateSlotHud(slotKey) {
     d.fov.textContent = "FOV —";
     d.col.classList.add("hidden");
     d.frame.textContent = "—";
-    d.overlayTitle.textContent = `No ${state.activeTier} run for ${s.model?.name || "model"}`;
+    d.overlayTitle.textContent = `No run of this task for ${s.model ? rowName(s.model.id) : "this model"}`;
     d.overlayDesc.textContent =
-      "Export this tier with scripts/export_to_viewer.py or switch to another tier / model.";
+      "Pick another task or model, or export this run with scripts/export_to_viewer.py.";
     d.overlay.classList.remove("hidden");
     return;
   }
@@ -163,9 +191,9 @@ function updateSlotHud(slotKey) {
   const tone = toneForReward(verdict.reward, verdict.stage);
   d.score.className = `vp-pill ${tone}`;
   if (verdict.stage === "prefilter") {
-    d.score.textContent = "0.00 · PREFILTER FAIL";
-  } else if (verdict.reward !== null) {
-    d.score.textContent = `${verdict.reward.toFixed(2)} (${verdict.totalScore ?? "—"}/${verdict.maxScore})`;
+    d.score.textContent = `0/${verdict.maxScore} · rejected`;
+  } else if (verdict.totalScore !== null && verdict.totalScore !== undefined) {
+    d.score.textContent = `${verdict.totalScore}/${verdict.maxScore}`;
   } else {
     d.score.textContent = "—";
   }
@@ -177,18 +205,11 @@ function updateSlotHud(slotKey) {
       ? `H-FOV ${camReadout.hFov}°`
       : `Orbit ${camReadout.vFov}°`;
 
-  const frameData = getFrameTelemetry(s.telemetry, vp.currentFrame);
-  const polys = Number(frameData?.collisions?.total_colliding_polygons ?? 0);
-  if (polys > 0 && polys <= 30) {
-    d.col.className = "vp-pill warn";
-    d.col.textContent = `GRAZE · ${polys} polys`;
-    d.col.classList.remove("hidden");
-  } else if (polys > 30) {
-    d.col.className = "vp-pill danger";
-    d.col.textContent = `COLLISION · ${polys} polys`;
-    d.col.classList.remove("hidden");
-  } else {
-    d.col.classList.add("hidden");
+  const issue = s.issues.get(vp.currentFrame);
+  d.col.classList.toggle("hidden", !issue);
+  if (issue) {
+    d.col.textContent = describeIssue(issue);
+    d.col.className = `vp-pill ${issue.clip === "fail" ? "danger" : issue.contacts.length ? "contact" : "warn"}`;
   }
 
   d.frame.textContent = `F${vp.currentFrame} (clip ${vp.currentFrame - vp.clipFrameStart + 1}/${vp.getTotalFrames()})`;
@@ -198,29 +219,74 @@ function updateCollisionTicks() {
   while (dom.collisionTicks.firstChild) {
     dom.collisionTicks.removeChild(dom.collisionTicks.firstChild);
   }
+  // In compare mode the upper half of the track belongs to A and the lower half to B.
   const addTicksFor = (slotKey, clsName) => {
-    const s = state.slots[slotKey];
     const vp = viewports[slotKey];
-    if (!s.telemetry || !Array.isArray(s.telemetry.frames)) return;
     const total = vp.getTotalFrames();
-    if (total <= 1) return;
-    for (const f of s.telemetry.frames) {
-      const fNum = Number(f.frame);
-      if (fNum < vp.clipFrameStart || fNum > vp.clipFrameEnd) continue;
-      const polys = Number(f.collisions?.total_colliding_polygons ?? 0);
-      if (polys <= 0) continue;
-      const pct = ((fNum - vp.clipFrameStart) / (total - 1)) * 100;
+    if (!state.slots[slotKey].run || total <= 1) return;
+    for (const issue of state.slots[slotKey].issues.values()) {
+      if (issue.frame < vp.clipFrameStart || issue.frame > vp.clipFrameEnd) continue;
+      const kind = issue.clip === "fail" ? "" : issue.contacts.length ? " is-contact" : " is-graze";
       const tick = document.createElement("div");
-      tick.className = `collision-tick ${clsName}${polys <= 30 ? " is-graze" : ""}`;
-      tick.style.left = `${pct.toFixed(2)}%`;
-      tick.title = `[${slotKey.toUpperCase()}] Frame ${fNum}: ${polys} colliding polygons${polys <= 30 ? " (light graze)" : ""}`;
+      tick.className = `collision-tick ${clsName}${kind}`;
+      tick.style.left = `${(((issue.frame - vp.clipFrameStart) / (total - 1)) * 100).toFixed(2)}%`;
+      tick.style.width = `${(100 / (total - 1)).toFixed(2)}%`;
       dom.collisionTicks.appendChild(tick);
     }
   };
   addTicksFor("a", state.mode === "compare" ? "tick-a" : "");
-  if (state.mode === "compare") {
-    addTicksFor("b", "tick-b");
+  if (state.mode === "compare") addTicksFor("b", "tick-b");
+}
+
+function pauseAt(progress) {
+  state.playing = false;
+  state.playMode = "idle";
+  applyProgress(progress, true);
+}
+
+function stepFrame(delta) {
+  const total = vpA.getTotalFrames();
+  if (total > 1) pauseAt((vpA.currentFrame - vpA.clipFrameStart + delta) / (total - 1));
+}
+
+// Next problem of either visible run, in shared timeline progress.
+function nextProblem() {
+  const keys = state.mode === "compare" ? ["a", "b"] : ["a"];
+  const stops = [];
+  for (const key of keys) {
+    const vp = viewports[key];
+    const total = vp.getTotalFrames();
+    if (!state.slots[key].run || total <= 1) continue;
+    for (const n of problemStarts(state.slots[key].issues, vp.clipFrameStart, vp.clipFrameEnd)) {
+      stops.push((n - vp.clipFrameStart) / (total - 1));
+    }
   }
+  stops.sort((a, b) => a - b);
+  if (stops.length) pauseAt(stops.find((p) => p > state.progress + 1e-3) ?? stops[0]);
+}
+
+function currentLink(withFrame) {
+  const compare = state.mode === "compare";
+  const paused = !state.playing && state.progress > 0 && state.progress < 1;
+  return {
+    model: state.modelAId,
+    b: compare ? state.modelBId : null,
+    tier: state.activeTier,
+    compare,
+    frame: withFrame && paused ? vpA.currentFrame : null,
+  };
+}
+
+function copyLink() {
+  return copyWithFeedback(dom.btnCopyLink, absolute(inspectorHref(currentLink(true))));
+}
+
+async function setModels(aId, bId) {
+  state.modelAId = aId;
+  state.modelBId = bId;
+  dom.selectModelA.value = aId;
+  dom.selectModelB.value = bId;
+  await reloadVisibleSlots(true);
 }
 
 function updateTimelineReadout() {
@@ -268,10 +334,12 @@ async function loadSlot(slotKey, modelId, tierId) {
   const runRaw = model && model.runs ? model.runs[tierId] || null : null;
 
   slot.model = model;
+  slot.label = model ? rowName(model.id) : null;
   slot.telemetry = null;
   slot.rewardDetails = null;
   slot.judgeReport = null;
   slot.prefilterReport = null;
+  slot.issues = new Map();
 
   if (!runRaw) {
     slot.run = null;
@@ -301,6 +369,7 @@ async function loadSlot(slotKey, modelId, tierId) {
     slot.rewardDetails = rewardDetails;
     slot.judgeReport = judgeReport;
     slot.prefilterReport = prefilterReport;
+    slot.issues = frameIssues(telemetry, judgeReport, state.config?.verdict_rules);
 
     const loadRes = await vp.loadRun(run, telemetry);
     if (seq !== slot.loadSeq || loadRes.stale) return;
@@ -328,6 +397,8 @@ async function reloadVisibleSlots(resetProgress = true) {
   if (state.mode === "compare") {
     tasks.push(loadSlot("b", state.modelBId, state.activeTier));
   }
+  updateTierButtons();
+  if (state.ready) syncAddress(currentLink(false));
   await Promise.all(tasks);
   updateCollisionTicks();
   updateTimelineReadout();
@@ -348,6 +419,9 @@ function setMode(mode) {
   dom.stageGrid.classList.toggle("compare", isCompare);
   dom.cardB.classList.toggle("hidden", !isCompare);
   dom.wrapModelB.classList.toggle("hidden", !isCompare);
+  dom.btnSwap.classList.toggle("hidden", !isCompare);
+  updateTierButtons();
+  if (state.ready) syncAddress(currentLink(false));
 
   vpA.resize();
   if (isCompare) {
@@ -385,7 +459,14 @@ function setCameraMode(camMode) {
 
 function updateTierButtons() {
   for (const btn of dom.tierBtns) {
-    btn.classList.toggle("active", btn.dataset.tier === state.activeTier);
+    const tierId = btn.dataset.tier;
+    btn.classList.toggle("active", tierId === state.activeTier);
+    const score = (id) => {
+      const cell = getRow(id)?.cells[tierId];
+      return cell ? `${cellScore(cell)}/${cell.maxScore}` : "–";
+    };
+    btn.querySelector(".tier-score").textContent =
+      state.mode === "compare" ? `A ${score(state.modelAId)} · B ${score(state.modelBId)}` : score(state.modelAId);
   }
 }
 
@@ -423,7 +504,7 @@ function renderModalContent() {
   const slot = state.slots[slotKey];
   const labelPrefix = state.mode === "compare" ? `Model ${slotKey.toUpperCase()} · ` : "";
   dom.modalTitle.textContent = `${labelPrefix}X-Ray Verification Output`;
-  dom.modalSubtitle.textContent = `${slot.model?.name || "—"} · ${state.activeTier}`;
+  dom.modalSubtitle.textContent = `${slot.model ? rowName(slot.model.id) : "—"} · ${state.manifest.tiers.find((t) => t.id === state.activeTier)?.title || state.activeTier}`;
 
   dom.modalSlotSwitch.classList.toggle("hidden", state.mode !== "compare");
   dom.modalSlotA.classList.toggle("active", slotKey === "a");
@@ -566,13 +647,11 @@ function wireEvents() {
   });
   dom.selectModelB.addEventListener("change", async () => {
     state.modelBId = dom.selectModelB.value;
-    if (state.mode === "compare") {
-      await loadSlot("b", state.modelBId, state.activeTier);
-      updateCollisionTicks();
-      updateTimelineReadout();
-      refreshInspector();
-    }
+    await reloadVisibleSlots(true);
   });
+  dom.btnSwap.addEventListener("click", () => setModels(state.modelBId, state.modelAId));
+  dom.btnCopyLink.addEventListener("click", copyLink);
+  dom.btnNextProblem.addEventListener("click", nextProblem);
 
   for (const btn of dom.tierBtns) {
     btn.addEventListener("click", () => triggerTier(btn.dataset.tier, true));
@@ -654,6 +733,15 @@ function wireEvents() {
     } else if (key === " ") {
       ev.preventDefault();
       dom.btnPlay.click();
+    } else if (key === "arrowleft" || key === "arrowright") {
+      ev.preventDefault();
+      stepFrame(key === "arrowleft" ? -1 : 1);
+    } else if (key === "n") {
+      nextProblem();
+    } else if (key === "c") {
+      copyLink();
+    } else if (key === "x" && state.mode === "compare") {
+      setModels(state.modelBId, state.modelAId);
     }
   });
 }
@@ -686,17 +774,7 @@ window.__FPS_BENCH_VIEWER__ = {
   setCameraMode: (c) => setCameraMode(c),
   setSpeed: (s) => setSpeed(s),
   triggerTier: (t, autoPlay = false) => triggerTier(t, autoPlay),
-  setModels: async (aId, bId) => {
-    if (aId) {
-      state.modelAId = aId;
-      dom.selectModelA.value = aId;
-    }
-    if (bId) {
-      state.modelBId = bId;
-      dom.selectModelB.value = bId;
-    }
-    await reloadVisibleSlots(true);
-  },
+  setModels: (aId, bId) => setModels(aId || state.modelAId, bId || state.modelBId),
   openXray: (slot = "a", tab = "sheet") => openXrayModal(slot, tab),
   closeXray: () => closeXrayModal(),
 };
@@ -704,43 +782,24 @@ window.__FPS_BENCH_VIEWER__ = {
 async function init() {
   wireEvents();
   try {
-    const manifest = await fetchJsonSafe("./data/runs_manifest.json");
-    if (!manifest || !Array.isArray(manifest.models) || manifest.models.length === 0) {
-      throw new Error("runs_manifest.json is empty or malformed.");
-    }
+    const [manifest, config] = await Promise.all([loadManifest(), loadConfig()]);
+    if (!manifest.models.length) throw new Error("runs_manifest.json lists no models.");
     state.manifest = manifest;
-    state.modelAId = manifest.models.some((m) => m.id === "claude-sonnet-5-5")
-      ? "claude-sonnet-5-5"
-      : manifest.models.some((m) => m.id === "valid_action")
-        ? "valid_action"
-        : manifest.models[0].id;
-    state.modelBId = manifest.models.some((m) => m.id === "gemini-4-neon-high")
-      ? "gemini-4-neon-high"
-      : manifest.models.some((m) => m.id === "collision_test")
-        ? "collision_test"
-        : manifest.models[Math.min(1, manifest.models.length - 1)].id;
+    state.config = config;
+    state.leaderboard = await buildLeaderboard(manifest, config);
 
-    // Optional deep link from the research report: ?model=<id>&b=<id>&tier=<id>&mode=compare
-    const params = new URLSearchParams(window.location.search);
-    const tierIds = (manifest.tiers || []).map((t) => t.id);
-    const linkModel = params.get("model");
-    const linkModelB = params.get("b");
-    const linkTier = params.get("tier");
-    if (linkModel && getModelById(linkModel)) state.modelAId = linkModel;
-    if (linkModelB && getModelById(linkModelB)) {
-      state.modelBId = linkModelB;
-    } else if (state.modelAId === state.modelBId) {
-      const alt =
-        manifest.models.find((m) => m.id !== state.modelAId && (m.id === "claude-sonnet-5-5" || m.id === "gemini-4-neon-high")) ||
-        manifest.models.find((m) => m.id !== state.modelAId);
-      if (alt) state.modelBId = alt.id;
-    }
-    if (linkTier && tierIds.includes(linkTier)) state.activeTier = linkTier;
+    // Defaults follow the leaderboard: best AI model first, the next one as B. A link overrides them.
+    const link = readLink();
+    const order = state.leaderboard.rows.map((r) => r.id);
+    if (manifest.tiers.some((t) => t.id === link.tier)) state.activeTier = link.tier;
+    state.modelAId = getModelById(link.model) ? link.model : order[0];
+    const base = getRow(state.modelAId)?.repeatOf || state.modelAId;
+    state.modelBId = getModelById(link.b) ? link.b : order.find((id) => id !== base) || state.modelAId;
 
     populateModelSelects();
-    updateTierButtons();
+    if (link.compare) setMode("compare");
     await reloadVisibleSlots(true);
-    if (params.get("mode") === "compare") setMode("compare");
+    if (link.frame && vpA.getTotalFrames() > 1) pauseAt((link.frame - vpA.clipFrameStart) / (vpA.getTotalFrames() - 1));
     state.ready = true;
     state.lastTickMs = performance.now();
     requestAnimationFrame(tick);

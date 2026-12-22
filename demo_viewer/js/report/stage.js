@@ -2,10 +2,13 @@
 // frame with game-style controls and a Summary (plain language) / Technical panel.
 
 import { PlaytestViewport } from "../viewport.js";
-import { extractVerdict, getFrameTelemetry, renderInspectorSingle, safeRelativeUrl } from "../inspector.js";
-import { badge, clear, el, fmtReward } from "./dom.js";
-import { EVIDENCE, judgeLabel, loadRunDetails } from "./data.js";
+import { extractVerdict, renderInspectorSingle, safeRelativeUrl } from "../inspector.js";
+import { badge, clear, el, fmtDuration, fmtReward, fmtTokens, scoreTone } from "./dom.js";
+import { EVIDENCE, cellScore, isAiRow, loadRunDetails } from "./data.js";
 import { RUBRIC_LABELS, buildHumanVerdict } from "./verdicts.js";
+import { ModelPicker } from "./picker.js";
+import { describeIssue, frameIssues, issueSummary, problemStarts } from "./issues.js";
+import { absolute, copyWithFeedback, inspectorHref, reportHref, syncAddress } from "./links.js";
 
 const $ = (id) => document.getElementById(id);
 const SEVERITY_GLYPH = { fail: "✕", warn: "!", pass: "✓" };
@@ -30,7 +33,9 @@ function writeFlag(key) {
 }
 
 export class ReportStage {
-  constructor({ manifest, config, leaderboard }) {
+  // onSelect(modelId, tierId) runs after every selection change (the report highlights that model).
+  constructor({ manifest, config, leaderboard, onSelect }) {
+    this.onSelect = onSelect;
     this.manifest = manifest;
     this.config = config;
     this.leaderboard = leaderboard;
@@ -40,9 +45,12 @@ export class ReportStage {
       frame: $("stage-frame"),
       viewport: $("stage-viewport"),
       canvas: $("stage-canvas"),
-      chips: $("case-chips"),
-      more: $("case-more"),
       compareLink: $("case-compare-link"),
+      copyLink: $("case-copy-link"),
+      issues: $("stage-issues"),
+      helpBtn: $("stage-help"),
+      helpDialog: $("help-dialog"),
+      helpClose: $("help-dialog-close"),
       hudName: $("hud-name"),
       hudEvidence: $("hud-evidence"),
       hudScore: $("hud-score"),
@@ -83,6 +91,14 @@ export class ReportStage {
       dialogClose: $("xray-dialog-close"),
     };
 
+    this.picker = new ModelPicker({
+      root: $("model-picker"),
+      leaderboard,
+      tiers: this.tiers,
+      onPick: (modelId, tierId) => this.pickModel(modelId, tierId),
+    });
+    this.issues = new Map();
+
     this.vp = new PlaytestViewport(this.dom.canvas, this.dom.viewport, "stage", {
       background: 0x1c2027,
       gridMajor: 0x4a5160,
@@ -118,11 +134,11 @@ export class ReportStage {
   }
 
   getRow(id) {
-    return this.leaderboard.rows.find((r) => r.id === id) || null;
+    return this.leaderboard.allRows.find((r) => r.id === id) || null;
   }
 
-  init() {
-    this.buildCaseChips();
+  // link: { model, tier, frame } from the page address, or an empty object.
+  init(link = {}) {
     this.wire();
     this.dom.dragHint.hidden = this.state.dragHintSeen;
     const observer = new IntersectionObserver(
@@ -134,6 +150,11 @@ export class ReportStage {
     observer.observe(this.dom.frame);
     requestAnimationFrame((t) => this.tick(t));
 
+    const linked = this.getModel(link.model);
+    if (linked?.runs && Object.keys(linked.runs).length) {
+      const tier = linked.runs[link.tier] ? link.tier : Object.keys(linked.runs)[0];
+      return this.select(linked.id, tier, { frame: link.frame });
+    }
     const cases = this.config.featured_cases || [];
     const valid = cases.filter((c) => this.getModel(c.model)?.runs?.[c.tier]);
     const def = valid.find((c) => c.id === this.config.default_case) || valid[0];
@@ -144,72 +165,11 @@ export class ReportStage {
     return Promise.resolve();
   }
 
-  buildCaseChips() {
-    clear(this.dom.chips);
-    const aiRows = this.leaderboard.rows.filter((r) => r.evidence === "verified" || r.evidence === "provisional");
-    const demoRows = this.leaderboard.rows.filter((r) => r.evidence === "fixture" || r.evidence === "baseline");
-
-    for (const row of aiRows.slice(0, 4)) {
-      const btn = el("button", "case-chip");
-      btn.type = "button";
-      btn.dataset.model = row.id;
-      btn.appendChild(el("span", "case-chip-label", row.shortName));
-      if (typeof row.mean === "number") {
-        btn.appendChild(el("span", "case-chip-tag num", `${(row.mean * 10).toFixed(1)}/10`));
-      }
-      btn.addEventListener("click", () => {
-        const model = this.getModel(row.id);
-        const nextTier = model?.runs?.[this.state.tierId] ? this.state.tierId : Object.keys(model?.runs || {})[0];
-        if (nextTier) this.select(row.id, nextTier, { autoplay: true });
-      });
-      this.dom.chips.appendChild(btn);
-    }
-
-    clear(this.dom.more);
-    const placeholder = el("option", "", "Switch model or grader demo…");
-    placeholder.value = "";
-    this.dom.more.appendChild(placeholder);
-
-    if (aiRows.length) {
-      const aiGroup = el("optgroup");
-      aiGroup.label = "AI Models";
-      for (const row of aiRows) {
-        const meanLabel = typeof row.mean === "number" ? ` (${(row.mean * 10).toFixed(1)}/10)` : "";
-        const opt = el("option", "", `${row.displayName}${meanLabel}`);
-        opt.value = `model::${row.id}`;
-        aiGroup.appendChild(opt);
-      }
-      this.dom.more.appendChild(aiGroup);
-    }
-
-    if (demoRows.length) {
-      const demoLabels = {
-        "valid_action::tier2_fire_and_recoil": "Floating trigger (telekinesis test)",
-        "valid_action::tier3_empty_reload": "Floating magazine (telekinesis test)",
-        "collision_test::tier2_fire_and_recoil": "Severe clipping (192-poly collision test)",
-      };
-      const demoGroup = el("optgroup");
-      demoGroup.label = "Grader Sanity Demos (synthetic — not AI models)";
-      for (const row of demoRows) {
-        this.tiers.forEach((t, i) => {
-          const cell = row.cells[t.id];
-          if (!cell) return;
-          const key = `${row.id}::${t.id}`;
-          const custom = demoLabels[key];
-          const label =
-            row.id === "nop_idle"
-              ? `Untouched scene · T${i + 1} (pre-filter reject)`
-              : custom
-                ? `${custom} · T${i + 1}`
-                : `${row.shortName} · T${i + 1}`;
-          const scoreTxt = cell.stage === "prefilter" ? "0/10" : `${cell.totalScore ?? Math.round((cell.reward ?? 0) * 10)}/${cell.maxScore}`;
-          const opt = el("option", "", `${label} — ${scoreTxt}`);
-          opt.value = `run::${row.id}::${t.id}`;
-          demoGroup.appendChild(opt);
-        });
-      }
-      if (demoGroup.childNodes.length) this.dom.more.appendChild(demoGroup);
-    }
+  // Keeps the current task when the new model has it.
+  pickModel(modelId, tierId = null) {
+    const runs = this.getModel(modelId)?.runs || {};
+    const next = tierId || (runs[this.state.tierId] ? this.state.tierId : Object.keys(runs)[0]);
+    if (next) this.select(modelId, next, { autoplay: true });
   }
 
   wire() {
@@ -247,18 +207,11 @@ export class ReportStage {
         }
       });
     }
-    d.more.addEventListener("change", () => {
-      const val = d.more.value;
-      if (val.startsWith("model::")) {
-        const modelId = val.slice("model::".length);
-        const model = this.getModel(modelId);
-        const nextTier = model?.runs?.[this.state.tierId] ? this.state.tierId : Object.keys(model?.runs || {})[0];
-        if (modelId && nextTier) this.select(modelId, nextTier, { autoplay: true });
-      } else if (val.startsWith("run::")) {
-        const [, modelId, tierId] = val.split("::");
-        if (modelId && tierId) this.select(modelId, tierId, { autoplay: true });
-      }
-      d.more.value = "";
+    d.copyLink.addEventListener("click", () => this.copyLink());
+    d.helpBtn.addEventListener("click", () => d.helpDialog.showModal());
+    d.helpClose.addEventListener("click", () => d.helpDialog.close());
+    d.helpDialog.addEventListener("click", (ev) => {
+      if (ev.target === d.helpDialog) d.helpDialog.close();
     });
     d.tabSummary.addEventListener("click", () => this.setTab("summary"));
     d.tabTechnical.addEventListener("click", () => this.setTab("technical"));
@@ -349,7 +302,8 @@ export class ReportStage {
   }
 
   onKey(ev) {
-    if (ev.metaKey || ev.ctrlKey || ev.altKey || this.dom.dialog.open) return;
+    if (ev.defaultPrevented || ev.metaKey || ev.ctrlKey || ev.altKey) return;
+    if (this.dom.dialog.open || this.dom.helpDialog.open) return;
     const tag = (ev.target && ev.target.tagName) || "";
     if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
     const key = ev.key.toLowerCase();
@@ -370,6 +324,15 @@ export class ReportStage {
     if (key === "1") this.pressTier("tier1_trigger_discipline");
     else if (key === "2") this.pressTier("tier2_fire_and_recoil");
     else if (key === "3" || key === "r") this.pressTier("tier3_empty_reload");
+    else if (key === "[") this.picker.step(-1);
+    else if (key === "]") this.picker.step(1);
+    else if (key === "arrowleft" || key === "arrowright") {
+      ev.preventDefault();
+      this.jumpToFrame(this.vp.currentFrame + (key === "arrowleft" ? -1 : 1));
+    } else if (key === "n") this.nextProblem();
+    else if (key === "v") this.setCamera(this.state.camera === "orbit" ? "fps" : "orbit");
+    else if (key === "c") this.copyLink();
+    else if (key === "?") this.dom.helpDialog.showModal();
   }
 
   pressTier(tierId) {
@@ -388,6 +351,29 @@ export class ReportStage {
     this.select(this.state.modelId, tierId, { autoplay: true });
   }
 
+  jumpToFrame(frame) {
+    if (!this.state.slot) return;
+    const total = this.vp.getTotalFrames();
+    this.state.playing = false;
+    this.applyProgress(total > 1 ? (frame - this.vp.clipFrameStart) / (total - 1) : 0);
+  }
+
+  nextProblem() {
+    const starts = problemStarts(this.issues, this.vp.clipFrameStart, this.vp.clipFrameEnd);
+    if (!starts.length) {
+      this.toast("No problems on this timeline");
+      return;
+    }
+    this.jumpToFrame(starts.find((n) => n > this.vp.currentFrame) ?? starts[0]);
+  }
+
+  // A paused frame is part of the link, so a reviewer lands on the exact problem.
+  copyLink() {
+    const { modelId: model, tierId: tier, progress } = this.state;
+    const frame = progress > 0 && progress < 1 ? this.vp.currentFrame : null;
+    return copyWithFeedback(this.dom.copyLink, absolute(reportHref({ model, tier, frame })));
+  }
+
   toast(text) {
     const t = this.dom.toast;
     t.textContent = text;
@@ -404,7 +390,7 @@ export class ReportStage {
     this.dom.overlay.hidden = false;
   }
 
-  async select(modelId, tierId, { autoplay = false } = {}) {
+  async select(modelId, tierId, { autoplay = false, frame = null, sync = autoplay } = {}) {
     const model = this.getModel(modelId);
     const runRaw = model?.runs?.[tierId];
     const seq = ++this.state.loadSeq;
@@ -414,8 +400,11 @@ export class ReportStage {
     this.state.progress = 0;
     this.state.lastFrame = -1;
     this.updateSelectionUi();
+    if (sync) syncAddress({ model: modelId, tier: tierId });
+    this.onSelect?.(modelId, tierId);
     if (!runRaw) {
       this.state.slot = null;
+      this.renderTimeline();
       await this.vp.loadRun(null, null);
       this.showOverlay("No run for this task", "Export one with scripts/export_to_viewer.py.");
       this.renderPanels();
@@ -431,10 +420,11 @@ export class ReportStage {
       if (seq !== this.state.loadSeq || res.stale) return;
       this.dom.overlay.hidden = true;
       this.vp.setCameraMode(this.state.camera);
+      this.renderTimeline();
       this.applyProgress(0);
-      this.renderTicks();
       this.renderPanels();
-      if (autoplay) this.restart();
+      if (frame) this.jumpToFrame(frame);
+      else if (autoplay) this.restart();
     } catch (err) {
       if (seq !== this.state.loadSeq) return;
       console.error("[report] Failed to load run:", err);
@@ -451,11 +441,7 @@ export class ReportStage {
     const { modelId, tierId } = this.state;
     const model = this.getModel(modelId);
     const row = this.getRow(modelId);
-    for (const chip of this.dom.chips.querySelectorAll(".case-chip")) {
-      const on = chip.dataset.model === modelId;
-      chip.classList.toggle("active", on);
-      chip.setAttribute("aria-pressed", on ? "true" : "false");
-    }
+    this.picker.update(modelId, tierId);
     for (const btn of this.dom.tierBtns) {
       const tId = btn.dataset.tier;
       const has = Boolean(model?.runs?.[tId]);
@@ -470,52 +456,30 @@ export class ReportStage {
         : "Not run for this model";
       const scoreEl = btn.querySelector(".stage-tier-score");
       if (scoreEl) {
-        if (!tCell) {
-          scoreEl.textContent = "—";
-          scoreEl.dataset.tone = "muted";
-        } else if (tCell.stage === "prefilter") {
-          scoreEl.textContent = "0/10";
-          scoreEl.dataset.tone = "fail";
-        } else {
-          const s = tCell.totalScore !== null ? tCell.totalScore : Math.round((tCell.reward ?? 0) * 10);
-          scoreEl.textContent = `${s}/${tCell.maxScore}`;
-          scoreEl.dataset.tone = (tCell.reward ?? 0) < 0.5 ? "fail" : tCell.reward < 0.75 ? "warn" : "pass";
-        }
+        scoreEl.textContent = tCell ? `${cellScore(tCell)}/${tCell.maxScore}` : "not run";
+        scoreEl.dataset.tone = tCell ? scoreTone(tCell.reward, tCell.stage) : "muted";
       }
     }
     const cell = row?.cells?.[tierId];
-    this.dom.hudName.textContent = row?.displayName || model?.name || "—";
+    this.dom.hudName.textContent = row?.fullLabel || model?.name || "—";
     clear(this.dom.hudEvidence);
     const ev = cell?.evidence || row?.evidence;
-    if (ev) this.dom.hudEvidence.appendChild(badge(EVIDENCE[ev]?.label || ev, EVIDENCE[ev]?.tone || "muted"));
-    if (!cell) {
-      this.dom.hudScore.textContent = "Not run";
-    } else if (cell.stage === "prefilter") {
-      this.dom.hudScore.textContent = "0/10 · rejected";
-    } else {
-      const s = cell.totalScore !== null ? `${cell.totalScore}/${cell.maxScore} · ` : "";
-      this.dom.hudScore.textContent = `${s}${fmtReward(cell.reward)}`;
-    }
-    this.dom.hudScore.dataset.tone = !cell ? "muted" : cell.stage === "prefilter" || (cell.reward ?? 0) < 0.5 ? "fail" : cell.reward < 0.75 ? "warn" : "pass";
-    const verifiedIds = this.leaderboard.rows.filter((r) => r.evidence === "verified").map((r) => r.id);
-    let otherModel = "gemini-4-neon-high";
-    if (modelId === "claude-sonnet-5-5" && this.getModel("gemini-4-neon-high")) {
-      otherModel = "gemini-4-neon-high";
-    } else if (modelId === "gemini-4-neon-high" && this.getModel("claude-sonnet-5-5")) {
-      otherModel = "claude-sonnet-5-5";
-    } else {
-      otherModel =
-        verifiedIds.find((id) => id !== modelId) ||
-        (this.getModel("gemini-4-neon-high") ? "gemini-4-neon-high" : this.manifest.models.find((m) => m.id !== modelId)?.id || modelId || "");
-    }
-    const params = new URLSearchParams({ model: modelId || "", b: otherModel || "", tier: tierId || "" });
-    this.dom.inspectorLink.href = `./inspector.html?${params.toString()}`;
-    if (this.dom.compareLink) {
-      const cmpA = this.getModel("claude-sonnet-5-5") ? "claude-sonnet-5-5" : verifiedIds[0] || modelId || "";
-      const cmpB = this.getModel("gemini-4-neon-high") ? "gemini-4-neon-high" : verifiedIds.find((id) => id !== cmpA) || otherModel || "";
-      const cmpParams = new URLSearchParams({ model: cmpA, b: cmpB, tier: tierId || "", mode: "compare" });
-      this.dom.compareLink.href = `./inspector.html?${cmpParams.toString()}`;
-    }
+    // "Verified" needs no label and demos say so in their name; a provisional score must be marked.
+    if (ev === "provisional") this.dom.hudEvidence.appendChild(badge(EVIDENCE[ev]?.label || ev, EVIDENCE[ev]?.tone || "muted"));
+    this.dom.hudScore.textContent = !cell ? "Not run" : `${cellScore(cell)}/${cell.maxScore}${cell.stage === "prefilter" ? " · rejected" : ""}`;
+    this.dom.hudScore.dataset.tone = cell ? scoreTone(cell.reward, cell.stage) : "muted";
+    const other = this.compareTarget(modelId, tierId);
+    this.dom.inspectorLink.href = inspectorHref({ model: modelId, b: other, tier: tierId });
+    this.dom.compareLink.href = inspectorHref({ model: modelId, b: other, tier: tierId, compare: true });
+    const otherRow = this.getRow(other);
+    this.dom.compareLink.title = otherRow ? `Side by side with ${otherRow.fullLabel}` : "";
+  }
+
+  // The best-ranked other AI model with a run for this task; the inspector can change both sides.
+  compareTarget(modelId, tierId) {
+    const base = this.getRow(modelId)?.repeatOf || modelId;
+    const others = this.leaderboard.rows.filter((r) => isAiRow(r) && r.id !== base);
+    return (others.find((r) => r.cells[tierId]) || others[0])?.id || modelId;
   }
 
   // source: "button" glides to the 3/4 inspection view; "drag" keeps the player's view as
@@ -649,39 +613,64 @@ export class ReportStage {
     const vp = this.vp;
     const rel = vp.currentFrame - vp.clipFrameStart + 1;
     this.dom.hudFrame.textContent = this.state.slot ? `Frame ${rel} / ${vp.getTotalFrames()} · ${vp.fps} fps` : "—";
-    const frameData = getFrameTelemetry(this.state.slot?.telemetry, vp.currentFrame);
-    const polys = Number(frameData?.collisions?.total_colliding_polygons ?? 0);
-    const minorMax = Number(this.config?.verdict_rules?.collision_severity?.minor_max_polys ?? 30);
-    if (polys > 0 && polys <= minorMax) {
-      this.dom.hudCollision.textContent = `Light graze · ${polys} polygons`;
-      this.dom.hudCollision.dataset.tone = "warn";
-      this.dom.hudCollision.hidden = false;
-    } else if (polys > minorMax) {
-      this.dom.hudCollision.textContent = `Hand clips weapon · ${polys} polygons`;
-      this.dom.hudCollision.dataset.tone = "fail";
-      this.dom.hudCollision.hidden = false;
-    } else {
-      this.dom.hudCollision.hidden = true;
+    const issue = this.state.slot ? this.issues.get(vp.currentFrame) : null;
+    const chip = this.dom.hudCollision;
+    chip.hidden = !issue;
+    if (issue) {
+      chip.textContent = describeIssue(issue);
+      chip.dataset.tone = issue.clip === "fail" ? "fail" : issue.contacts.length ? "contact" : "warn";
     }
   }
 
-  renderTicks() {
-    clear(this.dom.ticks);
-    const t = this.state.slot?.telemetry;
-    if (!t || !Array.isArray(t.frames)) return;
+  // Two thin lanes above the slider (clipping, contact problems) plus a clickable legend.
+  renderTimeline() {
+    const { ticks, issues: legend } = this.dom;
+    clear(ticks);
+    clear(legend);
+    const slot = this.state.slot;
+    this.issues = slot ? frameIssues(slot.telemetry, slot.judgeReport, this.config.verdict_rules) : new Map();
+    if (!slot) return;
     const vp = this.vp;
     const total = vp.getTotalFrames();
-    if (total <= 1) return;
-    const minorMax = Number(this.config?.verdict_rules?.collision_severity?.minor_max_polys ?? 30);
-    for (const f of t.frames) {
-      const n = Number(f.frame);
-      if (n < vp.clipFrameStart || n > vp.clipFrameEnd) continue;
-      const polys = Number(f.collisions?.total_colliding_polygons ?? 0);
-      if (polys <= 0) continue;
-      const tick = el("span", polys <= minorMax ? "scrub-tick is-graze" : "scrub-tick");
-      tick.style.left = `${(((n - vp.clipFrameStart) / (total - 1)) * 100).toFixed(2)}%`;
-      tick.title = `Frame ${n}: ${polys} colliding polygons${polys <= minorMax ? " (light graze)" : ""}`;
-      this.dom.ticks.appendChild(tick);
+    const [first, last] = [vp.clipFrameStart, vp.clipFrameEnd];
+    const lane = (test, tone) => {
+      for (let n = first; n <= last; n += 1) {
+        if (!test(this.issues.get(n))) continue;
+        let end = n;
+        while (end < last && test(this.issues.get(end + 1))) end += 1;
+        const seg = el("span", `lane-seg lane-${tone}`);
+        const half = 0.5 / Math.max(1, total - 1);
+        const from = Math.max(0, (n - first) / Math.max(1, total - 1) - half);
+        const to = Math.min(1, (end - first) / Math.max(1, total - 1) + half);
+        seg.style.left = `${(from * 100).toFixed(2)}%`;
+        seg.style.width = `${((to - from) * 100).toFixed(2)}%`;
+        ticks.appendChild(seg);
+        n = end;
+      }
+    };
+    lane((i) => i?.clip === "graze", "graze");
+    lane((i) => i?.clip === "fail", "clip");
+    lane((i) => Boolean(i?.contacts.length), "contact");
+
+    const rows = issueSummary(this.issues, first, last);
+    for (const row of rows) {
+      const btn = el("button", "issue-btn");
+      btn.type = "button";
+      btn.title = `Go to frame ${row.frame}`;
+      btn.appendChild(el("span", `issue-key lane-${row.tone}`));
+      btn.appendChild(el("span", "", row.text));
+      btn.addEventListener("click", () => this.jumpToFrame(row.frame));
+      legend.appendChild(btn);
+    }
+    const starts = problemStarts(this.issues, first, last);
+    if (starts.length) {
+      const next = el("button", "issue-btn issue-next", "Next problem");
+      next.type = "button";
+      next.appendChild(el("kbd", "", "N"));
+      next.addEventListener("click", () => this.nextProblem());
+      legend.appendChild(next);
+    } else if (!rows.length && slot.telemetry) {
+      legend.appendChild(el("span", "issue-clean", "No collisions or contact problems on this timeline"));
     }
   }
 
@@ -738,20 +727,15 @@ export class ReportStage {
       run: slot.run,
       rules: this.config.verdict_rules,
       judge: cell.judge,
+      judgeReport: slot.judgeReport,
     });
 
     const head = el("div", "verdict-head");
     head.appendChild(el("p", "verdict-kicker", `${tier?.title || this.state.tierId}`));
     head.appendChild(el("h3", `verdict-headline tone-${human.tone}`, human.headline));
     const score = el("div", "verdict-score");
-    score.appendChild(el("span", "verdict-reward num", fmtReward(cell.reward)));
-    score.appendChild(
-      el(
-        "span",
-        "verdict-score-sub",
-        cell.stage === "prefilter" ? "reward · rejected by pre-filter" : `reward · rubric ${cell.totalScore ?? "—"}/${cell.maxScore} · judge: ${judgeLabel(cell.judge)}`
-      )
-    );
+    score.appendChild(el("span", "verdict-reward num", `${cellScore(cell)}/${cell.maxScore}`));
+    score.appendChild(el("span", "verdict-score-sub", cell.stage === "prefilter" ? "rejected before scoring" : `reward ${fmtReward(cell.reward)}`));
     head.appendChild(score);
     panel.appendChild(head);
 
@@ -763,19 +747,17 @@ export class ReportStage {
       li.appendChild(glyph);
       const body = el("div", "finding-body");
       body.appendChild(el("p", "finding-title", f.title));
-      if (f.evidence) body.appendChild(el("p", "finding-evidence", f.evidence));
       li.appendChild(body);
       list.appendChild(li);
     }
     panel.appendChild(list);
 
-    panel.appendChild(el("h4", "panel-subhead", "Judge rubric"));
+    panel.appendChild(el("h4", "panel-subhead", "Score breakdown"));
     if (verdict.evalMap) {
       const rub = el("div", "rubric");
       for (const item of RUBRIC_LABELS) {
         const s = Math.max(0, Math.min(2, Number(verdict.evalMap[item.key] ?? 0)));
         const r = el("div", "rubric-row");
-        r.title = String(verdict.evalMap[`${item.key}_reason`] || "");
         r.appendChild(el("span", "rubric-name", item.label));
         const track = el("span", "rubric-track");
         const fill = el("span", `rubric-fill score-${Math.round(s)}`);
@@ -792,18 +774,45 @@ export class ReportStage {
           "p",
           "panel-note",
           verdict.stage === "prefilter"
-            ? "Skipped — the run was rejected by deterministic checks before the judge."
+            ? "Skipped: the run was rejected before scoring."
             : "No structured rubric in this run's judge report."
         )
       );
     }
 
-    if (verdict.overallSummary) {
-      const q = el("blockquote", "judge-quote", verdict.overallSummary);
-      panel.appendChild(q);
-    }
     for (const n of human.notes) panel.appendChild(el("p", "panel-note", n));
-    if (row?.note) panel.appendChild(el("p", "panel-note", row.note));
+    if (row && !isAiRow(row)) panel.appendChild(el("p", "panel-note", row.note));
+    const cost = cell.stats || {};
+    const facts = [
+      row?.metaText,
+      typeof cost.duration_s === "number" ? fmtDuration(cost.duration_s) : null,
+      typeof cost.tokens_in === "number" ? `${fmtTokens(cost.tokens_in)} tokens in, ${fmtTokens(cost.tokens_out)} out` : null,
+    ].filter(Boolean);
+    if (facts.length) panel.appendChild(el("p", "panel-note", facts.join(" · ")));
+  }
+
+  // Raw measurement behind every Summary sentence, so each claim can be traced.
+  buildEvidenceCard() {
+    const slot = this.state.slot;
+    const cell = this.getRow(this.state.modelId)?.cells?.[this.state.tierId];
+    const { findings } = buildHumanVerdict({
+      verdict: extractVerdict(slot),
+      telemetry: slot.telemetry,
+      tierId: this.state.tierId,
+      run: slot.run,
+      rules: this.config.verdict_rules,
+      judge: cell?.judge,
+      judgeReport: slot.judgeReport,
+    });
+    const withEvidence = findings.filter((f) => f.evidence);
+    if (!withEvidence.length) return null;
+    const card = el("div", "card");
+    card.appendChild(el("h3", "card-title", "Evidence behind the summary"));
+    for (const f of withEvidence) {
+      card.appendChild(el("p", "evidence-title", f.title));
+      card.appendChild(el("p", "finding-evidence", f.evidence));
+    }
+    return card;
   }
 
   renderTechnical() {
@@ -814,6 +823,8 @@ export class ReportStage {
       return;
     }
     renderInspectorSingle(panel, this.state.slot, this.vp.currentFrame, (_slot, tab) => this.openXray(tab), this.state.tierId);
+    const evidence = this.buildEvidenceCard();
+    if (evidence) panel.insertBefore(evidence, panel.children[1] || null);
   }
 
   openXray(tab = "sheet") {

@@ -46,7 +46,7 @@
         <div class="topbar-controls">
           <div class="segmented" role="group" aria-label="View mode">
             <button id="btn-mode-single" class="seg-btn active" type="button" data-mode="single">Single</button>
-            <button id="btn-mode-compare" class="seg-btn" type="button" data-mode="compare">Compare A vs B</button>
+            <button id="btn-mode-compare" class="seg-btn" type="button" data-mode="compare">Compare A/B</button>
           </div>
 
           <label class="select-wrap" for="select-model-a">
@@ -58,13 +58,15 @@
             <span class="select-tag tag-b">B</span>
             <select id="select-model-b" aria-label="Model B"></select>
           </label>
+          <button id="btn-swap" class="ctrl-btn hidden" type="button" title="Swap A and B (X)">⇄ Swap</button>
 
           <div class="segmented" role="group" aria-label="Camera mode">
-            <button id="btn-cam-fps" class="seg-btn active" type="button" data-cam="fps">FPS (cam_fps · 74°)</button>
+            <button id="btn-cam-fps" class="seg-btn active" type="button" data-cam="fps">FPS view</button>
             <button id="btn-cam-orbit" class="seg-btn" type="button" data-cam="orbit">3D Orbit</button>
           </div>
 
           <button id="btn-reset-orbit" class="ctrl-btn" type="button" title="Reset 3D Orbit camera">Reset Orbit</button>
+          <button id="btn-copy-link" class="ctrl-btn" type="button" title="Copy a link to this view; a paused frame is included (C)">Copy link</button>
         </div>
       </header>
 
@@ -88,7 +90,7 @@
               </div>
               <div class="crosshair" id="crosshair-a" aria-hidden="true"></div>
               <div class="vp-hud-bottom">
-                <span id="vp-hint-a">LMB Fire · R Reload · 1/2/3 Tiers · Space Play/Pause</span>
+                <span id="vp-hint-a">2 / LMB Fire · Space Play · ←/→ Frame · N Problem</span>
                 <span id="vp-frame-a">F1 / 1</span>
               </div>
               <div class="vp-overlay hidden" id="vp-overlay-a">
@@ -132,15 +134,15 @@
             <div class="tier-bar" role="group" aria-label="Animation tiers">
               <button class="tier-btn" type="button" data-tier="tier1_trigger_discipline" id="btn-tier-1">
                 <kbd>1</kbd>
-                <span>Trigger Discipline</span>
+                <span>Trigger Discipline</span><span class="tier-score"></span>
               </button>
               <button class="tier-btn active" type="button" data-tier="tier2_fire_and_recoil" id="btn-tier-2">
-                <kbd>LMB / 2</kbd>
-                <span>Fire &amp; Recoil</span>
+                <kbd>2 / LMB</kbd>
+                <span>Fire &amp; Recoil</span><span class="tier-score"></span>
               </button>
               <button class="tier-btn" type="button" data-tier="tier3_empty_reload" id="btn-tier-3">
                 <kbd>R / 3</kbd>
-                <span>Empty Reload</span>
+                <span>Empty Reload</span><span class="tier-score"></span>
               </button>
             </div>
 
@@ -148,6 +150,7 @@
               <div class="transport-group">
                 <button id="btn-play" class="ctrl-btn primary" type="button" title="Play / Pause (Space)">Play</button>
                 <button id="btn-idle" class="ctrl-btn" type="button" title="Return to Idle pose">Idle</button>
+                <button id="btn-next-problem" class="ctrl-btn" type="button" title="Jump to the next collision or contact problem (N)">Next problem</button>
                 <label class="toggle-chip" for="chk-loop">
                   <input type="checkbox" id="chk-loop" />
                   <span>Loop</span>
@@ -157,6 +160,7 @@
               <div class="scrubber-wrap">
                 <div class="scrubber-meta">
                   <span id="lbl-frame">F1 / 1</span>
+                  <span class="tick-legend"><i class="is-clip"></i>clip <i class="is-graze"></i>graze <i class="is-contact"></i>contact</span>
                   <span id="lbl-time">0 ms · 30 fps</span>
                 </div>
                 <div class="scrubber-track">

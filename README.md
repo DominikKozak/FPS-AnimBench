@@ -9,18 +9,18 @@ FPS-AnimBench is a headless Blender 4.5 LTS benchmark in **Harbor** format evalu
 
 ## Architecture (3 Pillars)
 
-1. **Deterministic Anti-Cheat Pre-Filter & X-Ray Telemetry** (`tests/prefilter.py`, `tests/xray_render.py`) — verifies vertex/weight/**polygon-connectivity** SHA-256 hashes, canonical Frame 1 pose, per-frame modifier/constraint/shader/camera/anchor integrity, no drivers or non-pose F-curves, shortest-arc motion, BVH polygon overlaps (painted bright red in X-Ray renders), and baked `.glb` export.
-2. **Official Offline Grader `geometry-grader-v1`** (`tests/vlm_judge.py`, default mode) — runs with `network_mode = "no-network"` and zero API keys. Scores 5 criteria × `0–2` (`0–10` → `reward` `0.0–1.0`) purely from `telemetry.json`: Mechanics (including causal phase order, signed `+recoil`, cross-tier checks, and Tier 1 `support_grip`), Contacts & Anti-Telekinesis, BVH Collisions, Anatomy (wrist bend `<= 85°`, finger limits), and Readability (canonical F1 position & rotation idle return). A hard `mechanics == 0` cap keeps no-op animations at `<= 1/10`. An optional VLM layer (`--vlm` / `VLM_ENABLED=1`, off by default) is deterministically capped across all 5 criteria and never ranked.
+1. **Deterministic Anti-Cheat Pre-Filter & X-Ray Telemetry** (`tests/prefilter.py`, `tests/xray_render.py`) — verifies vertex/weight/**polygon-connectivity** SHA-256 hashes, canonical Frame 1 pose, per-frame modifier/constraint/shader/camera/anchor integrity, no drivers or non-pose F-curves, shortest-arc motion, BVH polygon overlaps, penetration depth and between-frame sweeps (painted bright red in X-Ray renders), and baked `.glb` export.
+2. **Official Offline Grader `geometry-grader-v1`** (`tests/vlm_judge.py`, default mode) — runs with `network_mode = "no-network"` and zero API keys. Scores 5 criteria × `0–2` (`0–10` → `reward` `0.0–1.0`) purely from `telemetry.json`: Mechanics (including causal phase order, signed `+recoil`, cross-tier checks, and Tier 1 `support_grip`), Contacts & Anti-Telekinesis (parts must move with the hand that holds them; no one-frame teleports), BVH Collisions, Anatomy (wrist bend `<= 85°`, finger limits), and Readability (canonical F1 position & rotation idle return). A hard `mechanics == 0` cap keeps no-op animations at `<= 1/10`. An optional VLM layer (`--vlm` / `VLM_ENABLED=1`, off by default) is deterministically capped across all 5 criteria and never ranked.
 3. **Static WebGL Playtest & Research Report Viewer** (`demo_viewer/`) — zero-build static Three.js (`three@0.170.0`) app for interactive inspection of exported `.glb` animations (`1` Discipline, `LMB` / `2` Fire, `R` / `3` Reload) and **Compare A vs B**.
 
 ## Exploratory Pilot v0.1 System Results (`N=1`)
 
-> **Caveat:** These are **exploratory single-trial (`N=1`) `(model + harness + reasoning effort)` system runs**, **not** a controlled apples-to-apples model ranking. The two agents ran on different harnesses, step units, reasoning efforts, and compute budgets (`5.1×` wall-clock, `9.9×` input tokens). Both ran on user OAuth subscriptions (`$0` API cost) inside allowlisted Docker containers; all 6 saved `.blend` artifacts were uniformly re-evaluated offline with the hardened `geometry-grader-v1` (commit `a20adb8`). See [docs/METHODOLOGY.md](docs/METHODOLOGY.md) for full details and excluded exploratory jobs.
+> **Caveat:** These are **exploratory single-trial (`N=1`) `(model + harness + reasoning effort)` system runs**, **not** a controlled apples-to-apples model ranking. The two agents ran on different harnesses, step units, reasoning efforts, and compute budgets (`5.1×` wall-clock, `9.9×` input tokens). Both ran on user OAuth subscriptions (`$0` API cost) inside allowlisted Docker containers; all 6 saved `.blend` artifacts were uniformly re-evaluated offline with the hardened `geometry-grader-v1` (grader revision 3; no pilot score changed). See [docs/METHODOLOGY.md](docs/METHODOLOGY.md) for full details and excluded exploratory jobs.
 
 | System (`model` + `harness` + `effort`) | T1 · Discipline | T2 · Fire & Recoil | T3 · Empty Reload | Mean | Total Time | Total Tokens (in / out) |
 |---|---:|---:|---:|---:|---:|---:|
 | **Claude Sonnet 5.5** (`claude-code`, standard, turns) | **8/10** (`147.3 s`, 14) | **9/10** (`102.2 s`, 13) | **3/10** (`118.3 s`, 6) | **0.667** | `367.8 s` | `723k / 19.9k` |
-| **Gemini Neon (High)** (`antigravity-cli-oauth`, `-high`, steps) | **10/10** (`351.6 s`, 25) | **9/10** (`427.1 s`, 24) | **1/10** (`1,106.8 s`, 44) | **0.667** | `1,885.5 s` (`5.1×`) | `7.15M / 142.0k` |
+| **Gemini 4 Neon (High)** (`antigravity-cli-oauth`, `-high`, steps) | **10/10** (`351.6 s`, 25) | **9/10** (`427.1 s`, 24) | **1/10** (`1,106.8 s`, 44) | **0.667** | `1,885.5 s` (`5.1×`) | `7.15M / 142.0k` |
 
 ## Quickstart & Local Verification
 
@@ -32,7 +32,7 @@ uv sync
 uv run python environment/render_preview.py --smoke-test --start 1 --end 3 --make-video --out-dir artifacts/phase1_verify
 uv run python scripts/verify_phase1.py
 
-# 3. Run consistency & Red-Team regression tests (32 tests)
+# 3. Run consistency & Red-Team regression tests (59 tests)
 uv run pytest tests/test_judge_consistency.py -v
 
 # 4. Run static viewer & manifest integrity checks
@@ -60,7 +60,11 @@ uv run python -m http.server 8765 --bind 127.0.0.1 --directory demo_viewer
 # Inspector: http://127.0.0.1:8765/inspector.html
 ```
 
-Controls: `1` (Tier 1: Trigger Discipline), `LMB` / `2` (Tier 2: Fire & Recoil), `R` / `3` (Tier 3: Empty Reload), `Space` (Play/Pause), `0.25× / 0.5× / 1×`, `FPS view` / `3D Orbit`, and `Single` / `Compare A vs B`.
+Controls: `1` (Trigger Discipline), `2` / `LMB` (Fire & Recoil), `R` / `3` (Empty Reload), `Space` (Play/Pause), `←` `→` (one frame), `N` (next problem), `[` `]` (previous/next model), `C` (copy link), `?` (all shortcuts).
+
+Links are shareable: `index.html?model=<id>&tier=<id>&frame=<n>` opens one run, `inspector.html?model=<a>&b=<b>&tier=<id>&mode=compare` opens an A/B comparison.
+
+**What to edit by hand:** `demo_viewer/data/report_config.json` holds display names, short chart names, notes, demo labels, family names, the featured run and the verdict wording thresholds. Scores always come from `runs_manifest.json`, which the export CLI writes. Colors and layout live in `report.css` (CSS variables at the top).
 
 ### Syncing Tasks & Exporting Verifier Runs
 
@@ -74,11 +78,14 @@ uv run python scripts/build_tasks.py --refresh-manifests
 # Export a Harbor verifier output directory into demo_viewer/
 uv run python scripts/export_to_viewer.py `
   --run-dir <path_to_harbor_verifier_output> `
-  --model-id claude-sonnet-5-5 `
-  --model-name "Claude Sonnet 5.5" `
-  --provider anthropic `
+  --model-id claude-opus-5-6-high `
+  --model-name "Claude Opus 5.6" `
+  --provider anthropic --family Claude --harness "Claude Code" --effort high `
   --tier tier1_trigger_discipline `
-  --overwrite
+  --harbor-trial <path_to_harbor_trial>   # reads time and tokens; or --duration-s / --tokens-in / --tokens-out
+
+# Repeated attempt of the same configuration: own id, folded into the first attempt's row as a mean
+#   --model-id claude-opus-5-6-high-r2 --repeat-of claude-opus-5-6-high --attempt 2
 ```
 
 ### Optional VLM Diagnostic Layer (Disabled by Default)

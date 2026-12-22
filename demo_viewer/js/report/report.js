@@ -1,12 +1,24 @@
 // Entry point of the research report (index.html).
 
-import { EVIDENCE, buildLeaderboard, judgeLabel, loadConfig, loadManifest } from "./data.js";
-import { badge, clear, el, fmtReward } from "./dom.js";
-import { renderOutcomes, renderSlopeChart, renderSlopeLegend } from "./charts.js";
+import { EVIDENCE, buildLeaderboard, cellScore, isAiRow, loadConfig, loadManifest } from "./data.js";
+import { badge, clear, el, fmtDuration, fmtReward, fmtScore, fmtTokens, plural } from "./dom.js";
+import { chartIdentity, renderOutcomes, renderScoreChart, renderScoreLegend } from "./charts.js";
+import { readLink } from "./links.js";
 import { ReportStage } from "./stage.js";
 
 const $ = (id) => document.getElementById(id);
-const state = { ready: false, manifest: null, config: null, leaderboard: null, stage: null, showCalibration: true };
+const state = {
+  ready: false,
+  manifest: null,
+  config: null,
+  leaderboard: null,
+  stage: null,
+  identity: null, // colors or letters per configuration, shared by the chart and the table
+  highlightId: null,
+  activeRowId: null,
+  sort: { key: "rank", dir: 1 },
+  showCalibration: true,
+};
 
 function setText(id, text) {
   const node = $(id);
@@ -14,18 +26,17 @@ function setText(id, text) {
 }
 
 function renderStats({ manifest, leaderboard }) {
-  const { counts } = leaderboard;
+  const { counts, rows } = leaderboard;
   const frames = manifest.tiers.reduce((a, t) => a + Number(t.frame_count || 0), 0);
+  const aiCount = counts.verifiedRuns + counts.provisionalRuns;
+  const aiRows = rows.filter(isAiRow);
   setText("stat-tasks", String(manifest.tiers.length));
   setText("stat-tasks-sub", `${frames} keyframed frames in total`);
-  setText("stat-runs", String(counts.runs));
-  const aiCount = counts.verifiedRuns + counts.provisionalRuns;
-  setText(
-    "stat-runs-sub",
-    `${aiCount} AI runs · ${counts.calibrationRuns} grader demos${counts.provisionalRuns ? ` (${counts.provisionalRuns} prov.)` : ""}`
-  );
-  setText("stat-verified", String(counts.verifiedRuns));
-  setText("stat-verified-sub", counts.verifiedRuns ? `${counts.verifiedModels} verified AI models` : "First live-judge runs pending");
+  setText("stat-runs", String(aiCount));
+  setText("stat-runs-sub", `AI ${aiCount === 1 ? "run" : "runs"} · ${plural(counts.calibrationRuns, "grader demo")}`);
+  setText("stat-configs", String(aiRows.length));
+  setText("results-count", plural(aiCount, "AI run"));
+  if (aiRows.some((r) => r.attempts.length > 1)) setText("results-attempts", "with repeated attempts averaged");
   const updated = manifest.updated_at ? new Date(manifest.updated_at) : null;
   if (updated && !Number.isNaN(updated.getTime())) {
     setText("stat-updated", updated.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }));
@@ -44,113 +55,202 @@ function selectRun(modelId, tierId) {
   scrollToStage();
 }
 
-function buildLeaderboardTable(table, rows, tiers, { includeCompute = true } = {}) {
+// ---------- Leaderboard ----------
+
+function shortTitle(tier) {
+  return (tier.title || tier.id).replace(/^Tier \d+:\s*/, "");
+}
+
+function scoreButton(text, reward, stage, label, onClick) {
+  const btn = el("button", "lb-cell");
+  btn.type = "button";
+  btn.setAttribute("aria-label", label);
+  btn.appendChild(el("span", "lb-score", text));
+  const bar = el("span", "lb-bar");
+  const fill = el("span", `lb-bar-fill${stage === "prefilter" ? " is-rejected" : ""}`);
+  fill.style.width = `${Math.max(0, Math.min(1, reward ?? 0)) * 100}%`;
+  bar.appendChild(fill);
+  btn.appendChild(bar);
+  btn.addEventListener("click", onClick);
+  return btn;
+}
+
+function tierCell(row, tier) {
+  const td = el("td", "col-tier num");
+  const score = row.scores[tier.id];
+  // The first attempt that has this task is the one a click plays; the picker lists the others.
+  const attempt = row.attempts.find((r) => r.cells[tier.id]);
+  if (!score || !attempt) {
+    td.appendChild(el("span", "lb-missing", "not run"));
+    return td;
+  }
+  const cell = attempt.cells[tier.id];
+  const text = `${fmtScore(score.mean)}/10`;
+  const btn = scoreButton(text, score.mean / 10, cell.stage, `Play ${row.fullLabel} on ${tier.title}: ${text}`, () =>
+    selectRun(attempt.id, tier.id)
+  );
+  if (score.n > 1) btn.appendChild(el("span", "lb-sub lb-attempts", `runs: ${score.values.map(fmtScore).join(", ")}`));
+  else if (cell.stage === "prefilter") btn.appendChild(el("span", "lb-sub tone-fail", "rejected"));
+  td.appendChild(btn);
+  return td;
+}
+
+function costCell(row) {
+  const td = el("td", "col-cost");
+  const t = row.totals;
+  const parts = [
+    t.hasDuration ? fmtDuration(t.duration) : null,
+    t.hasTokens ? `${fmtTokens(t.tokensIn)} in / ${fmtTokens(t.tokensOut)} out` : null,
+  ].filter(Boolean);
+  td.appendChild(el("span", "lb-cost num", parts.join(" · ") || "not recorded"));
+  if (row.metaText) td.appendChild(el("span", "lb-meta", row.metaText));
+  td.title = `Sum over ${plural(row.coverage, "task")}${row.attempts.length > 1 ? ", averaged over attempts" : ""}`;
+  return td;
+}
+
+const SORTS = {
+  rank: { value: (r) => (r.rank === null ? null : -r.rank) },
+  mean: { value: (r) => r.mean },
+  cost: { value: (r) => (r.totals.hasDuration ? -r.totals.duration : null) }, // fastest first
+};
+
+// Best value first; rows without a value always stay last.
+function sortedRows(rows) {
+  const { key, dir } = state.sort;
+  if (key === "rank" && dir === 1) return rows;
+  if (key === "name") return [...rows].sort((a, b) => dir * a.displayName.localeCompare(b.displayName));
+  const value = SORTS[key]?.value || ((r) => r.scores[key]?.mean ?? null);
+  return [...rows].sort((a, b) => {
+    const [va, vb] = [value(a), value(b)];
+    if (va === null || vb === null) return (va === null) - (vb === null);
+    return dir * (vb - va);
+  });
+}
+
+function renderLeaderboard() {
+  const { rows, tiers, counts } = state.leaderboard;
+  $("leaderboard-empty").hidden = counts.verifiedModels > 0;
+  const aiRows = rows.filter(isAiRow);
+  const table = $("leaderboard-table");
   clear(table);
-  const thead = el("thead");
+
   const hr = el("tr");
   const heads = [
-    ["#", "col-rank num"],
-    ["Model", "col-model"],
-    ...tiers.map((t, i) => [`T${i + 1} · ${t.title.replace(/^Tier \d+:\s*/, "")}`, "col-tier num"]),
-    ["Mean", "col-mean num"],
-    ...(includeCompute ? [["Time / Tokens", "col-compute"]] : [["Notes", "col-judge"]]),
+    ["rank", "#", "col-rank num"],
+    ["name", "Model", "col-model"],
+    ...tiers.map((t, i) => [t.id, `T${i + 1} · ${shortTitle(t)}`, "col-tier num"]),
+    ["mean", "Mean", "col-mean num"],
+    ["cost", "Time / Tokens", "col-cost"],
   ];
-  for (const [label, cls] of heads) {
-    const th = el("th", cls, label);
+  for (const [key, label, cls] of heads) {
+    const th = el("th", cls);
     th.scope = "col";
+    const on = state.sort.key === key;
+    if (on) th.setAttribute("aria-sort", state.sort.dir === 1 ? "descending" : "ascending");
+    const btn = el("button", "lb-sort", label);
+    btn.type = "button";
+    btn.appendChild(el("span", "lb-sort-mark", on ? (state.sort.dir === 1 ? "▾" : "▴") : ""));
+    btn.addEventListener("click", () => {
+      state.sort = { key, dir: on ? -state.sort.dir : 1 };
+      renderLeaderboard();
+    });
+    th.appendChild(btn);
     hr.appendChild(th);
   }
+  const thead = el("thead");
   thead.appendChild(hr);
   table.appendChild(thead);
 
   const tbody = el("tbody");
-  for (const row of rows) {
-    const tr = el("tr", `lb-row ev-${row.evidence}`);
-    const rankText = row.rank !== null ? (row.tied ? `=${row.rank}` : String(row.rank)) : "—";
-    tr.appendChild(el("td", `col-rank num${row.tied ? " lb-tied" : ""}`, rankText));
+  for (const row of sortedRows(aiRows)) {
+    const tr = el("tr", `lb-row${row.id === state.activeRowId ? " is-active" : ""}`);
+    const rankTd = el("td", "col-rank num", row.rank !== null ? (row.tied ? `=${row.rank}` : String(row.rank)) : "—");
+    if (row.tied) rankTd.appendChild(el("span", "lb-tie", " (tie)"));
+    tr.appendChild(rankTd);
     const modelTd = el("td", "col-model");
-    const nameRow = el("span", "lb-model-name", row.displayName);
-    if (row.evidence === "provisional") {
-      nameRow.appendChild(document.createTextNode(" "));
-      nameRow.appendChild(badge(EVIDENCE.provisional.label, EVIDENCE.provisional.tone));
-    }
-    modelTd.appendChild(nameRow);
-    modelTd.appendChild(el("span", "lb-model-provider", row.provider));
+    const name = el("span", "lb-model-name", row.fullLabel);
+    const key = state.identity?.styles.get(row.id)?.key;
+    if (key) name.prepend(el("span", "legend-key", key));
+    if (row.evidence === "provisional") name.appendChild(badge(EVIDENCE.provisional.label, EVIDENCE.provisional.tone));
+    modelTd.appendChild(name);
+    if (row.attempts.length > 1) modelTd.appendChild(el("span", "lb-meta", `mean of ${row.attempts.length} attempts`));
     tr.appendChild(modelTd);
-
-    for (const t of tiers) {
-      const td = el("td", "col-tier num");
-      const c = row.cells[t.id];
-      if (!c) {
-        td.appendChild(el("span", "lb-missing", "not run"));
-      } else {
-        const score10 = c.totalScore !== null ? c.totalScore : Math.round((c.reward ?? 0) * 10);
-        const btn = el("button", "lb-cell");
-        btn.type = "button";
-        btn.setAttribute("aria-label", `Play ${row.displayName} on ${t.title}: ${score10}/${c.maxScore}`);
-        btn.appendChild(el("span", "lb-score", `${score10}/${c.maxScore}`));
-        const bar = el("span", "lb-bar");
-        const fill = el("span", `lb-bar-fill${c.stage === "prefilter" ? " is-rejected" : ""}`);
-        fill.style.width = `${Math.max(0, Math.min(1, c.reward ?? 0)) * 100}%`;
-        bar.appendChild(fill);
-        btn.appendChild(bar);
-        if (c.stage === "prefilter") btn.appendChild(el("span", "lb-sub tone-fail", "rejected"));
-        btn.addEventListener("click", () => selectRun(row.id, t.id));
-        td.appendChild(btn);
-      }
-      tr.appendChild(td);
-    }
+    for (const t of tiers) tr.appendChild(tierCell(row, t));
     const meanTd = el("td", "col-mean num");
     meanTd.appendChild(el("span", "lb-score", row.mean !== null ? `${(row.mean * 10).toFixed(1)}/10` : "—"));
-    meanTd.appendChild(el("span", "lb-sub", row.mean !== null ? `${fmtReward(row.mean)} reward` : `${row.coverage}/${tiers.length}`));
+    const partial = row.coverage < tiers.length;
+    meanTd.appendChild(el("span", "lb-sub", partial ? `${row.coverage} of ${tiers.length} tasks` : `reward ${fmtReward(row.mean)}`));
     tr.appendChild(meanTd);
-    if (includeCompute) {
-      tr.appendChild(el("td", "col-compute num", row.compute || "—"));
-    } else {
-      tr.appendChild(el("td", "col-judge", row.note || "Synthetic grader test"));
-    }
+    tr.appendChild(costCell(row));
     tbody.appendChild(tr);
   }
   table.appendChild(tbody);
 }
 
-function renderLeaderboard({ leaderboard }) {
-  const { rows, tiers, counts } = leaderboard;
-  const empty = $("leaderboard-empty");
-  empty.hidden = counts.verifiedModels > 0;
-
-  const aiRows = rows.filter((r) => r.evidence === "verified" || r.evidence === "provisional");
-  const calibRows = rows.filter((r) => r.evidence === "fixture" || r.evidence === "baseline");
-
-  const table = $("leaderboard-table");
-  buildLeaderboardTable(table, aiRows.length ? aiRows : rows, tiers, { includeCompute: aiRows.length > 0 });
-
-  const details = $("calib-details");
-  const calibTable = $("calib-table");
-  const calibSummary = $("calib-summary");
-  if (details && calibTable && calibSummary) {
-    if (aiRows.length && calibRows.length) {
-      const demoRunCount = calibRows.reduce((acc, r) => acc + Object.keys(r.cells).length, 0);
-      calibSummary.textContent = `Show ${demoRunCount} synthetic grader demos (not AI models)`;
-      buildLeaderboardTable(calibTable, calibRows, tiers, { includeCompute: false });
-      details.hidden = false;
-    } else {
-      details.hidden = true;
-    }
+// Synthetic demos: one line per clip, saying what it proves about the grader.
+function renderDemos() {
+  const { rows, tiers } = state.leaderboard;
+  const demos = rows.filter((r) => !isAiRow(r));
+  const list = demos.flatMap((row) => tiers.map((tier, i) => ({ row, tier, i, cell: row.cells[tier.id] }))).filter((d) => d.cell);
+  $("calib-details").hidden = !list.length;
+  $("calib-summary").textContent = `Grader sanity demos (synthetic) · ${list.length}`;
+  const table = $("calib-table");
+  clear(table);
+  const hr = el("tr");
+  for (const label of ["Demo", "Task", "Score", "What it checks"]) {
+    const th = el("th", "", label);
+    th.scope = "col";
+    hr.appendChild(th);
   }
+  const thead = el("thead");
+  thead.appendChild(hr);
+  const tbody = el("tbody");
+  for (const { row, tier, i, cell } of list) {
+    const tr = el("tr", "lb-row is-demo");
+    const label = row.runLabels[tier.id] || row.shortName;
+    tr.appendChild(el("td", "lb-model-name", label));
+    tr.appendChild(el("td", "", `T${i + 1} · ${shortTitle(tier)}`));
+    const td = el("td", "col-tier num");
+    const text = `${cellScore(cell)}/${cell.maxScore}`;
+    const btn = scoreButton(text, cell.reward, cell.stage, `Play grader demo ${label}: ${text}`, () => selectRun(row.id, tier.id));
+    if (cell.stage === "prefilter") btn.appendChild(el("span", "lb-sub tone-fail", "rejected"));
+    td.appendChild(btn);
+    tr.appendChild(td);
+    tr.appendChild(el("td", "col-note", row.note));
+    tbody.appendChild(tr);
+  }
+  table.appendChild(thead);
+  table.appendChild(tbody);
+}
+
+// ---------- Charts ----------
+
+function setHighlight(rowId) {
+  state.highlightId = rowId;
+  renderCharts();
 }
 
 function renderCharts() {
-  const { leaderboard } = state;
-  const host = $("chart-slope");
-  renderSlopeLegend($("chart-slope-legend"), leaderboard.rows, state.showCalibration);
-  renderSlopeChart(host, {
-    rows: leaderboard.rows,
+  const { leaderboard, identity, showCalibration, highlightId } = state;
+  const shared = { rows: leaderboard.rows, identity, showCalibration, highlightId, onHighlight: setHighlight };
+  renderScoreLegend($("chart-slope-legend"), shared);
+  renderScoreChart($("chart-slope"), { ...shared, tiers: leaderboard.tiers, onSelect: selectRun });
+  renderOutcomes($("chart-outcomes"), $("chart-outcomes-sub"), {
+    allRows: leaderboard.allRows,
     tiers: leaderboard.tiers,
-    showCalibration: state.showCalibration,
+    config: state.config,
     onSelect: selectRun,
   });
-  renderOutcomes($("chart-outcomes"), leaderboard.rows, leaderboard.tiers, state.config);
+  setText(
+    "chart-foot",
+    [
+      identity.many ? "Pick a model in the legend to trace it across tasks." : "",
+      "Click a point to play that run.",
+      showCalibration ? "Dashed grey lines are synthetic grader demos." : "",
+    ]
+      .filter(Boolean)
+      .join(" ")
+  );
 }
 
 function wireCharts() {
@@ -172,6 +272,18 @@ function wireCharts() {
     raf = requestAnimationFrame(() => renderCharts());
   });
   ro.observe($("chart-slope"));
+}
+
+// The model on the stage is the one marked in the table and traced in a crowded chart.
+function onStageSelect(modelId) {
+  const picked = state.leaderboard.allRows.find((r) => r.id === modelId);
+  if (!picked || !isAiRow(picked)) return;
+  const rowId = picked.repeatOf || picked.id;
+  if (rowId === state.activeRowId) return;
+  state.activeRowId = rowId;
+  state.highlightId = rowId;
+  renderLeaderboard();
+  renderCharts();
 }
 
 function fillTierBindings(manifest) {
@@ -212,11 +324,13 @@ async function init() {
     state.leaderboard = await buildLeaderboard(manifest, config);
     fillTierBindings(manifest);
     renderStats(state);
-    renderLeaderboard(state);
+    state.identity = chartIdentity(state.leaderboard.rows, manifest);
+    renderLeaderboard();
+    renderDemos();
     wireCharts();
     renderCharts();
-    state.stage = new ReportStage({ manifest, config, leaderboard: state.leaderboard });
-    await state.stage.init();
+    state.stage = new ReportStage({ manifest, config, leaderboard: state.leaderboard, onSelect: onStageSelect });
+    await state.stage.init(readLink());
     state.ready = true;
     document.documentElement.dataset.ready = "true";
   } catch (err) {

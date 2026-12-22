@@ -19,7 +19,7 @@ MANIFEST_PATH = VIEWER_DIR / "data" / "runs_manifest.json"
 EXPORT_CLI = ROOT / "scripts" / "export_to_viewer.py"
 REPORT_CONFIG_PATH = VIEWER_DIR / "data" / "report_config.json"
 PAGES_WORKFLOW = ROOT / ".github" / "workflows" / "pages.yml"
-REPORT_MODULES = ["dom", "data", "verdicts", "charts", "stage", "report"]
+REPORT_MODULES = ["dom", "data", "links", "issues", "verdicts", "charts", "picker", "stage", "report"]
 HTML_PAGES = ["index.html", "inspector.html"]
 # Only these external origins may be referenced by the static pages (pinned CDN + fonts).
 ALLOWED_EXTERNAL = (
@@ -179,12 +179,13 @@ def main() -> int:
     report_html = (VIEWER_DIR / "index.html").read_text(encoding="utf-8")
     if "js/report/report.js" not in report_html or "report.css" not in report_html:
         raise AssertionError("index.html must load the research report (js/report/report.js + report.css)")
-    # Stage camera UX: corner FPS/Orbit toggle, Back to FPS + Reset, +/- zoom, drag hint.
+    # Stage UX: camera controls, model picker, share/compare links, timeline problems, shortcuts.
     stage_ids = ["view-controls", "stage-cam-fps", "stage-cam-orbit", "stage-back-fps",
-                 "stage-reset-orbit", "zoom-controls", "stage-zoom-in", "stage-zoom-out", "drag-hint"]
+                 "stage-reset-orbit", "zoom-controls", "stage-zoom-in", "stage-zoom-out", "drag-hint",
+                 "model-picker", "case-copy-link", "case-compare-link", "stage-issues", "help-dialog"]
     missing_ids = [i for i in stage_ids if f'id="{i}"' not in report_html]
     if missing_ids:
-        raise AssertionError(f"index.html stage is missing camera controls: {missing_ids}")
+        raise AssertionError(f"index.html stage is missing controls: {missing_ids}")
     inspector_html = (VIEWER_DIR / "inspector.html").read_text(encoding="utf-8")
     if "js/app.js" not in inspector_html or 'id="xray-modal"' not in inspector_html:
         raise AssertionError("inspector.html must keep the full Compare debugger (js/app.js + X-Ray modal)")
@@ -282,10 +283,10 @@ def main() -> int:
     # Verify export_to_viewer.py CLI round-trip + idempotent upsert into temp viewer dir
     with tempfile.TemporaryDirectory(prefix="fpsbench_export_test_") as tmp_str:
         tmp_viewer = Path(tmp_str) / "viewer"
-        # Grade the phase-3 fixture with the official offline geometry-grader-v1 (no API key, no network),
+        # Grade the published "floating parts" demo with the official offline geometry-grader-v1 (no API key, no network),
         # so this check never depends on a stale live-VLM artifact.
         judge_dir = Path(tmp_str) / "judge_geometry_valid_action"
-        fixture_dir = ROOT / "artifacts" / "phase3_verify" / "valid_action"
+        fixture_dir = VIEWER_DIR / "data" / "valid_action" / "tier2_fire_and_recoil"
         grader_env = {k: v for k, v in os.environ.items() if not k.startswith("VLM_")}
         subprocess.run(
             [
@@ -303,7 +304,7 @@ def main() -> int:
             sys.executable,
             str(EXPORT_CLI),
             "--run-dir",
-            str(ROOT / "artifacts" / "phase3_verify" / "valid_action"),
+            str(fixture_dir),
             "--judge-dir",
             str(judge_dir),
             "--model-id",
@@ -324,7 +325,8 @@ def main() -> int:
         if len(tmp_manifest["models"]) != 1:
             raise AssertionError(f"Idempotency failed: expected 1 model, got {len(tmp_manifest['models'])}")
         tmp_cache = tmp_manifest["models"][0]["runs"]["tier2_fire_and_recoil"]["summary_cache"]
-        assert tmp_cache["reward"] == 0.7
+        if tmp_cache["reward"] != 0.6:
+            raise AssertionError(f"Expected reward 0.6 for the floating-parts demo, got {tmp_cache['reward']}")
         provenance = (tmp_cache.get("judge_mode"), tmp_cache.get("judge_model"), tmp_cache.get("judge_locked"))
         if provenance != ("deterministic", "geometry-grader-v1", True):
             raise AssertionError(f"Expected geometry-grader-v1 provenance in summary_cache, got {provenance!r}")

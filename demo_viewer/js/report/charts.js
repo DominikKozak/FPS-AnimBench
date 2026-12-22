@@ -1,8 +1,15 @@
-// Hand-built SVG charts (no chart library): score-by-tier slope chart and run outcomes.
+// Hand-built SVG charts (no chart library): scores by task and where runs end.
 // Colors come from CSS custom properties so the palette lives in report.css.
+//
+// Up to MAX_COLORED configurations each get their own color and an end label. Beyond that a
+// categorical palette stops being distinguishable, so every configuration becomes a lettered
+// neutral dot and only the highlighted one is drawn in color with its line.
 
-import { clear, el, fmtReward, svg } from "./dom.js";
-import { EVIDENCE, judgeLabel, runOutcome } from "./data.js";
+import { clear, el, fmtReward, fmtScore, svg } from "./dom.js";
+import { cellScore, isAiRow, runOutcome } from "./data.js";
+
+const MAX_COLORED = 4;
+const SVG_MIN_WIDTH_MANY = 520;
 
 function cssVar(name, fallback) {
   const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -17,13 +24,14 @@ function createTooltip(container) {
   return {
     show(lines, x, y) {
       clear(tip);
-      lines.forEach((line, i) => tip.appendChild(el("div", i === 0 ? "chart-tip-title" : "chart-tip-line", line)));
+      lines.filter(Boolean).forEach((line, i) => tip.appendChild(el("div", i === 0 ? "chart-tip-title" : "chart-tip-line", line)));
       tip.hidden = false;
       const cw = container.clientWidth;
       const tw = tip.offsetWidth;
       const left = Math.max(4, Math.min(cw - tw - 4, x - tw / 2));
       tip.style.left = `${left}px`;
-      tip.style.top = `${Math.max(4, y - tip.offsetHeight - 12)}px`;
+      const above = y - tip.offsetHeight - 14;
+      tip.style.top = `${above >= 0 ? above : y + 16}px`;
     },
     hide() {
       tip.hidden = true;
@@ -31,257 +39,303 @@ function createTooltip(container) {
   };
 }
 
-// Series color follows the entity (fixed slot by first appearance), never its rank.
-function seriesColors(rows) {
-  const slots = [1, 2, 3, 4].map((i) => cssVar(`--series-${i}`, "#2A64B0"));
-  const calib = cssVar("--series-calibration", "#A9A69E");
-  const map = new Map();
-  let slot = 0;
-  for (const row of rows) {
-    const isCalib = row.evidence === "fixture" || row.evidence === "baseline";
-    if (isCalib) {
-      map.set(row.id, { color: calib, dashed: true, calibration: true });
-    } else {
-      map.set(row.id, { color: slots[slot % slots.length], dashed: row.evidence === "provisional", calibration: false });
-      slot += 1;
-    }
-  }
-  return map;
+function letter(i) {
+  return i < 26 ? String.fromCharCode(65 + i) : `${String.fromCharCode(64 + Math.floor(i / 26))}${String.fromCharCode(65 + (i % 26))}`;
 }
 
-// rows: leaderboard rows; tiers: manifest tiers; opts: { showCalibration, onSelect(modelId, tierId) }
-export function renderSlopeChart(container, { rows, tiers, showCalibration, onSelect }) {
+// Chart identity of every row. Follows manifest order, so a score change never recolors a model.
+// Returns { many, styles: Map(rowId -> { color, dashed, calibration, key }) }.
+export function chartIdentity(rows, manifest) {
+  const order = new Map(manifest.models.map((m, i) => [m.id, i]));
+  const sorted = [...rows].sort((a, b) => order.get(a.id) - order.get(b.id));
+  const many = rows.filter(isAiRow).length > MAX_COLORED;
+  const slots = [1, 2, 3, 4].map((i) => cssVar(`--series-${i}`, "#2A64B0"));
+  const styles = new Map();
+  let slot = 0;
+  for (const row of sorted) {
+    if (!isAiRow(row)) {
+      styles.set(row.id, { color: cssVar("--series-calibration", "#A9A69E"), dashed: true, calibration: true, key: null });
+      continue;
+    }
+    styles.set(row.id, {
+      color: many ? cssVar("--series-1", "#2A64B0") : slots[slot],
+      dashed: row.evidence === "provisional",
+      calibration: false,
+      key: many ? letter(slot) : null,
+    });
+    slot += 1;
+  }
+  return { many, styles };
+}
+
+// Pushes labels apart vertically (min gap) while keeping them inside [top, bottom].
+function spreadLabels(labels, minGap, top, bottom) {
+  labels.sort((a, b) => a.y - b.y || a.order - b.order);
+  labels.forEach((l, i) => {
+    l.ly = Math.max(l.y, i ? labels[i - 1].ly + minGap : top);
+  });
+  for (let i = labels.length - 1; i >= 0; i -= 1) {
+    const limit = i === labels.length - 1 ? bottom : labels[i + 1].ly - minGap;
+    labels[i].ly = Math.min(labels[i].ly, limit);
+  }
+}
+
+// Rows of one task whose scores are closer than `gap` points (their dots would touch), as groups
+// that are drawn side by side in legend order.
+function tieGroups(rows, tierId, order, gap) {
+  const scored = rows.filter((r) => r.scores[tierId]).sort((a, b) => b.scores[tierId].mean - a.scores[tierId].mean);
+  const groups = [];
+  for (const row of scored) {
+    const last = groups[groups.length - 1];
+    if (last && last[last.length - 1].scores[tierId].mean - row.scores[tierId].mean < gap) last.push(row);
+    else groups.push([row]);
+  }
+  for (const g of groups) g.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+  return groups;
+}
+
+// Averages in one group can differ by a fraction, so the label shows the range then.
+function groupValue(group) {
+  const values = [...new Set(group.map((p) => fmtScore(p.score.mean)))];
+  return values.length === 1 ? values[0] : `${fmtScore(Math.min(...group.map((p) => p.score.mean)))}–${fmtScore(Math.max(...group.map((p) => p.score.mean)))}`;
+}
+
+// opts: { rows, tiers, identity, showCalibration, highlightId, onSelect(modelId, tierId), onHighlight(rowId|null) }
+export function renderScoreChart(container, { rows, tiers, identity, showCalibration, highlightId, onSelect, onHighlight }) {
   clear(container);
-  const visible = rows.filter((r) => showCalibration || !(r.evidence === "fixture" || r.evidence === "baseline"));
-  const colors = seriesColors(rows);
-  const width = Math.max(300, container.clientWidth);
+  const { many, styles } = identity;
+  const visible = rows.filter((r) => isAiRow(r) || showCalibration);
+  const r = many ? 8 : 5.5;
+  const groupsByTier = tiers.map((tier) => tieGroups(visible, tier.id, [...styles.keys()], many ? 0.7 : 0.45));
+  // Every column is wide enough for its largest group of tied dots; spare width is shared equally.
+  const colMin = groupsByTier.map((groups) => Math.max(1, ...groups.map((g) => g.length)) * (r * 2 + 3) + 30);
+  const minWidth = many ? Math.max(SVG_MIN_WIDTH_MANY, colMin.reduce((a, v) => a + v, 0) + 46) : 300;
+  const width = Math.max(minWidth, container.clientWidth);
   const narrow = width < 560;
-  const height = narrow ? 260 : 300;
-  const m = { top: 26, right: narrow ? 104 : 156, bottom: 40, left: 42 };
+  const height = many ? 460 : narrow ? 280 : 320;
+  const m = { top: 30, right: many ? 12 : narrow ? 96 : 140, bottom: 38, left: 34 };
   const pw = width - m.left - m.right;
   const ph = height - m.top - m.bottom;
-  const xAt = (i) => m.left + (tiers.length === 1 ? pw / 2 : (pw * i) / (tiers.length - 1));
+  const spare = (pw - colMin.reduce((a, v) => a + v, 0)) / tiers.length;
+  const colW = colMin.map((v) => v + spare);
+  const xAt = (i) => m.left + colW.slice(0, i).reduce((a, v) => a + v, 0) + colW[i] / 2;
   const yAt = (score10) => m.top + ph * (1 - score10 / 10);
 
+  const scroller = el("div", "chart-scroll");
   const root = svg("svg", {
     viewBox: `0 0 ${width} ${height}`,
     width,
     height,
-    role: "img",
-    "aria-label": "Score out of 10 by tier for each exported model. The leaderboard table below lists the same values.",
+    role: "group",
+    "aria-label": "Score out of 10 by task for each configuration. The table below lists the same values.",
   });
+  scroller.appendChild(root);
 
-  // Visible grid on 0–10 rubric scale + y ticks
-  root.appendChild(svg("text", { x: m.left - 8, y: m.top - 10, class: "tick", "text-anchor": "end" }, "/10"));
   for (const v of [0, 2, 4, 6, 8, 10]) {
     root.appendChild(svg("line", { x1: m.left, x2: m.left + pw, y1: yAt(v), y2: yAt(v), class: v === 0 ? "axis-line" : "grid-line" }));
     root.appendChild(svg("text", { x: m.left - 8, y: yAt(v) + 4, class: "tick", "text-anchor": "end" }, String(v)));
   }
   tiers.forEach((t, i) => {
-    root.appendChild(svg("line", { x1: xAt(i), x2: xAt(i), y1: m.top, y2: m.top + ph, class: "grid-line" }));
     const label = narrow ? `T${i + 1}` : t.short_label || t.title || t.id;
-    root.appendChild(svg("text", { x: xAt(i), y: height - 14, class: "tick tick-x", "text-anchor": "middle" }, label));
+    root.appendChild(svg("text", { x: xAt(i), y: height - 12, class: "tick tick-x", "text-anchor": "middle" }, label));
   });
 
-  // Pre-compute points per row and horizontally offset ties at the same tier so dots never hide each other
-  const rowPts = visible.map((row) => {
-    const style = colors.get(row.id);
-    const pts = tiers.map((t, i) => {
-      const c = row.cells[t.id];
-      if (!c || c.reward === null) return null;
-      const score10 = c.totalScore !== null ? c.totalScore : c.reward * 10;
-      return { row, style, i, tier: t, cell: c, score10, x: xAt(i), y: yAt(score10) };
-    });
-    return { row, style, pts };
-  });
-
-  for (let i = 0; i < tiers.length; i += 1) {
-    const byVal = new Map();
-    for (const entry of rowPts) {
-      const p = entry.pts[i];
-      if (!p) continue;
-      const bucket = Math.round(p.score10 * 10);
-      if (!byVal.has(bucket)) byVal.set(bucket, []);
-      byVal.get(bucket).push(p);
-    }
-    for (const group of byVal.values()) {
-      if (group.length <= 1) continue;
-      const step = 18;
-      group.forEach((p, idx) => {
-        p.x = xAt(i) + (idx - (group.length - 1) / 2) * step;
+  // One point per configuration and task. Equal scores sit side by side, never on top of each other.
+  const points = new Map(visible.map((row) => [row.id, []]));
+  const groups = [];
+  tiers.forEach((tier, i) => {
+    for (const tied of groupsByTier[i]) {
+      const group = tied.map((row) => ({ row, tier, i, score: row.scores[tier.id], y: yAt(row.scores[tier.id].mean) }));
+      const step = r * 2 + 3;
+      group.forEach((p, k) => {
+        p.x = xAt(i) + (k - (group.length - 1) / 2) * step;
+        points.get(p.row.id)[i] = p;
       });
+      groups.push(group);
+    }
+  });
+
+  // Lines join consecutive tasks of one configuration; with many configurations only the highlighted one.
+  const lineLayer = svg("g");
+  root.appendChild(lineLayer);
+  const hot = many ? highlightId : null;
+  for (const row of visible) {
+    if (many && row.id !== hot) continue;
+    const style = styles.get(row.id);
+    const pts = points.get(row.id);
+    for (let i = 0; i < tiers.length - 1; i += 1) {
+      if (!pts[i] || !pts[i + 1]) continue;
+      lineLayer.appendChild(
+        svg("line", {
+          x1: pts[i].x,
+          y1: pts[i].y,
+          x2: pts[i + 1].x,
+          y2: pts[i + 1].y,
+          stroke: style.color,
+          "stroke-width": 2,
+          "stroke-linecap": "round",
+          "stroke-dasharray": style.dashed ? "5 4" : null,
+        })
+      );
     }
   }
 
   const tip = createTooltip(container);
-  const endLabels = [];
-  const valLabels = [];
-  const pointLayer = svg("g");
-
-  for (const { row, style, pts } of rowPts) {
-    // Line segments only between consecutive tiers that both have runs (gaps stay gaps).
-    for (let i = 0; i < pts.length - 1; i += 1) {
-      if (pts[i] && pts[i + 1]) {
-        root.appendChild(
-          svg("line", {
-            x1: pts[i].x,
-            y1: pts[i].y,
-            x2: pts[i + 1].x,
-            y2: pts[i + 1].y,
-            stroke: style.color,
-            "stroke-width": 2.2,
-            "stroke-linecap": "round",
-            "stroke-dasharray": style.dashed ? "5 4" : null,
-            class: "series-line",
-          })
-        );
-      }
-    }
-    const present = pts.filter(Boolean);
-    for (const p of present) {
-      const scoreText = `${p.cell.totalScore ?? Math.round(p.score10)}/${p.cell.maxScore}`;
-      const g = svg("g", { class: "point", tabindex: 0, role: "button", "aria-label": `${row.displayName}, ${p.tier.title}: ${scoreText}` });
-      g.appendChild(svg("circle", { cx: p.x, cy: p.y, r: 12, class: "hit" }));
-      g.appendChild(svg("circle", { cx: p.x, cy: p.y, r: 5, fill: style.color, class: "dot" }));
+  for (const group of groups) {
+    for (const p of group) {
+      const { row, tier, score } = p;
+      const style = styles.get(row.id);
+      const on = row.id === hot;
+      const scoreText = `${fmtScore(score.mean)}/10`;
+      const g = svg("g", {
+        class: `point${many ? " is-lettered" : ""}${on ? " is-hot" : ""}${style.calibration ? " is-calibration" : ""}`,
+        tabindex: 0,
+        role: "button",
+        "aria-label": `${row.fullLabel}, ${tier.title}: ${scoreText}. Play this run.`,
+      });
+      g.appendChild(svg("circle", { cx: p.x, cy: p.y, r: Math.max(r + 1, 11), class: "hit" }));
+      const filled = !many || on || style.calibration;
+      g.appendChild(svg("circle", { cx: p.x, cy: p.y, r, fill: filled ? style.color : null, class: filled ? "dot" : "dot dot-hollow" }));
+      if (style.key) g.appendChild(svg("text", { x: p.x, y: p.y + 3.2, class: "dot-key", "text-anchor": "middle" }, style.key));
       const lines = [
-        row.displayName,
-        `${p.tier.title}`,
-        `Score ${scoreText} (reward ${fmtReward(p.cell.reward)})`,
-        `${EVIDENCE[p.cell.evidence]?.label || p.cell.evidence} · ${judgeLabel(p.cell.judge)}`,
+        row.fullLabel,
+        row.metaText,
+        `${tier.title}: ${scoreText}`,
+        score.n > 1 ? `Mean of ${score.n} attempts (${score.values.map(fmtScore).join(", ")})` : `Reward ${fmtReward(score.mean / 10)}`,
         "Click to play this run",
       ];
-      const show = () => tip.show(lines, p.x, p.y);
+      const show = () => tip.show(lines, p.x - scroller.scrollLeft, p.y);
       g.addEventListener("pointerenter", show);
       g.addEventListener("focus", show);
       g.addEventListener("pointerleave", () => tip.hide());
       g.addEventListener("blur", () => tip.hide());
-      g.addEventListener("click", () => onSelect?.(row.id, p.tier.id));
+      const activate = () => {
+        if (many && isAiRow(row)) onHighlight?.(row.id);
+        onSelect?.(row.id, tier.id);
+      };
+      g.addEventListener("click", activate);
       g.addEventListener("keydown", (ev) => {
         if (ev.key === "Enter" || ev.key === " ") {
           ev.preventDefault();
-          onSelect?.(row.id, p.tier.id);
+          activate();
         }
       });
-      pointLayer.appendChild(g);
-
-      if (!style.calibration) {
-        const ly = p.y < m.top + 16 ? p.y + 18 : p.y - 10;
-        valLabels.push({ i: p.i, x: p.x, y: ly, dotY: p.y, text: String(p.cell.totalScore ?? Math.round(p.score10)), color: style.color });
-      }
+      root.appendChild(g);
     }
-    const last = present[present.length - 1];
-    if (last) endLabels.push({ x: xAt(last.i), y: last.y, text: row.shortName, color: style.color });
-  }
-  root.appendChild(pointLayer);
-
-  // Direct numeric labels with simple per-tier vertical collision resolution
-  for (let i = 0; i < tiers.length; i += 1) {
-    const labs = valLabels.filter((l) => l.i === i).sort((a, b) => a.y - b.y);
-    for (let k = 1; k < labs.length; k += 1) {
-      if (Math.abs(labs[k].x - labs[k - 1].x) < 16 && labs[k].y - labs[k - 1].y < 14) {
-        labs[k].y = Math.max(labs[k].dotY + 18, labs[k - 1].y + 14);
-      }
-    }
-    for (const lab of labs) {
-      root.appendChild(svg("text", { x: lab.x, y: lab.y, fill: lab.color, class: "val-label", "text-anchor": "middle" }, lab.text));
-    }
+    // One value per group, centered above it, so tied dots share one label that no line crosses.
+    const cx = (group[0].x + group[group.length - 1].x) / 2;
+    const top = Math.min(...group.map((p) => p.y));
+    root.appendChild(svg("text", { x: cx, y: top - r - 5, class: "val-label", "text-anchor": "middle" }, groupValue(group)));
   }
 
-  // Direct end labels; collisions resolved with leader lines rather than stacking blindly.
-  endLabels.sort((a, b) => a.y - b.y);
-  const minGap = 16;
-  for (let i = 1; i < endLabels.length; i += 1) {
-    const prev = endLabels[i - 1];
-    const cur = endLabels[i];
-    const prevY = prev.ly ?? prev.y;
-    if (Math.abs(cur.x - prev.x) < 1 && cur.y - prevY < minGap) cur.ly = prevY + minGap;
-  }
-  for (const lab of endLabels) {
-    const ly = lab.ly ?? lab.y;
-    const lx = lab.x + 16;
-    if (Math.abs(ly - lab.y) > 1) {
-      root.appendChild(svg("line", { x1: lab.x + 7, y1: lab.y, x2: lx - 3, y2: ly, class: "leader" }));
+  if (!many) {
+    const labels = [];
+    const lastTier = tiers.length - 1;
+    visible.forEach((row, order) => {
+      const p = points.get(row.id)[lastTier];
+      if (p) labels.push({ y: p.y, order, text: row.shortLabel });
+    });
+    // The labels start right of every last-task group, so the leader line only bridges real shifts.
+    const lx = Math.max(...groups.filter((g) => g[0].i === lastTier).map((g) => g[g.length - 1].x), 0) + r + 10;
+    spreadLabels(labels, 16, m.top, m.top + ph);
+    for (const lab of labels) {
+      if (Math.abs(lab.ly - lab.y) > 2) root.appendChild(svg("line", { x1: lx - 8, y1: lab.y, x2: lx - 2, y2: lab.ly, class: "leader" }));
+      root.appendChild(svg("text", { x: lx, y: lab.ly + 4, class: "end-label" }, lab.text));
     }
-    root.appendChild(svg("text", { x: lx, y: ly + 4, fill: lab.color, class: "end-label" }, lab.text));
   }
-
-  container.appendChild(root);
-  return { visibleCount: visible.length };
+  container.appendChild(scroller);
 }
 
-// Legend (identity is never color-alone: solid/dashed keys + names).
-export function renderSlopeLegend(container, rows, showCalibration) {
+// Legend: colored keys for few configurations, lettered highlight buttons for many.
+export function renderScoreLegend(container, { rows, identity, showCalibration, highlightId, onHighlight }) {
   clear(container);
-  const colors = seriesColors(rows);
-  for (const row of rows) {
-    const style = colors.get(row.id);
+  const { many, styles } = identity;
+  container.classList.toggle("is-many", many);
+  const ordered = [...styles.keys()].map((id) => rows.find((r) => r.id === id));
+  for (const row of ordered) {
+    const style = styles.get(row.id);
     if (style.calibration && !showCalibration) continue;
+    if (many && !style.calibration) {
+      const on = row.id === highlightId;
+      const btn = el("button", `legend-btn${on ? " is-hot" : ""}`);
+      btn.type = "button";
+      btn.setAttribute("aria-pressed", on ? "true" : "false");
+      btn.appendChild(el("span", "legend-key", style.key));
+      btn.appendChild(el("span", "", row.shortLabel));
+      btn.addEventListener("click", () => onHighlight?.(on ? null : row.id));
+      container.appendChild(btn);
+      continue;
+    }
     const item = el("span", "legend-item");
     const key = svg("svg", { width: 22, height: 10, "aria-hidden": "true" });
     key.appendChild(
       svg("line", { x1: 1, y1: 5, x2: 21, y2: 5, stroke: style.color, "stroke-width": 2, "stroke-linecap": "round", "stroke-dasharray": style.dashed ? "5 4" : null })
     );
     item.appendChild(key);
-    item.appendChild(el("span", "", row.shortName));
+    item.appendChild(el("span", "", row.shortLabel));
     container.appendChild(item);
   }
 }
 
 const OUTCOMES = [
-  { id: "prefilter", label: "Rejected before judging", tone: "critical" },
-  { id: "collision", label: "Heavy/severe collision", tone: "fail" },
-  { id: "telekinesis", label: "Parts move without contact", tone: "warn" },
+  { id: "clean", label: "No hard failure", tone: "pass" },
   { id: "incomplete", label: "Incomplete grip or mechanics", tone: "warn" },
-  { id: "clean", label: "Judged, no hard failure", tone: "pass" },
+  { id: "telekinesis", label: "Parts move without contact", tone: "contact" },
+  { id: "collision", label: "Hand clips through the weapon", tone: "fail" },
+  { id: "prefilter", label: "Rejected before scoring", tone: "critical" },
 ];
+const OUTCOME_CHIP_LIMIT = 6;
 
-export function renderOutcomes(container, rows, tiers, config) {
+export function renderOutcomes(container, sub, { allRows, tiers, config, onSelect }) {
   clear(container);
-  const hasRealRuns = rows.some((r) => r.evidence === "verified" || r.evidence === "provisional");
-  const visibleRows = hasRealRuns ? rows.filter((r) => r.evidence === "verified" || r.evidence === "provisional") : rows;
+  const ai = allRows.filter(isAiRow);
+  const pool = ai.length ? ai : allRows;
   const buckets = new Map(OUTCOMES.map((o) => [o.id, []]));
-  let totalRuns = 0;
-  for (const row of visibleRows) {
-    for (const t of tiers) {
-      const c = row.cells[t.id];
-      if (!c) continue;
-      totalRuns += 1;
-      buckets.get(runOutcome(c, config)).push(`${row.shortName} · T${tiers.indexOf(t) + 1}`);
-    }
+  let total = 0;
+  for (const row of pool) {
+    tiers.forEach((t, i) => {
+      const cell = row.cells[t.id];
+      if (!cell) return;
+      total += 1;
+      buckets.get(runOutcome(cell, config)).push({ row, tier: t, label: `${row.shortLabel}${row.repeatOf ? ` #${row.attempt}` : ""} · T${i + 1}`, cell });
+    });
   }
-  const sub = document.getElementById("chart-outcomes-sub");
-  if (sub) {
-    sub.textContent = hasRealRuns
-      ? `Out of ${totalRuns} real AI runs (synthetic demos excluded).`
-      : `Out of ${totalRuns} exported runs.`;
-  }
-  const max = Math.max(1, totalRuns);
-  const tip = createTooltip(container);
+  sub.textContent = `First hard failure of each run, out of ${total} ${ai.length ? "AI runs" : "exported runs"}.`;
+
   const list = el("div", "outcome-list");
   for (const o of OUTCOMES) {
     const runs = buckets.get(o.id);
-    const row = el("div", runs.length ? "outcome-row" : "outcome-row is-empty");
-    row.tabIndex = 0;
+    if (!runs.length) continue;
+    const row = el("div", "outcome-row");
     row.appendChild(el("span", "outcome-label", o.label));
     const track = el("span", "outcome-track");
     const bar = el("span", `outcome-bar tone-${o.tone}`);
-    bar.style.width = runs.length ? `${Math.max(4, (runs.length / max) * 100)}%` : "0";
+    bar.style.width = `${(runs.length / total) * 100}%`;
     track.appendChild(bar);
-    track.appendChild(el("span", "outcome-value", `${runs.length}/${totalRuns}`));
+    track.appendChild(el("span", "outcome-value", `${runs.length} of ${total}`));
     row.appendChild(track);
-    if (runs.length) {
-      row.appendChild(el("span", "outcome-runs", runs.join(", ")));
-    }
-    const show = () => {
-      const rect = row.getBoundingClientRect();
-      const host = container.getBoundingClientRect();
-      tip.show([o.label, ...(runs.length ? runs : ["No runs"])], rect.left - host.left + rect.width / 2, rect.top - host.top);
+    const chips = el("div", "outcome-runs");
+    const addChip = (run) => {
+      const btn = el("button", "run-chip", run.label);
+      btn.type = "button";
+      btn.title = `Play this run (${cellScore(run.cell)}/${run.cell.maxScore})`;
+      btn.addEventListener("click", () => onSelect(run.row.id, run.tier.id));
+      chips.appendChild(btn);
     };
-    row.addEventListener("pointerenter", show);
-    row.addEventListener("focus", show);
-    row.addEventListener("pointerleave", () => tip.hide());
-    row.addEventListener("blur", () => tip.hide());
+    runs.slice(0, OUTCOME_CHIP_LIMIT).forEach(addChip);
+    if (runs.length > OUTCOME_CHIP_LIMIT) {
+      const more = el("button", "run-chip run-chip-more", `+${runs.length - OUTCOME_CHIP_LIMIT} more`);
+      more.type = "button";
+      more.addEventListener("click", () => {
+        more.remove();
+        runs.slice(OUTCOME_CHIP_LIMIT).forEach(addChip);
+      });
+      chips.appendChild(more);
+    }
+    row.appendChild(chips);
     list.appendChild(row);
   }
   container.appendChild(list);
+  const none = OUTCOMES.filter((o) => !buckets.get(o.id).length).map((o) => o.label.toLowerCase());
+  if (none.length) container.appendChild(el("p", "outcome-none", `No runs: ${none.join(", ")}.`));
 }

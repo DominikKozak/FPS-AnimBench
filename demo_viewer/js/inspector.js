@@ -151,6 +151,14 @@ function fmtDeg(deg) {
   return `${deg.toFixed(1)}°`;
 }
 
+function scoreText(verdict) {
+  return typeof verdict.totalScore === "number" ? `${verdict.totalScore}/${verdict.maxScore}` : "—";
+}
+
+function rewardText(verdict) {
+  return typeof verdict.reward === "number" ? `reward ${verdict.reward.toFixed(2)}` : "no reward";
+}
+
 function buildMetricBox(label, value, tone = "") {
   const box = el("div", "metric-box");
   box.appendChild(el("div", "metric-label", label));
@@ -207,12 +215,12 @@ export function renderInspectorSingle(container, slotState, currentFrame, onOpen
 
   if (!slotState || !slotState.run) {
     const empty = el("div", "card");
-    empty.appendChild(el("h3", "card-title", "No Run For Selected Tier"));
+    empty.appendChild(el("h3", "card-title", "No run of this task"));
     empty.appendChild(
       el(
         "p",
         "run-meta",
-        "This model does not have an exported run for the active tier. Switch tiers or pick another model."
+        "Pick another task or another model."
       )
     );
     container.appendChild(empty);
@@ -225,9 +233,9 @@ export function renderInspectorSingle(container, slotState, currentFrame, onOpen
   // 1) Verdict Card
   const verdictCard = el("div", "card");
   const vh = el("div", "card-header");
-  vh.appendChild(el("h3", "card-title", "Verdict & Reward"));
+  vh.appendChild(el("h3", "card-title", "Score"));
   if (verdict.stage === "prefilter") {
-    vh.appendChild(el("span", "badge danger", "Prefilter Hard Fail"));
+    vh.appendChild(el("span", "badge danger", "Rejected before scoring"));
   } else if (verdict.stage === "vlm_judge") {
     const judgeTag = verdict.modelLabel ? `${verdict.modelLabel}` : "Grader";
     vh.appendChild(el("span", `badge ${tone}`, judgeTag));
@@ -237,13 +245,8 @@ export function renderInspectorSingle(container, slotState, currentFrame, onOpen
   verdictCard.appendChild(vh);
 
   const scoreRow = el("div", "score-row");
-  const bigText = verdict.reward !== null ? verdict.reward.toFixed(2) : "—";
-  scoreRow.appendChild(el("div", `score-big ${tone}`, bigText));
-  const subText =
-    verdict.totalScore !== null
-      ? `Rubric ${verdict.totalScore} / ${verdict.maxScore}`
-      : "No rubric score";
-  scoreRow.appendChild(el("div", "score-sub", subText));
+  scoreRow.appendChild(el("div", `score-big ${tone}`, scoreText(verdict)));
+  scoreRow.appendChild(el("div", "score-sub", rewardText(verdict)));
   verdictCard.appendChild(scoreRow);
 
   if (slotState.run.label) {
@@ -259,7 +262,7 @@ export function renderInspectorSingle(container, slotState, currentFrame, onOpen
     const notice = el(
       "div",
       "alert-item warn",
-      `SLICE NOTICE: 3D viewport plays F${slotState.run.clip_range[0]}–F${slotState.run.clip_range[1]}; verdict, rubric & X-Ray cover full F${sceneInfo.frame_start}–F${sceneInfo.frame_end} fixture.`
+      `The 3D view plays F${slotState.run.clip_range[0]}–F${slotState.run.clip_range[1]}. Score, rubric and X-Ray cover the whole clip, F${sceneInfo.frame_start}–F${sceneInfo.frame_end}.`
     );
     verdictCard.appendChild(notice);
   }
@@ -280,7 +283,7 @@ export function renderInspectorSingle(container, slotState, currentFrame, onOpen
   if (verdict.telekinesisFlags.length > 0) {
     const tlist = el("div", "alert-list");
     for (const flag of verdict.telekinesisFlags) {
-      tlist.appendChild(el("div", "alert-item warn", `ANTI-TELEKINESIS: ${flag}`));
+      tlist.appendChild(el("div", "alert-item warn", `CONTACT: ${flag}`));
     }
     verdictCard.appendChild(tlist);
   }
@@ -363,6 +366,9 @@ export function renderInspectorSingle(container, slotState, currentFrame, onOpen
   const grid = el("div", "metrics-grid");
   grid.appendChild(buildMetricBox("Collision Frames", String(colFrames), colFramesTone));
   grid.appendChild(buildMetricBox("Max Col. Polygons", String(maxPolys), colTone));
+  if (typeof summary.max_hand_weapon_depth_m === "number") {
+    grid.appendChild(buildMetricBox("Max Depth In Weapon", fmtMm(summary.max_hand_weapon_depth_m)));
+  }
   grid.appendChild(buildMetricBox("Slide Travel", fmtMm(slideM)));
   grid.appendChild(buildMetricBox("Mag Extract", fmtMm(magM)));
   grid.appendChild(buildMetricBox("Mag Off-Axis", fmtMm(magOffM), magOffM > 0.02 ? "warn" : "ok"));
@@ -460,11 +466,11 @@ export function renderInspectorCompare(container, slotA, slotB, onOpenXray, tier
   // Score Header Card
   const headCard = el("div", "card");
   const hh = el("div", "card-header");
-  hh.appendChild(el("h3", "card-title", "Side-by-Side Verdict"));
-  if (vA.reward !== null && vB.reward !== null) {
-    const delta = vA.reward - vB.reward;
-    const sign = delta > 0 ? "+" : "";
-    hh.appendChild(el("span", "badge muted", `Δ A-B: ${sign}${delta.toFixed(2)}`));
+  hh.appendChild(el("h3", "card-title", "Score, A next to B"));
+  if (typeof vA.totalScore === "number" && typeof vB.totalScore === "number") {
+    const delta = vA.totalScore - vB.totalScore;
+    const points = `${Math.abs(delta)} point${Math.abs(delta) === 1 ? "" : "s"}`;
+    hh.appendChild(el("span", "badge muted", delta === 0 ? "Tie" : `${delta > 0 ? "A" : "B"} leads by ${points}`));
   }
   headCard.appendChild(hh);
 
@@ -472,21 +478,22 @@ export function renderInspectorCompare(container, slotA, slotB, onOpenXray, tier
   const makeBox = (slotTag, cls, slotState, verdict) => {
     const tone = toneForReward(verdict.reward, verdict.stage);
     const box = el("div", `compare-score-box ${cls}`);
-    const lbl = el("div", "compare-model-label", `${slotTag}: ${slotState?.model?.name || "—"}`);
-    if (slotState?.model?.name) lbl.title = slotState.model.name;
+    const name = slotState?.label || slotState?.model?.name || "—";
+    const lbl = el("div", "compare-model-label", `${slotTag}: ${name}`);
+    lbl.title = name;
     box.appendChild(lbl);
     box.appendChild(
-      el("div", `score-big ${tone}`, verdict.reward !== null ? verdict.reward.toFixed(2) : "—")
+      el("div", `score-big ${tone}`, scoreText(verdict))
     );
     box.appendChild(
       el(
         "div",
         "score-sub",
         !verdict.hasRun
-          ? "No run for tier"
+          ? "No run of this task"
           : verdict.stage === "prefilter"
-            ? "Prefilter Hard Fail"
-            : `${verdict.totalScore ?? "—"} / ${verdict.maxScore}`
+            ? "Rejected before scoring"
+            : rewardText(verdict)
       )
     );
     return box;
@@ -497,10 +504,10 @@ export function renderInspectorCompare(container, slotA, slotB, onOpenXray, tier
 
   const alerts = el("div", "alert-list");
   for (const flag of vA.telekinesisFlags) {
-    alerts.appendChild(el("div", "alert-item warn", `[A] TELEKINESIS: ${flag}`));
+    alerts.appendChild(el("div", "alert-item warn", `[A] CONTACT: ${flag}`));
   }
   for (const flag of vB.telekinesisFlags) {
-    alerts.appendChild(el("div", "alert-item warn", `[B] TELEKINESIS: ${flag}`));
+    alerts.appendChild(el("div", "alert-item warn", `[B] CONTACT: ${flag}`));
   }
   for (const fail of vA.failures) {
     alerts.appendChild(el("div", "alert-item", `[A] PREFILTER: ${fail}`));
@@ -563,6 +570,7 @@ export function renderInspectorCompare(container, slotA, slotB, onOpenXray, tier
   const rows = [
     ["Collision frames", (s) => (s.frames_with_collisions ?? "—").toString()],
     ["Max col. polygons", (s) => (s.max_colliding_polygons ?? "—").toString()],
+    ["Max depth in weapon", (s) => fmtMm(s.max_hand_weapon_depth_m)],
     ["Slide travel", (s) => fmtMm(s.max_slide_travel_m)],
     ["Mag extract", (s) => fmtMm(s.max_mag_extract_m)],
     ["Trigger pull", (s) => fmtDeg(s.max_trigger_pull_deg)],
@@ -574,7 +582,7 @@ export function renderInspectorCompare(container, slotA, slotB, onOpenXray, tier
           : `${fmtMm(s.idle_return_max_pos_err_m)} / ${fmtDeg(s.idle_return_max_rot_err_deg)}`,
     ],
     ["Wrist overbend", (s) => `${s.frames_with_wrist_overbend ?? 0} f`],
-    ["Telekinesis flags", (_s, v) => String(v.telekinesisFlags.length)],
+    ["Contact problems", (_s, v) => String(v.telekinesisFlags.length)],
   ];
   const tBody = document.createElement("tbody");
   for (const [label, fn] of rows) {
