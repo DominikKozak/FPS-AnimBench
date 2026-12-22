@@ -14,6 +14,10 @@ if ! python3 "${TESTS_DIR}/prefilter.py" \
     --manifest "${TESTS_DIR}/scene_manifest.json" \
     --out-dir "${OUT_DIR}" \
     --write-fail-reward; then
+    if [[ ! -s "${OUT_DIR}/reward.json" ]]; then
+        echo "[verifier] Prefilter died without a verdict (infrastructure error, not a score)." >&2
+        exit 1
+    fi
     echo "[verifier] Prefilter rejected submission; reward.json=0.0 written, skipping X-Ray & grader."
     exit 0
 fi

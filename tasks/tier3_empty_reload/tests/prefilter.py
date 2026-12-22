@@ -20,6 +20,11 @@ Validates a candidate `.blend` submission against `environment/scene_manifest.js
    - Every pose bone scale == (1,1,1) AND `det(3x3) == +1.0` (catches shear/reflection).
    - Weapon stays reasonably inside `cam_fps` view (catches hiding gun off-camera).
    - Non-zero motion across DEFORM bones only (moving hidden `elbow_anchor` won't bypass).
+   - Every pose matrix is finite and within MAX_BONE_DISTANCE_M (NaN compares False against any
+     tolerance, so it would otherwise slip through every check above).
+
+The candidate file is opened with script auto-execution disabled, so embedded text blocks and
+Python drivers can never run inside the verifier.
 
 On failure with `--write-fail-reward`, writes Harbor-contract finite-numeric
 `<out-dir>/reward.json` = `{"reward": 0.0, "prefilter_passed": 0.0}` and
@@ -38,6 +43,7 @@ import re
 import shutil
 import subprocess
 import sys
+import traceback
 from pathlib import Path
 from typing import Any
 
@@ -71,6 +77,7 @@ ALLOWED_RIG_FCURVE_RE = re.compile(
 )
 FINGER_PREFIXES = ("thumb_", "index_", "middle_", "ring_", "pinky_")
 STATIC_ANCHOR_BONES = ("elbow_anchor.L", "elbow_anchor.R")
+MAX_BONE_DISTANCE_M = 10.0
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -144,14 +151,33 @@ def resolve_blender_bin(explicit: str | None = None) -> str:
     raise FileNotFoundError("Blender 4.5 executable not found.")
 
 
+def _finite(node: Any) -> Any:
+    """Replace NaN/inf with None so a hostile pose can never break the report file."""
+    if isinstance(node, dict):
+        return {k: _finite(v) for k, v in node.items()}
+    if isinstance(node, (list, tuple)):
+        return [_finite(v) for v in node]
+    if isinstance(node, float) and not math.isfinite(node):
+        return None
+    return node
+
+
 def _write_json(path: Path, data: dict[str, Any]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
+    text = json.dumps(_finite(data), indent=2, allow_nan=False) + "\n"
     with open(path, "w", encoding="utf-8", newline="\n") as fh:
-        fh.write(json.dumps(data, indent=2, allow_nan=False) + "\n")
+        fh.write(text)
 
 
 def _max_mat_diff(a: Matrix, b: Matrix) -> float:
-    return max(abs(float(a[r][c]) - float(b[r][c])) for r in range(4) for c in range(4))
+    diffs = [abs(float(a[r][c]) - float(b[r][c])) for r in range(4) for c in range(4)]
+    return max(diffs) if all(math.isfinite(d) for d in diffs) else math.inf
+
+
+def _pose_is_sane(m: Matrix) -> bool:
+    return all(math.isfinite(float(m[r][c])) for r in range(4) for c in range(4)) and (
+        m.translation.length <= MAX_BONE_DISTANCE_M
+    )
 
 
 def _quat_angle_deg(q1: Any, q2: Any) -> float:
@@ -296,7 +322,7 @@ def _check_armature_modifier(obj: Any, rig: Any) -> list[str]:
         mod.type != "ARMATURE" or mod.object != rig
         or not mod.show_viewport or not mod.show_render
         or not mod.use_vertex_groups or mod.use_bone_envelopes
-        or bool(mod.vertex_group) or mod.invert_vertex_group
+        or bool(mod.vertex_group) or mod.invert_vertex_group or mod.use_deform_preserve_volume
     ):
         return [f"Mesh '{obj.name}' ARMATURE modifier altered"]
     return []
@@ -315,10 +341,16 @@ def _check_fcurves_and_drivers(scene: Any, rig: Any) -> list[str]:
         actions: list[tuple[str, Any]] = []
         if ad.action is not None:
             actions.append(("action", ad.action))
-        for track in getattr(ad, "nla_tracks", ()):
-            for strip in getattr(track, "strips", ()):
+
+        def _collect_strips(strips: Any, tag: str) -> None:
+            for strip in strips:
                 if getattr(strip, "action", None) is not None:
-                    actions.append((f"nla:{track.name}", strip.action))
+                    actions.append((tag, strip.action))
+                # META strips carry no action themselves; their children do.
+                _collect_strips(getattr(strip, "strips", ()), tag)
+
+        for track in getattr(ad, "nla_tracks", ()):
+            _collect_strips(getattr(track, "strips", ()), f"nla:{track.name}")
         for src_tag, act in actions:
             for fc in _iter_action_fcurves(act):
                 dp = str(fc.data_path)
@@ -362,6 +394,8 @@ def _check_constraints_and_locks(rig: Any, exp_bones: dict[str, Any]) -> list[st
         pb = rig.pose.bones[bname]
         if bool(b.use_connect) != bool(binfo.get("use_connect", False)):
             issues.append(f"Bone '{bname}' use_connect altered ({b.use_connect} != {binfo.get('use_connect', False)})")
+        if not b.use_inherit_rotation or not b.use_local_location or b.inherit_scale != "FULL":
+            issues.append(f"Bone '{bname}' parent inheritance altered")
         if int(getattr(b, "bbone_segments", 1)) != 1:
             issues.append(f"Bone '{bname}' bbone_segments altered ({b.bbone_segments} != 1)")
         if not _bbone_scale_ok(getattr(pb, "bbone_scalein", 1.0)) or not _bbone_scale_ok(getattr(pb, "bbone_scaleout", 1.0)):
@@ -392,6 +426,8 @@ def _check_constraints_and_locks(rig: Any, exp_bones: dict[str, Any]) -> list[st
             if ec["type"] == "LIMIT_ROTATION":
                 if not ac.use_transform_limit:
                     issues.append(f"Bone '{bname}' constraint '{cname}' use_transform_limit disabled")
+                if ac.euler_order != "AUTO" or getattr(ac, "use_legacy_behavior", False):
+                    issues.append(f"Bone '{bname}' constraint '{cname}' euler_order/legacy mode altered")
                 exp_ul = ec.get("use_limit", [True, True, True])
                 if [bool(ac.use_limit_x), bool(ac.use_limit_y), bool(ac.use_limit_z)] != exp_ul:
                     issues.append(f"Bone '{bname}' constraint '{cname}' use_limit_* altered")
@@ -474,7 +510,7 @@ def run_prefilter_in_blender(args: argparse.Namespace) -> int:
         if not blend_path.is_file():
             return _fail_and_write(out_dir, [f"Candidate .blend not found: {blend_path}"], metrics, args.write_fail_reward)
         try:
-            bpy.ops.wm.open_mainfile(filepath=str(blend_path))
+            bpy.ops.wm.open_mainfile(filepath=str(blend_path), use_scripts=False)
         except Exception as exc:
             return _fail_and_write(out_dir, [f"Failed to open .blend: {exc}"], metrics, args.write_fail_reward)
     elif not bpy.data.filepath:
@@ -497,6 +533,8 @@ def run_prefilter_in_blender(args: argparse.Namespace) -> int:
     exp_rig_mat = Matrix(manifest["armature_matrix_world"])
     if rig.hide_viewport or rig.hide_render:
         failures.append(f"Armature '{rig_name}' is hidden")
+    if rig.data.pose_position != "POSE":
+        failures.append(f"Armature '{rig_name}' pose_position is {rig.data.pose_position}, not POSE")
     if _max_mat_diff(rig.matrix_world, exp_rig_mat) > TOL_TRANSFORM:
         failures.append(f"Armature '{rig_name}' world matrix altered")
 
@@ -638,6 +676,13 @@ def run_prefilter_in_blender(args: argparse.Namespace) -> int:
         for frame in range(f_start, f_end + 1):
             scene.frame_set(frame)
             view_layer.update()
+
+            insane = [pb.name for pb in rig.pose.bones if not _pose_is_sane(pb.matrix)]
+            if insane:
+                failures.append(
+                    f"Non-finite or out-of-range pose on frame {frame} (> {MAX_BONE_DISTANCE_M:.0f} m or NaN): {insane[:6]}"
+                )
+                break
 
             # Check rig & mesh world transforms, visibility, modifiers & shaders on every frame
             if _max_mat_diff(rig.matrix_world, exp_rig_mat) > TOL_TRANSFORM or rig.hide_render or rig.hide_viewport:
@@ -801,6 +846,7 @@ def wrapper_main(args: argparse.Namespace) -> int:
         blender_bin,
         "-b",
         "--factory-startup",
+        "--disable-autoexec",
         "--python-exit-code",
         "1",
         "--python",
@@ -833,7 +879,18 @@ def wrapper_main(args: argparse.Namespace) -> int:
 def main() -> int:
     args = parse_args()
     if INSIDE_BLENDER:
-        return run_prefilter_in_blender(args)
+        try:
+            return run_prefilter_in_blender(args)
+        except Exception as exc:
+            # Blender and the manifest are ours; an exception past this point is caused by the
+            # candidate file, so it must score 0 instead of leaving the trial without a reward.
+            traceback.print_exc()
+            return _fail_and_write(
+                Path(args.out_dir).resolve(),
+                [f"Pre-filter could not evaluate the submitted scene: {type(exc).__name__}: {exc}"],
+                {},
+                args.write_fail_reward,
+            )
     return wrapper_main(args)
 
 

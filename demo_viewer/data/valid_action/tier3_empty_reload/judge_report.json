@@ -1,17 +1,19 @@
 {
   "schema": "fps_animbench_judge_report_v1",
+  "grader_revision": 3,
   "mode": "deterministic",
   "provider": "geometry",
   "model": "geometry-grader-v1",
-  "latency_sec": 0.0001,
-  "total_score": 7,
+  "latency_sec": 0.0002,
+  "total_score": 1,
   "max_score": 10,
-  "reward": 0.7,
+  "reward": 0.1,
   "reference_files": [],
   "deterministic_telekinesis_flags": [
     "telekinetic_trigger: 4 frame(s) trig_deg > 5 while idx_to_trig_mm > 25 (e.g. F2: trig_deg=5.7, idx_to_trig_mm=42.2)",
-    "telekinetic_magazine: 2 frame(s) |mag_mm| > 20 while lh_to_mag_mm > 45 (e.g. F9: mag_mm=94.8, lh_to_mag_mm=52.6)",
-    "telekinetic_slide_rack: 3 frame(s) slide_mm > 20 without firing trigger while lh_to_slide_mm > 65 (e.g. F3: slide_mm=31.1, lh_to_slide_mm=93.9)"
+    "telekinetic_magazine: 2 frame(s) mag_mm > 20 while the left hand is off it (> 12 mm) or not moving with it (e.g. F9: mag_mm=94.8, lh_to_mag_mm=52.6)",
+    "telekinetic_slide_rack: 2 frame(s) slide_mm > 20 without firing trigger while the left hand is off the serrations or not pulling (e.g. F3: slide_mm=31.1, hand_follow_pct=0)",
+    "hand_teleport: 2 frame(s) a hand jumps instead of moving (e.g. F8: step_mm=120.9, left hand)"
   ],
   "support_grip_check": null,
   "collision_check": {
@@ -23,9 +25,46 @@
     "minor_max_polys": 30,
     "severe_max_polys": 80,
     "severe_sustained_frame_ratio": 0.3,
+    "max_depth_mm": 0.0,
+    "max_sweep_depth_mm": 0.0,
+    "graze_max_depth_mm": 10.0,
+    "severe_depth_mm": 20.0,
     "band": 2,
     "severe": false,
     "severe_reasons": []
+  },
+  "contact_integrity": {
+    "flags": [
+      "telekinetic_trigger: 4 frame(s) trig_deg > 5 while idx_to_trig_mm > 25 (e.g. F2: trig_deg=5.7, idx_to_trig_mm=42.2)",
+      "telekinetic_magazine: 2 frame(s) mag_mm > 20 while the left hand is off it (> 12 mm) or not moving with it (e.g. F9: mag_mm=94.8, lh_to_mag_mm=52.6)",
+      "telekinetic_slide_rack: 2 frame(s) slide_mm > 20 without firing trigger while the left hand is off the serrations or not pulling (e.g. F3: slide_mm=31.1, hand_follow_pct=0)",
+      "hand_teleport: 2 frame(s) a hand jumps instead of moving (e.g. F8: step_mm=120.9, left hand)"
+    ],
+    "severe": [
+      "telekinetic_trigger",
+      "telekinetic_magazine",
+      "telekinetic_slide_rack"
+    ],
+    "frames": {
+      "telekinetic_trigger": [
+        2,
+        3,
+        4,
+        5
+      ],
+      "telekinetic_magazine": [
+        9,
+        10
+      ],
+      "telekinetic_slide_rack": [
+        3,
+        4
+      ],
+      "hand_teleport": [
+        8,
+        12
+      ]
+    }
   },
   "model_attempts": [],
   "judge_chain": [
@@ -33,21 +72,22 @@
   ],
   "judge_locked": true,
   "evaluation": {
-    "mechanics": 1,
-    "mechanics_reason": "Reload check: mag=115.0mm (off=0.0mm), slide=42.0mm. Out-of-order reload phases (mag_out=F10, mag_in=F11, slide_rack=F3). Cross-tier unwanted trigger pull (22.0deg>5deg).",
+    "mechanics": 0,
+    "mechanics_reason": "Reload check: mag=115.0mm (off=0.0mm), slide=42.0mm. Cross-tier unwanted trigger pull (22.0deg>5deg).",
     "contacts": 0,
-    "contacts_reason": "Multiple telekinetic contact mismatches: telekinetic_trigger: 4 frame(s) trig_deg > 5 while idx_to_trig_mm > 25 (e.g. F2: trig_deg=5.7, idx_to_trig_mm=42.2); telekinetic_magazine: 2 frame(s) |mag_mm| > 20 while lh_to_mag_mm > 45 (e.g. F9: mag_mm=94.8, lh_to_mag_mm=52.6); telekinetic_slide_rack: 3 frame(s) slide_mm > 20 without firing trigger while lh_to_slide_mm > 65 (e.g. F3: slide_mm=31.1, lh_to_slide_mm=93.9)",
-    "collisions": 2,
-    "collisions_reason": "Zero BVH collisions across all evaluated frames.",
-    "anatomy": 2,
-    "anatomy_reason": "All finger limits respected and wrists stayed below 85 deg overbend threshold.",
-    "readability": 2,
-    "readability_reason": "Returns cleanly to canonical idle (pos_err=0.0mm, rot_err=0.00deg).",
+    "contacts_reason": "Capped to 0: required task action failed (mechanics=0).",
+    "collisions": 0,
+    "collisions_reason": "Capped to 0: required task action failed (mechanics=0). (Zero BVH collisions across all evaluated frames.)",
+    "anatomy": 1,
+    "anatomy_reason": "Capped to 1 (no-op total <= 1/10): required task action failed (mechanics=0).",
+    "readability": 0,
+    "readability_reason": "Capped to 0: required task action failed (mechanics=0).",
     "telekinesis_flags": [
       "telekinetic_trigger: 4 frame(s) trig_deg > 5 while idx_to_trig_mm > 25 (e.g. F2: trig_deg=5.7, idx_to_trig_mm=42.2)",
-      "telekinetic_magazine: 2 frame(s) |mag_mm| > 20 while lh_to_mag_mm > 45 (e.g. F9: mag_mm=94.8, lh_to_mag_mm=52.6)",
-      "telekinetic_slide_rack: 3 frame(s) slide_mm > 20 without firing trigger while lh_to_slide_mm > 65 (e.g. F3: slide_mm=31.1, lh_to_slide_mm=93.9)"
+      "telekinetic_magazine: 2 frame(s) mag_mm > 20 while the left hand is off it (> 12 mm) or not moving with it (e.g. F9: mag_mm=94.8, lh_to_mag_mm=52.6)",
+      "telekinetic_slide_rack: 2 frame(s) slide_mm > 20 without firing trigger while the left hand is off the serrations or not pulling (e.g. F3: slide_mm=31.1, hand_follow_pct=0)",
+      "hand_teleport: 2 frame(s) a hand jumps instead of moving (e.g. F8: step_mm=120.9, left hand)"
     ],
-    "overall_summary": "[geometry-grader-v1] Total 7/10 (telekinesis_flags=3, max_col_polys=0)."
+    "overall_summary": "[geometry-grader-v1] Total 1/10 (telekinesis_flags=4, max_col_polys=0)."
   }
 }

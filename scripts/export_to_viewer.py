@@ -236,10 +236,47 @@ def _build_summary_cache(
         "playback_frame_count": playback_frame_count,
         "fps": fps,
         "telekinesis_count": len(tele_flags),
+        "contact_flags": sorted({f.split(":", 1)[0] for f in tele_flags}),
+        "grader_revision": (judge_obj or {}).get("grader_revision"),
         "judge_mode": judge_mode,
         "judge_model": judge_model,
         "judge_locked": judge_locked,
     }
+
+
+def _parse_iso(raw: Any) -> datetime | None:
+    if not isinstance(raw, str):
+        return None
+    try:
+        return datetime.fromisoformat(raw.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+
+
+def _harbor_stats(trial_dir: Path) -> dict[str, Any]:
+    """Agent wall time and token usage from a Harbor trial's result.json."""
+    result = _load_json(trial_dir / "result.json")
+    if result is None:
+        raise FileNotFoundError(f"--harbor-trial has no result.json: {trial_dir}")
+    stats: dict[str, Any] = {}
+    phase = result.get("agent_execution") or {}
+    start, end = _parse_iso(phase.get("started_at")), _parse_iso(phase.get("finished_at"))
+    if start and end:
+        stats["duration_s"] = round((end - start).total_seconds(), 1)
+    usage = result.get("agent_result") or {}
+    for src, dst in (("n_input_tokens", "tokens_in"), ("n_output_tokens", "tokens_out")):
+        if isinstance(usage.get(src), (int, float)):
+            stats[dst] = int(usage[src])
+    return stats
+
+
+def _run_stats(args: argparse.Namespace) -> dict[str, Any]:
+    stats = _harbor_stats(Path(args.harbor_trial).resolve()) if args.harbor_trial else {}
+    for key in ("duration_s", "tokens_in", "tokens_out", "steps", "step_unit"):
+        value = getattr(args, key)
+        if value is not None:
+            stats[key] = value
+    return stats
 
 
 def _load_or_init_manifest(manifest_path: Path) -> dict[str, Any]:
@@ -274,6 +311,10 @@ def export_run(args: argparse.Namespace) -> Path:
     if fallback_dir is not None and not fallback_dir.is_dir():
         raise FileNotFoundError(f"--fallback-assets-dir does not exist: {fallback_dir}")
 
+    if args.repeat_of and args.repeat_of == args.model_id:
+        raise ValueError("--repeat-of must name another --model-id (the first attempt).")
+
+    stats = _run_stats(args)
     clip_range = _parse_clip_range(args.clip_range)
     viewer_dir = Path(args.viewer_dir).resolve()
     data_dir = (viewer_dir / "data").resolve()
@@ -370,6 +411,12 @@ def export_run(args: argparse.Namespace) -> Path:
         if not isinstance(model_entry.get("runs"), dict):
             model_entry["runs"] = {}
 
+    # Configuration metadata: the report shows, filters and groups by these fields.
+    for key in ("family", "harness", "effort", "repeat_of", "attempt"):
+        value = getattr(args, key)
+        if value is not None:
+            model_entry[key] = value
+
     run_record: dict[str, Any] = {
         "tier": args.tier,
         "label": args.label or args.tier,
@@ -379,6 +426,8 @@ def export_run(args: argparse.Namespace) -> Path:
     }
     if clip_range is not None:
         run_record["clip_range"] = clip_range
+    if stats:
+        run_record["stats"] = stats
     if args.run_notes:
         run_record["notes"] = args.run_notes
 
@@ -418,6 +467,27 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         default=None,
         help="Optional 1-based inclusive playback frame range 'start,end' inside animation.glb.",
     )
+    meta = parser.add_argument_group("configuration (shown in the report table and model picker)")
+    meta.add_argument("--family", default=None, help="Model family used for grouping, e.g. Claude, Gemini, GPT.")
+    meta.add_argument("--harness", default=None, help="Agent harness, e.g. 'Claude Code'.")
+    meta.add_argument("--effort", default=None, help="Reasoning effort, e.g. low, standard, high, max.")
+    meta.add_argument(
+        "--repeat-of",
+        default=None,
+        help="Model id of the first attempt. Repeats are averaged into that row instead of adding a new one.",
+    )
+    meta.add_argument("--attempt", type=int, default=None, help="Attempt number of a repeated run (2, 3, ...).")
+    usage = parser.add_argument_group("run cost (Time / Tokens column)")
+    usage.add_argument(
+        "--harbor-trial",
+        default=None,
+        help="Harbor trial directory; agent time and tokens are read from its result.json.",
+    )
+    usage.add_argument("--duration-s", type=float, default=None, help="Agent wall time in seconds.")
+    usage.add_argument("--tokens-in", type=int, default=None, help="Input tokens, cached tokens included.")
+    usage.add_argument("--tokens-out", type=int, default=None, help="Output tokens.")
+    usage.add_argument("--steps", type=int, default=None, help="Agent steps or turns.")
+    usage.add_argument("--step-unit", default=None, help="What a step is, e.g. 'turns' or 'planner steps'.")
     parser.add_argument("--viewer-dir", default="demo_viewer", help="Target demo_viewer directory.")
     parser.add_argument("--overwrite", action="store_true", help="Overwrite existing model/tier directory.")
     return parser.parse_args(argv)

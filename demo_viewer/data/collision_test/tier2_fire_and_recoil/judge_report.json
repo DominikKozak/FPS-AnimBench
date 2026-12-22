@@ -1,5 +1,6 @@
 {
   "schema": "fps_animbench_judge_report_v1",
+  "grader_revision": 3,
   "mode": "deterministic",
   "provider": "geometry",
   "model": "geometry-grader-v1",
@@ -8,7 +9,9 @@
   "max_score": 10,
   "reward": 0.0,
   "reference_files": [],
-  "deterministic_telekinesis_flags": [],
+  "deterministic_telekinesis_flags": [
+    "support_hand_off: 2 frame(s) support hand off the two-handed grip (worst F3: lh_drift_mm=79.1, lh_drift_deg=0.0)"
+  ],
   "support_grip_check": null,
   "collision_check": {
     "max_col_polys": 192,
@@ -19,12 +22,30 @@
     "minor_max_polys": 30,
     "severe_max_polys": 80,
     "severe_sustained_frame_ratio": 0.3,
+    "max_depth_mm": 19.5,
+    "max_sweep_depth_mm": 19.0,
+    "graze_max_depth_mm": 10.0,
+    "severe_depth_mm": 20.0,
     "band": 0,
     "severe": true,
     "severe_reasons": [
       "peak 192 polys >= 80",
       "2/4 frames (50%) above 30 polys > 30%"
     ]
+  },
+  "contact_integrity": {
+    "flags": [
+      "support_hand_off: 2 frame(s) support hand off the two-handed grip (worst F3: lh_drift_mm=79.1, lh_drift_deg=0.0)"
+    ],
+    "severe": [
+      "support_hand_off"
+    ],
+    "frames": {
+      "support_hand_off": [
+        2,
+        3
+      ]
+    }
   },
   "model_attempts": [],
   "judge_chain": [
@@ -42,7 +63,9 @@
     "anatomy_reason": "Capped to 0 (no-op total <= 1/10): required task action failed (mechanics=0).",
     "readability": 0,
     "readability_reason": "Capped to 0: required task action failed (mechanics=0).",
-    "telekinesis_flags": [],
-    "overall_summary": "[geometry-grader-v1] Total 0/10 (telekinesis_flags=0, max_col_polys=192)."
+    "telekinesis_flags": [
+      "support_hand_off: 2 frame(s) support hand off the two-handed grip (worst F3: lh_drift_mm=79.1, lh_drift_deg=0.0)"
+    ],
+    "overall_summary": "[geometry-grader-v1] Total 0/10 (telekinesis_flags=1, max_col_polys=192)."
   }
 }

@@ -1,9 +1,10 @@
 {
   "schema": "fps_animbench_judge_report_v1",
+  "grader_revision": 3,
   "mode": "deterministic",
   "provider": "geometry",
   "model": "geometry-grader-v1",
-  "latency_sec": 0.0001,
+  "latency_sec": 0.0003,
   "total_score": 3,
   "max_score": 10,
   "reward": 0.3,
@@ -19,12 +20,22 @@
     "minor_max_polys": 30,
     "severe_max_polys": 80,
     "severe_sustained_frame_ratio": 0.3,
+    "max_depth_mm": 32.6,
+    "max_sweep_depth_mm": 32.6,
+    "graze_max_depth_mm": 10.0,
+    "severe_depth_mm": 20.0,
     "band": 0,
     "severe": true,
     "severe_reasons": [
+      "33 mm deep on a frame >= 20 mm",
       "peak 210 polys >= 80",
       "54/60 frames (90%) above 30 polys > 30%"
     ]
+  },
+  "contact_integrity": {
+    "flags": [],
+    "severe": [],
+    "frames": {}
   },
   "model_attempts": [],
   "judge_chain": [
@@ -37,7 +48,7 @@
     "contacts": 0,
     "contacts_reason": "Capped to 0: severe hand-through-weapon penetration (210 max polys over 56 frame(s)) is not a valid physical contact. (Telemetry: No telekinetic motion flags detected against telemetry thresholds.)",
     "collisions": 0,
-    "collisions_reason": "Severe penetration: 210 max polys over 56 frame(s) (peak 210 polys >= 80; 54/60 frames (90%) above 30 polys > 30%).",
+    "collisions_reason": "Severe penetration: 210 max polys over 56 frame(s) (33 mm deep on a frame >= 20 mm; peak 210 polys >= 80; 54/60 frames (90%) above 30 polys > 30%).",
     "anatomy": 2,
     "anatomy_reason": "All finger limits respected and wrists stayed below 85 deg overbend threshold.",
     "readability": 0,

@@ -30,6 +30,7 @@ from __future__ import annotations
 import argparse
 import base64
 import json
+import math
 import os
 import sys
 import time
@@ -43,6 +44,8 @@ from pydantic import BaseModel, Field
 RETRYABLE_STATUS_CODES = frozenset({429, 500, 502, 503, 504})
 
 GEOMETRY_GRADER_ID = "geometry-grader-v1"
+# Bumped whenever a scoring rule changes; every published run must carry the same revision.
+GRADER_REVISION = 3
 _TRUTHY = ("1", "true", "yes", "on")
 
 # Gemini defaults (verified against the Generative Language API model list, 2026-12).
@@ -113,77 +116,207 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
-def _detect_telekinesis(telemetry: dict[str, Any], rubric: dict[str, Any] | None = None) -> list[str]:
-    """Deterministic anti-telekinesis scan across ALL evaluated frames."""
-    flags: list[str] = []
-    frames = telemetry.get("frames", [])
+KNOWN_FLAG_PREFIXES = (
+    "telekinetic_trigger", "telekinetic_magazine", "telekinetic_slide_rack",
+    "floating_weapon", "support_hand_off", "recoil_not_tracked", "hand_teleport",
+)
+
+
+def _mm(row: dict[str, Any], group: str, key: str) -> float | None:
+    """Telemetry length in millimetres, or None when an older telemetry file lacks the metric."""
+    val = row.get(group, {}).get(key)
+    return None if val is None else float(val) * 1000.0
+
+
+def _mag_disp_mm(row: dict[str, Any]) -> float:
+    """Total magazine displacement in any direction (axis, upward or sideways)."""
+    mech = row.get("mechanics", {})
+    return math.hypot(float(mech.get("mag_axis_disp_m", 0.0)), float(mech.get("mag_off_axis_m", 0.0))) * 1000.0
+
+
+def _integrity_cfg(rubric: dict[str, Any] | None) -> dict[str, float]:
+    cfg = dict(DEFAULT_CONTACT_INTEGRITY)
+    cfg.update((rubric or {}).get("contact_integrity") or {})
+    return cfg
+
+
+def _teleport_frames(frames: list[dict[str, Any]], side: str, cfg: dict[str, float], isolated: bool) -> list[tuple[int, float]]:
+    """Frames where a hand pops: beyond any human speed, or one big step with no motion around it."""
+    steps = [_mm(f, "motion", f"{side}_hand_step_m") or 0.0 for f in frames]
+    out: list[tuple[int, float]] = []
+    for i, step in enumerate(steps):
+        before = steps[i - 1] if i > 0 else 0.0
+        after = steps[i + 1] if i + 1 < len(steps) else 0.0
+        lone = isolated and step >= cfg["teleport_step_mm"] and max(before, after) <= 0.15 * step
+        if step > cfg["max_hand_step_mm"] or lone:
+            out.append((int(frames[i]["frame"]), step))
+    return out
+
+
+def _contact_integrity(telemetry: dict[str, Any], rubric: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Deterministic scan for parts and hands that move without a physical cause, over ALL frames.
+
+    Returns ``flags`` (human-readable strings, one per kind), ``severe`` (the kinds that last for most
+    of the affected motion, i.e. the part was never driven by a hand at all) and ``frames`` (the frame
+    numbers behind every kind, so the viewer can mark them on the timeline).
+    """
+    cfg = _integrity_cfg(rubric)
     task_type = str((rubric or {}).get("task_type", "general"))
+    frames = [f for f in telemetry.get("frames", []) if "mechanics" in f and "contacts" in f]
     clip_max_trig = max(
-        (float(f.get("mechanics", {}).get("trigger_pull_deg", 0.0)) for f in frames),
+        (float(f["mechanics"].get("trigger_pull_deg", 0.0)) for f in frames),
         default=float(telemetry.get("summary", {}).get("max_trigger_pull_deg", 0.0)),
     )
+    flags: list[str] = []
+    severe: list[str] = []
+    at: dict[str, list[int]] = {}
+    gap_max = cfg["max_grasp_gap_mm"]
 
-    trig_pulled = [
-        f for f in frames
-        if "mechanics" in f and "contacts" in f
-        and float(f["mechanics"]["trigger_pull_deg"]) > 5.0
-        and float(f["contacts"]["index_to_trigger_m"]) > 0.025
-    ]
-    if trig_pulled:
-        sample = trig_pulled[0]
+    # 1. Trigger rotates while the index fingertip is elsewhere.
+    pulled = [f for f in frames if float(f["mechanics"]["trigger_pull_deg"]) > 5.0]
+    bad = [f for f in pulled if float(f["contacts"]["index_to_trigger_m"]) > 0.025]
+    if bad:
+        sample = bad[0]
+        at["telekinetic_trigger"] = [int(f["frame"]) for f in bad]
         flags.append(
-            f"telekinetic_trigger: {len(trig_pulled)} frame(s) trig_deg > 5 while idx_to_trig_mm > 25 "
+            f"telekinetic_trigger: {len(bad)} frame(s) trig_deg > 5 while idx_to_trig_mm > 25 "
             f"(e.g. F{sample['frame']}: trig_deg={sample['mechanics']['trigger_pull_deg']:.1f}, "
             f"idx_to_trig_mm={sample['contacts']['index_to_trigger_m']*1000:.1f})"
         )
+        if len(bad) >= cfg["sustained_ratio"] * len(pulled):
+            severe.append("telekinetic_trigger")
 
-    mag_moved = [
+    # 2. Magazine displaced in ANY direction while the left hand is not on it or not moving with it.
+    moved: list[dict[str, Any]] = []
+    bad_mag: list[tuple[dict[str, Any], str]] = []
+    was_out = False
+    for f in frames:
+        disp = _mag_disp_mm(f)
+        out = disp > 20.0
+        if out:
+            moved.append(f)
+            probe = _mm(f, "contacts", "left_hand_to_mag_m") or 0.0
+            gap = _mm(f, "contacts", "left_hand_mag_gap_m")
+            slip = _mm(f, "motion", "mag_slip_in_left_hand_m") or 0.0
+            if probe > 45.0 or (gap is not None and gap > gap_max):
+                bad_mag.append((f, f"mag_mm={disp:.1f}, lh_to_mag_mm={probe if probe > 45.0 or gap is None else gap:.1f}"))
+            elif was_out and slip > cfg["max_mag_slip_mm"]:
+                bad_mag.append((f, f"mag_mm={disp:.1f}, slip_mm={slip:.1f}"))
+        was_out = out
+    if bad_mag:
+        at["telekinetic_magazine"] = [int(f["frame"]) for f, _ in bad_mag]
+        flags.append(
+            f"telekinetic_magazine: {len(bad_mag)} frame(s) mag_mm > 20 while the left hand is off it "
+            f"(> {gap_max:.0f} mm) or not moving with it (e.g. F{bad_mag[0][0]['frame']}: {bad_mag[0][1]})"
+        )
+        if len(bad_mag) >= cfg["sustained_ratio"] * len(moved):
+            severe.append("telekinetic_magazine")
+
+    # 3. Slide racked without a hand. The forward snap after release is spring-driven, so on a
+    #    reload only the rearward stroke and the hold need a hand.
+    racked: list[dict[str, Any]] = []
+    bad_slide: list[tuple[dict[str, Any], str]] = []
+    prev_slide = 0.0
+    prev_rear: float | None = None
+    slide_stroke = hand_stroke = 0.0
+    for f in frames:
+        slide = float(f["mechanics"]["slide_travel_m"]) * 1000.0
+        trig = float(f["mechanics"]["trigger_pull_deg"])
+        probe = _mm(f, "contacts", "left_hand_to_slide_grab_m") or 0.0
+        gap = _mm(f, "contacts", "left_hand_slide_gap_m")
+        rear = _mm(f, "contacts", "left_hand_rearward_m")
+        rearward = slide >= prev_slide - 1.0
+        if slide > prev_slide + 1.0 and rear is not None and prev_rear is not None:
+            slide_stroke += slide - prev_slide
+            hand_stroke += rear - prev_rear
+        if task_type == "empty_reload":
+            needs_hand = slide > 20.0 and rearward
+        elif task_type == "fire_and_recoil":
+            needs_hand = slide > 20.0 and clip_max_trig < 5.0
+        else:
+            needs_hand = slide > 20.0 and trig < 5.0
+        if needs_hand:
+            racked.append(f)
+            if probe > 65.0 or (task_type == "empty_reload" and gap is not None and gap > gap_max):
+                bad_slide.append((f, f"slide_mm={slide:.1f}, lh_to_slide_mm={probe if probe > 65.0 or gap is None else gap:.1f}"))
+        prev_slide, prev_rear = slide, rear
+    follow = hand_stroke / slide_stroke if slide_stroke > 20.0 else None
+    if task_type == "empty_reload" and racked and follow is not None and follow < cfg["min_rack_follow_ratio"]:
+        bad_slide = [(f, f"slide_mm={f['mechanics']['slide_travel_m']*1000:.1f}, hand_follow_pct={follow*100:.0f}") for f in racked]
+    if bad_slide:
+        at["telekinetic_slide_rack"] = [int(f["frame"]) for f, _ in bad_slide]
+        flags.append(
+            f"telekinetic_slide_rack: {len(bad_slide)} frame(s) slide_mm > 20 without firing trigger while the "
+            f"left hand is off the serrations or not pulling (e.g. F{bad_slide[0][0]['frame']}: {bad_slide[0][1]})"
+        )
+        if len(bad_slide) >= cfg["sustained_ratio"] * len(racked):
+            severe.append("telekinetic_slide_rack")
+
+    # 4. Firing hand leaves the pistol grip: the weapon hangs in the air.
+    floating = [
         f for f in frames
-        if "mechanics" in f and "contacts" in f
-        and abs(float(f["mechanics"]["mag_axis_disp_m"])) > 0.020
-        and float(f["contacts"]["left_hand_to_mag_m"]) > 0.045
+        if (_mm(f, "contacts", "right_hand_drift_m") or 0.0) > cfg["max_firing_hand_drift_mm"]
+        or float(f["contacts"].get("right_hand_drift_deg", 0.0)) > cfg["max_firing_hand_drift_deg"]
     ]
-    if mag_moved:
-        sample = mag_moved[0]
+    if floating:
+        at["floating_weapon"] = [int(f["frame"]) for f in floating]
+        worst = max(floating, key=lambda f: float(f["contacts"]["right_hand_drift_m"]))
         flags.append(
-            f"telekinetic_magazine: {len(mag_moved)} frame(s) |mag_mm| > 20 while lh_to_mag_mm > 45 "
-            f"(e.g. F{sample['frame']}: mag_mm={sample['mechanics']['mag_axis_disp_m']*1000:.1f}, "
-            f"lh_to_mag_mm={sample['contacts']['left_hand_to_mag_m']*1000:.1f})"
+            f"floating_weapon: {len(floating)} frame(s) firing hand off the pistol grip "
+            f"(worst F{worst['frame']}: rh_drift_mm={worst['contacts']['right_hand_drift_m']*1000:.1f}, "
+            f"rh_drift_deg={worst['contacts'].get('right_hand_drift_deg', 0.0):.1f})"
         )
+        if len(floating) >= 3:
+            severe.append("floating_weapon")
 
-    if task_type == "empty_reload":
-        # Never disable telekinetic_slide_rack on reload via weapon tilt/recoil pitch.
-        rack_only = [
+    if task_type == "fire_and_recoil":
+        # 5. Support hand lets go of the pistol during the shot.
+        off = [
             f for f in frames
-            if "mechanics" in f and "contacts" in f
-            and float(f["mechanics"]["slide_travel_m"]) > 0.020
-            and float(f["contacts"]["left_hand_to_slide_grab_m"]) > 0.065
+            if (_mm(f, "contacts", "left_hand_drift_m") or 0.0) > cfg["max_support_hand_drift_mm"]
+            or float(f["contacts"].get("left_hand_drift_deg", 0.0)) > cfg["max_support_hand_drift_deg"]
         ]
-    elif task_type == "fire_and_recoil":
-        rack_only = [
-            f for f in frames
-            if "mechanics" in f and "contacts" in f
-            and float(f["mechanics"]["slide_travel_m"]) > 0.020
-            and clip_max_trig < 5.0
-            and float(f["contacts"]["left_hand_to_slide_grab_m"]) > 0.065
-        ]
-    else:
-        rack_only = [
-            f for f in frames
-            if "mechanics" in f and "contacts" in f
-            and float(f["mechanics"]["slide_travel_m"]) > 0.020
-            and float(f["mechanics"]["trigger_pull_deg"]) < 5.0
-            and float(f["contacts"]["left_hand_to_slide_grab_m"]) > 0.065
-        ]
-    if rack_only:
-        sample = rack_only[0]
-        flags.append(
-            f"telekinetic_slide_rack: {len(rack_only)} frame(s) slide_mm > 20 without firing trigger "
-            f"while lh_to_slide_mm > 65 "
-            f"(e.g. F{sample['frame']}: slide_mm={sample['mechanics']['slide_travel_m']*1000:.1f}, "
-            f"lh_to_slide_mm={sample['contacts']['left_hand_to_slide_grab_m']*1000:.1f})"
-        )
-    return flags
+        if off:
+            at["support_hand_off"] = [int(f["frame"]) for f in off]
+            worst = max(off, key=lambda f: float(f["contacts"]["left_hand_drift_m"]))
+            flags.append(
+                f"support_hand_off: {len(off)} frame(s) support hand off the two-handed grip "
+                f"(worst F{worst['frame']}: lh_drift_mm={worst['contacts']['left_hand_drift_m']*1000:.1f}, "
+                f"lh_drift_deg={worst['contacts'].get('left_hand_drift_deg', 0.0):.1f})"
+            )
+            if len(off) >= cfg["sustained_ratio"] * len(frames):
+                severe.append("support_hand_off")
+        # 6. Pistol pitches inside hands that do not rotate with it.
+        lagging = []
+        for f in frames:
+            tilt = float(f["mechanics"].get("weapon_tilt_deg", 0.0))
+            lag = max(float(f["contacts"].get(f"{s}_hand_drift_deg", 0.0)) for s in ("left", "right"))
+            if tilt >= 4.0 and lag > cfg["max_recoil_lag_ratio"] * tilt:
+                lagging.append((f, tilt, lag))
+        if lagging and not off and not floating:
+            at["recoil_not_tracked"] = [int(f["frame"]) for f, _, _ in lagging]
+            f, tilt, lag = max(lagging, key=lambda x: x[1])
+            flags.append(
+                f"recoil_not_tracked: {len(lagging)} frame(s) pistol recoils while a hand stays behind "
+                f"(e.g. F{f['frame']}: weapon_deg={tilt:.1f}, hand_lag_deg={lag:.1f})"
+            )
+
+    # 7. Hands popping between poses. A recoil kick may legitimately start within one frame, so the
+    #    isolated-step test only applies to the deliberate hand moves of the other tasks.
+    pops = [
+        (n, step, side) for side in ("left", "right")
+        for n, step in _teleport_frames(frames, side, cfg, isolated=task_type != "fire_and_recoil")
+    ]
+    if pops:
+        at["hand_teleport"] = sorted({p[0] for p in pops})
+        n, step, side = max(pops, key=lambda x: x[1])
+        flags.append(f"hand_teleport: {len(pops)} frame(s) a hand jumps instead of moving (e.g. F{n}: step_mm={step:.1f}, {side} hand)")
+    return {"flags": flags, "severe": severe, "frames": at}
+
+
+def _detect_telekinesis(telemetry: dict[str, Any], rubric: dict[str, Any] | None = None) -> list[str]:
+    """Flag strings of the deterministic contact-integrity scan."""
+    return _contact_integrity(telemetry, rubric)["flags"]
 
 
 def _support_grip_check(telemetry: dict[str, Any], rubric: dict[str, Any]) -> dict[str, Any] | None:
@@ -205,6 +338,18 @@ def _support_grip_check(telemetry: dict[str, Any], rubric: dict[str, Any]) -> di
     max_mm = float(cfg.get("max_final_mm", ref_mm + float(cfg.get("tolerance_mm", 15.0))))
     start_mm = float(first_c[metric]) * 1000.0
     end_mm = float(last_c[metric]) * 1000.0
+    # The radius alone accepts a hand below, in front of or upside down near the grip, so the final
+    # hand must also match the rig's neutral grip pose, and hold it for the last two frames.
+    max_off_mm = float(cfg.get("max_offset_mm", 25.0))
+    max_off_deg = float(cfg.get("max_offset_deg", 35.0))
+    held = frames[-2:]
+    offset_mm = _mm(frames[-1], "contacts", "left_hand_drift_m")
+    offset_deg = last_c.get("left_hand_drift_deg")
+    pose_ok = all(
+        float(f.get("contacts", {}).get("left_hand_drift_m", 0.0)) * 1000.0 <= max_off_mm
+        and float(f.get("contacts", {}).get("left_hand_drift_deg", 0.0)) <= max_off_deg
+        for f in held
+    )
     return {
         "metric": metric,
         "reference_seated_mm": round(ref_mm, 1),
@@ -212,7 +357,12 @@ def _support_grip_check(telemetry: dict[str, Any], rubric: dict[str, Any]) -> di
         "start_mm": round(start_mm, 1),
         "end_mm": round(end_mm, 1),
         "end_minus_reference_mm": round(end_mm - ref_mm, 1),
-        "seated": end_mm <= max_mm,
+        "end_offset_mm": None if offset_mm is None else round(offset_mm, 1),
+        "end_offset_deg": None if offset_deg is None else round(float(offset_deg), 1),
+        "max_offset_mm": round(max_off_mm, 1),
+        "max_offset_deg": round(max_off_deg, 1),
+        "pose_ok": pose_ok,
+        "seated": end_mm <= max_mm and pose_ok,
         "moved_away": end_mm > start_mm + 10.0,
     }
 
@@ -222,6 +372,28 @@ DEFAULT_COLLISION_SEVERITY: dict[str, float] = {
     "minor_max_polys": 30,
     "severe_max_polys": 80,
     "severe_sustained_frame_ratio": 0.30,
+    # Overlap depth between convex hand/weapon parts, on frames and swept between them. Catches
+    # parts embedded without crossing polygons and hands tunnelling through the gun in one frame.
+    "graze_max_depth_mm": 10.0,
+    "severe_depth_mm": 20.0,
+}
+
+# Physical-cause limits. Calibrated on the rig: the idle support hand hovers 18.8 mm from the
+# magazine and 15.0 mm from the slide, a real grasp reads 0-9 mm, and the 6 pilot runs peak at a
+# 53 mm hand step per frame, 0 mm firing-hand drift and 0 mm magazine slip.
+DEFAULT_CONTACT_INTEGRITY: dict[str, float] = {
+    "max_grasp_gap_mm": 12.0,
+    "max_mag_slip_mm": 10.0,
+    "min_rack_follow_ratio": 0.5,
+    "max_firing_hand_drift_mm": 25.0,
+    "max_firing_hand_drift_deg": 30.0,
+    "max_support_hand_drift_mm": 40.0,
+    "max_support_hand_drift_deg": 35.0,
+    "max_recoil_lag_ratio": 0.5,
+    "teleport_step_mm": 40.0,
+    "max_hand_step_mm": 120.0,
+    "sustained_ratio": 0.5,
+    "max_wrist_twist_deg": 120.0,
 }
 
 DEFAULT_IDLE_RETURN: dict[str, float] = {
@@ -239,11 +411,14 @@ DEFAULT_TIER_EXPECTATIONS: dict[str, dict[str, float]] = {
         "max_grip_retreat_mm": 10.0,
         "max_unwanted_slide_mm": 10.0,
         "max_unwanted_mag_mm": 10.0,
+        "index_max_curl_deg": 30.0,
+        "max_final_step_mm": 8.0,
     },
     "tier2_fire_and_recoil": {
         "trigger_min_deg": 12.0,
         "slide_min_mm": 30.0,
         "recoil_min_deg": 4.0,
+        "recoil_max_deg": 25.0,
         "max_unwanted_mag_mm": 20.0,
     },
     "tier3_empty_reload": {
@@ -259,8 +434,8 @@ def _collision_check(telemetry: dict[str, Any], rubric: dict[str, Any] | None = 
     """Grade BVH clipping by size and duration.
 
     band 2 = no colliding polygons, band 1 = local graze (max <= minor_max_polys, any duration),
-    band 0 = bigger overlap. ``severe`` marks a hand passing through the weapon body: a peak of
-    severe_max_polys or more, or frames above minor_max_polys covering more than
+    band 0 = bigger overlap, or a part sunk deeper than graze_max_depth_mm. ``severe`` marks a hand passing through the weapon body: a peak of
+    severe_max_polys or more, a depth of severe_depth_mm or more, or frames above minor_max_polys covering more than
     severe_sustained_frame_ratio of the evaluated frames.
     """
     cfg = dict(DEFAULT_COLLISION_SEVERITY)
@@ -280,7 +455,17 @@ def _collision_check(telemetry: dict[str, Any], rubric: dict[str, Any] | None = 
     heavy_frames = sum(1 for n in per_frame if n > minor)
     heavy_ratio = heavy_frames / evaluated if evaluated else 0.0
 
+    graze_mm = float(cfg["graze_max_depth_mm"])
+    severe_mm = float(cfg["severe_depth_mm"])
+    rows = telemetry.get("frames", [])
+    depth_mm = max((_mm(r, "collisions", "hand_weapon_depth_m") or 0.0 for r in rows), default=0.0)
+    sweep_mm = max((_mm(r, "collisions", "sweep_depth_m") or 0.0 for r in rows), default=0.0)
+    deepest_mm = max(depth_mm, sweep_mm)
+
     severe_reasons: list[str] = []
+    if deepest_mm >= severe_mm:
+        how = "between frames" if sweep_mm > depth_mm else "on a frame"
+        severe_reasons.append(f"{deepest_mm:.0f} mm deep {how} >= {severe_mm:.0f} mm")
     if max_polys >= severe_peak:
         severe_reasons.append(f"peak {max_polys} polys >= {severe_peak}")
     if heavy_ratio > sustained_ratio:
@@ -288,12 +473,12 @@ def _collision_check(telemetry: dict[str, Any], rubric: dict[str, Any] | None = 
             f"{heavy_frames}/{evaluated} frames ({heavy_ratio:.0%}) above {minor} polys > {sustained_ratio:.0%}"
         )
 
-    if max_polys == 0:
-        band = 2
-    elif max_polys <= minor:
+    if max_polys > minor or deepest_mm > graze_mm:
+        band = 0
+    elif max_polys > 0 or depth_mm > 1.0:
         band = 1
     else:
-        band = 0
+        band = 2
     return {
         "max_col_polys": max_polys,
         "collision_frames": collision_frames,
@@ -303,6 +488,10 @@ def _collision_check(telemetry: dict[str, Any], rubric: dict[str, Any] | None = 
         "minor_max_polys": minor,
         "severe_max_polys": severe_peak,
         "severe_sustained_frame_ratio": sustained_ratio,
+        "max_depth_mm": round(depth_mm, 1),
+        "max_sweep_depth_mm": round(sweep_mm, 1),
+        "graze_max_depth_mm": graze_mm,
+        "severe_depth_mm": severe_mm,
         "band": band,
         "severe": bool(severe_reasons),
         "severe_reasons": severe_reasons,
@@ -390,6 +579,8 @@ def _build_prompts(
         "the final distance `end_mm` <= `max_final_mm` (`seated=true`). If `seated=false` (the hand stops short, "
         "e.g. still below/in front of the grip), score `mechanics` <= 1 and `contacts` <= 1 even with 0 collisions. "
         "If `moved_away=true` (the hand drops away from the grip), penalize `mechanics` and `contacts` strictly (0-1).\n"
+        "   - floating_weapon / support_hand_off / recoil_not_tracked / hand_teleport flags in the same list are measured "
+        "too: the pistol hangs in the air, a hand leaves it, or a hand jumps between poses.\n"
         "   - If 1 deterministic flag fires, cap `contacts <= 1`; if >= 2 flags fire, cap `contacts = 0`.\n"
         "3. collisions (0-2): Combine red X-Ray highlights and `collision_check` telemetry:\n"
         "   - 2: 0 colliding polygons in every frame.\n"
@@ -426,7 +617,7 @@ def _reconcile_live_evaluation(
 ) -> JudgeEvaluation:
     """Deterministically ground live VLM scores against full-frame telemetry ceilings."""
     det_prefixes = {f.split(":", 1)[0] for f in det_flags}
-    known_prefixes = ("telekinetic_trigger", "telekinetic_magazine", "telekinetic_slide_rack")
+    known_prefixes = KNOWN_FLAG_PREFIXES
 
     kept_flags: list[str] = list(det_flags)
     for flag in ev.telekinesis_flags:
@@ -518,6 +709,23 @@ def _reconcile_live_evaluation(
     )
 
 
+def _grip_miss_text(grip_check: dict[str, Any]) -> str:
+    if grip_check["end_mm"] > grip_check["max_final_mm"]:
+        return (
+            f"support hand stops short of the grip "
+            f"(LH->Grip end {grip_check['end_mm']:.1f}mm > {grip_check['max_final_mm']:.1f}mm)"
+        )
+    if (grip_check.get("end_offset_mm") or 0.0) <= grip_check["max_offset_mm"] and (
+        grip_check.get("end_offset_deg") or 0.0
+    ) <= grip_check["max_offset_deg"]:
+        return "support hand only snaps into the grip on the last frame instead of holding it"
+    return (
+        f"support hand is near the grip but not in the two-handed pose "
+        f"(off by {grip_check['end_offset_mm']:.1f}mm / {grip_check['end_offset_deg']:.0f}deg, "
+        f"limit {grip_check['max_offset_mm']:.0f}mm / {grip_check['max_offset_deg']:.0f}deg)"
+    )
+
+
 def _score_geometry(
     telemetry: dict[str, Any],
     rubric: dict[str, Any],
@@ -527,6 +735,10 @@ def _score_geometry(
 ) -> JudgeEvaluation:
     if collision_check is None:
         collision_check = _collision_check(telemetry, rubric)
+    # Severity is only meaningful for flags the caller actually passed in.
+    active = {f.split(":", 1)[0] for f in det_flags}
+    severe_kinds = [k for k in _contact_integrity(telemetry, rubric)["severe"] if k in active]
+    integrity = _integrity_cfg(rubric)
     summary = telemetry.get("summary", {})
     frames = telemetry.get("frames", [])
     task_type = rubric.get("task_type", "general")
@@ -543,6 +755,8 @@ def _score_geometry(
 
     slide_mm = float(summary.get("max_slide_travel_m", 0.0)) * 1000.0
     mag_mm = float(summary.get("max_mag_extract_m", 0.0)) * 1000.0
+    # Unwanted magazine motion counts in every direction, not only down the magwell axis.
+    mag_any_mm = max([abs(mag_mm), *(_mag_disp_mm(f) for f in frames if "mechanics" in f)])
     trig_deg = float(summary.get("max_trigger_pull_deg", 0.0))
     mag_off_mm = float(summary.get("max_mag_off_axis_m", 0.0)) * 1000.0
     ret_pos = float(summary.get("idle_return_max_pos_err_m", 0.0))
@@ -592,15 +806,17 @@ def _score_geometry(
         else:
             mechanics, m_reason = 0, f"Trigger discipline failed (trig={trig_deg:.1f}deg, end Idx->Trig={end_idx_mm:.1f}mm)."
         if mechanics == 2 and grip_check and not grip_check["seated"]:
-            mechanics, m_reason = 1, (
-                f"Trigger discipline held, but support hand stops short of the grip "
-                f"(LH->Grip end {grip_check['end_mm']:.1f}mm > {grip_check['max_final_mm']:.1f}mm)."
-            )
+            mechanics, m_reason = 1, f"Trigger discipline held, but {_grip_miss_text(grip_check)}."
+        curl = last_f.get("mechanics", {}).get("index_curl_deg")
+        curl_max = float(exp.get("index_max_curl_deg", 30.0))
+        if curl is not None and float(curl) > curl_max:
+            mechanics = min(mechanics, 1)
+            m_reason = f"{m_reason} Index finger is not straight at the end (curl {float(curl):.0f}deg > {curl_max:.0f}deg)."
         unwanted: list[str] = []
         if slide_mm > unwanted_slide_mm:
             unwanted.append(f"slide={slide_mm:.1f}mm>{unwanted_slide_mm:.0f}mm")
-        if abs(mag_mm) > unwanted_mag_mm:
-            unwanted.append(f"mag={mag_mm:.1f}mm>{unwanted_mag_mm:.0f}mm")
+        if mag_any_mm > unwanted_mag_mm:
+            unwanted.append(f"mag={mag_any_mm:.1f}mm>{unwanted_mag_mm:.0f}mm")
         if unwanted:
             cap = 0 if len(unwanted) >= 2 else 1
             if mechanics > cap:
@@ -621,7 +837,7 @@ def _score_geometry(
             pos_recoil_deg = float(summary.get("max_abs_recoil_pitch_deg", 0.0))
 
         ok_slide = slide_mm >= slide_min
-        ok_trig = trig_deg >= trig_min
+        ok_trig = trig_deg >= trig_min and "telekinetic_trigger" not in severe_kinds
         ok_recoil = pos_recoil_deg >= recoil_min
         hits = sum((ok_slide, ok_trig, ok_recoil))
         mechanics = 2 if hits == 3 else (1 if hits >= 1 else 0)
@@ -630,31 +846,42 @@ def _score_geometry(
         if mech_frames and ok_trig and ok_slide:
             t_trig_start = next((int(f["frame"]) for f in mech_frames if float(f["mechanics"].get("trigger_pull_deg", 0.0)) >= 5.0), None)
             t_slide_start = next((int(f["frame"]) for f in mech_frames if float(f["mechanics"].get("slide_travel_m", 0.0)) >= 0.015), None)
-            t_trig_peak = int(max(mech_frames, key=lambda f: float(f["mechanics"].get("trigger_pull_deg", 0.0)))["frame"])
+            # First frame past the break, not the peak: overtravel after the shot is legitimate.
+            t_trig_break = next((int(f["frame"]) for f in mech_frames if float(f["mechanics"].get("trigger_pull_deg", 0.0)) >= trig_min), None)
+            t_recoil_start = next((int(f["frame"]) for f in mech_frames if float(f["mechanics"].get("recoil_pitch_deg", 0.0)) >= recoil_min), None)
             t_slide_peak = int(max(mech_frames, key=lambda f: float(f["mechanics"].get("slide_travel_m", 0.0)))["frame"])
             order_ok = (
                 t_trig_start is not None
                 and t_slide_start is not None
                 and t_trig_start <= t_slide_start
-                and t_trig_peak <= t_slide_peak
+                and t_trig_break is not None
+                and t_trig_break <= t_slide_peak
+                and (t_recoil_start is None or t_trig_start <= t_recoil_start)
             )
             if not order_ok:
                 mechanics = min(mechanics, 1)
                 m_reason = (
                     f"{m_reason} Out-of-order phase timing "
-                    f"(trig F{t_trig_start}->F{t_trig_peak} vs slide F{t_slide_start}->F{t_slide_peak})."
+                    f"(trig F{t_trig_start}->F{t_trig_break} vs slide F{t_slide_start}->F{t_slide_peak}, recoil F{t_recoil_start})."
                 )
-        if abs(mag_mm) > unwanted_mag_mm:
+        recoil_max = float(exp.get("recoil_max_deg", 25.0))
+        tilt_deg = max((float(f["mechanics"].get("weapon_tilt_deg", 0.0)) for f in mech_frames), default=0.0)
+        tilt_deg = max(tilt_deg, pos_recoil_deg)
+        if tilt_deg > recoil_max:
             mechanics = min(mechanics, 1)
-            m_reason = f"{m_reason} Cross-tier unwanted mag motion ({mag_mm:.1f}mm>{unwanted_mag_mm:.0f}mm)."
+            m_reason = f"{m_reason} Uncontrolled recoil (weapon tilts {tilt_deg:.0f}deg > {recoil_max:.0f}deg)."
+        if mag_any_mm > unwanted_mag_mm:
+            mechanics = min(mechanics, 1)
+            m_reason = f"{m_reason} Cross-tier unwanted mag motion ({mag_any_mm:.1f}mm>{unwanted_mag_mm:.0f}mm)."
     elif task_type == "empty_reload":
         mag_min = float(exp.get("mag_min_mm", 90.0))
         mag_off_max = float(exp.get("mag_off_axis_max_mm", 20.0))
         slide_min = float(exp.get("slide_min_mm", 30.0))
         unwanted_trig_deg = float(exp.get("max_unwanted_trigger_deg", 5.0))
 
-        ok_mag = mag_mm >= mag_min and mag_off_mm <= mag_off_max
-        ok_slide = slide_mm >= slide_min
+        # A part that moves on its own is not a reload step the hand performed.
+        ok_mag = mag_mm >= mag_min and mag_off_mm <= mag_off_max and "telekinetic_magazine" not in severe_kinds
+        ok_slide = slide_mm >= slide_min and "telekinetic_slide_rack" not in severe_kinds
         mechanics = 2 if (ok_mag and ok_slide) else (1 if (ok_mag or ok_slide) else 0)
         m_reason = f"Reload check: mag={mag_mm:.1f}mm (off={mag_off_mm:.1f}mm), slide={slide_mm:.1f}mm."
 
@@ -663,7 +890,7 @@ def _score_geometry(
             t_mag_in = next(
                 (
                     int(f["frame"]) for f in mech_frames
-                    if int(f["frame"]) > t_mag_out and abs(float(f["mechanics"].get("mag_axis_disp_m", 0.0))) <= 0.015
+                    if int(f["frame"]) > t_mag_out and _mag_disp_mm(f) <= 15.0
                 ),
                 None,
             )
@@ -671,7 +898,10 @@ def _score_geometry(
                 (int(f["frame"]) for f in mech_frames if float(f["mechanics"].get("slide_travel_m", 0.0)) >= 0.020),
                 None,
             )
-            order_ok = t_mag_in is not None and t_slide_first is not None and t_mag_out < t_mag_in < t_slide_first
+            stays_in = t_slide_first is not None and all(
+                _mag_disp_mm(f) <= 15.0 for f in mech_frames if int(f["frame"]) >= t_slide_first
+            )
+            order_ok = t_mag_in is not None and t_slide_first is not None and t_mag_out < t_mag_in < t_slide_first and stays_in
             if not order_ok:
                 mechanics = min(mechanics, 1)
                 m_reason = (
@@ -686,12 +916,29 @@ def _score_geometry(
         mechanics = 2 if has_action else 0
         m_reason = f"General check: slide={slide_mm:.1f}mm, mag={mag_mm:.1f}mm, trig={trig_deg:.1f}deg."
 
+    if task_type in ("fire_and_recoil", "empty_reload") and mech_frames and mechanics > 1:
+        end_m = mech_frames[-1]["mechanics"]
+        left_open = []
+        if float(end_m.get("slide_travel_m", 0.0)) > 0.005:
+            left_open.append("slide not back in battery")
+        if float(end_m.get("trigger_pull_deg", 0.0)) > 5.0:
+            left_open.append("trigger not released")
+        if _mag_disp_mm(mech_frames[-1]) > 15.0:
+            left_open.append("magazine not seated")
+        if left_open:
+            mechanics, m_reason = 1, f"{m_reason} Cycle not finished on the last frame ({', '.join(left_open)})."
+
     if not det_flags:
         contacts, c_reason = 2, "No telekinetic motion flags detected against telemetry thresholds."
     elif len(det_flags) == 1:
         contacts, c_reason = 1, f"Penalized for telekinetic contact mismatch: {det_flags[0]}"
     else:
         contacts, c_reason = 0, f"Multiple telekinetic contact mismatches: {'; '.join(det_flags)}"
+    if severe_kinds:
+        contacts = 0
+        c_reason = f"Capped to 0: {', '.join(severe_kinds)} lasts through most of the motion. {c_reason}"
+        if mechanics > 1:
+            mechanics, m_reason = 1, f"{m_reason} Capped to 1: {', '.join(severe_kinds)}."
     if task_type == "trigger_discipline" and frames:
         first_c = frames[0].get("contacts", {})
         last_c = frames[-1].get("contacts", {})
@@ -707,16 +954,14 @@ def _score_geometry(
                     f"(LH->Grip {sg_mm:.1f}->{eg_mm:.1f}mm)."
                 )
     if grip_check and not grip_check["seated"] and contacts > 1:
-        contacts, c_reason = 1, (
-            f"{c_reason} Support hand never reaches the grip "
-            f"(end {grip_check['end_mm']:.1f}mm > {grip_check['max_final_mm']:.1f}mm)."
-        )
+        contacts, c_reason = 1, f"{c_reason} But the {_grip_miss_text(grip_check)}."
 
     max_polys = collision_check["max_col_polys"]
     col_frames = collision_check["collision_frames"]
     minor = collision_check["minor_max_polys"]
     severe = collision_check["severe"]
     collisions = collision_check["band"]
+    depth_note = f"deepest overlap {max(collision_check['max_depth_mm'], collision_check['max_sweep_depth_mm']):.0f} mm"
     if collisions == 2:
         col_reason = "Zero BVH collisions across all evaluated frames."
     elif collisions == 1:
@@ -728,11 +973,19 @@ def _score_geometry(
             f"Severe penetration: {max_polys} max polys over {col_frames} frame(s) "
             f"({'; '.join(collision_check['severe_reasons'])})."
         )
+    elif max_polys <= minor:
+        col_reason = f"Hand sinks into the weapon beyond a local graze: {depth_note} (limit {collision_check['graze_max_depth_mm']:.0f} mm)."
     else:
         col_reason = f"Clipping beyond a local graze: {max_polys} max polys (> {minor}) over {col_frames} frame(s)."
 
     jv = int(summary.get("frames_with_joint_violations", 0))
     wo = int(summary.get("frames_with_wrist_overbend", 0))
+    twist_max = integrity["max_wrist_twist_deg"]
+    wo += sum(
+        1 for f in frames
+        if not f.get("anatomy", {}).get("wrist_overbent")
+        and max((float(v) for v in (f.get("anatomy", {}).get("wrist_twist_deg") or {}).values()), default=0.0) > twist_max
+    )
     if jv == 0 and wo == 0:
         anatomy, a_reason = 2, "All finger limits respected and wrists stayed below 85 deg overbend threshold."
     elif jv <= 2 and wo <= 2:
@@ -757,9 +1010,15 @@ def _score_geometry(
     else:
         readability, r_reason = 0, f"Poor idle return (pos_err={ret_pos_mm:.1f}mm, rot_err={ret_rot:.2f}deg)."
 
-    if max_polys > minor and not severe and readability > 1:
+    final_step_mm = max((_mm(last_f, "motion", f"{s}_hand_step_m") or 0.0 for s in ("left", "right")), default=0.0)
+    if task_type == "trigger_discipline" and final_step_mm > float(exp.get("max_final_step_mm", 8.0)) and readability > 1:
+        readability, r_reason = 1, f"Grip never settles: a hand still moves {final_step_mm:.0f} mm into the last frame."
+    if collision_check["band"] == 0 and not severe and readability > 1:
         readability = 1
-        r_reason = f"Reduced readability: visible clipping hides part of the silhouette ({max_polys} max polys > {minor})."
+        r_reason = f"Reduced readability: visible clipping hides part of the silhouette ({max_polys} max polys, {depth_note})."
+    broken_view = [k for k in ("floating_weapon", "hand_teleport") if k in active]
+    if broken_view and readability > 1:
+        readability, r_reason = 1, f"Reduced readability: {', '.join(broken_view)} is plainly visible to the player."
 
     if severe:
         # A hand passing through the weapon reads as distance ~0 to the contact checks, so the
@@ -1192,6 +1451,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     judge_report = {
         "schema": "fps_animbench_judge_report_v1",
+        "grader_revision": GRADER_REVISION,
         "mode": mode,
         "provider": provider,
         "model": model,
@@ -1203,6 +1463,7 @@ def main(argv: list[str] | None = None) -> int:
         "deterministic_telekinesis_flags": det_flags,
         "support_grip_check": grip_check,
         "collision_check": collision_check,
+        "contact_integrity": _contact_integrity(telemetry, rubric),
         "model_attempts": model_attempts,
         "judge_chain": judge_chain,
         # True = scored by one pre-declared grader/model with no fallback (leaderboard-eligible).

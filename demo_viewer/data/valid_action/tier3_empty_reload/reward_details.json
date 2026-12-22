@@ -1,20 +1,25 @@
 {
-  "reward": 0.7,
-  "total_score": 7,
+  "reward": 0.1,
+  "total_score": 1,
   "stage": "vlm_judge",
   "mode": "deterministic",
   "provider": "geometry",
   "model": "geometry-grader-v1",
   "telekinesis_flags": [
     "telekinetic_trigger: 4 frame(s) trig_deg > 5 while idx_to_trig_mm > 25 (e.g. F2: trig_deg=5.7, idx_to_trig_mm=42.2)",
-    "telekinetic_magazine: 2 frame(s) |mag_mm| > 20 while lh_to_mag_mm > 45 (e.g. F9: mag_mm=94.8, lh_to_mag_mm=52.6)",
-    "telekinetic_slide_rack: 3 frame(s) slide_mm > 20 without firing trigger while lh_to_slide_mm > 65 (e.g. F3: slide_mm=31.1, lh_to_slide_mm=93.9)"
+    "telekinetic_magazine: 2 frame(s) mag_mm > 20 while the left hand is off it (> 12 mm) or not moving with it (e.g. F9: mag_mm=94.8, lh_to_mag_mm=52.6)",
+    "telekinetic_slide_rack: 2 frame(s) slide_mm > 20 without firing trigger while the left hand is off the serrations or not pulling (e.g. F3: slide_mm=31.1, hand_follow_pct=0)",
+    "hand_teleport: 2 frame(s) a hand jumps instead of moving (e.g. F8: step_mm=120.9, left hand)"
   ],
-  "overall_summary": "[geometry-grader-v1] Total 7/10 (telekinesis_flags=3, max_col_polys=0).",
+  "overall_summary": "[geometry-grader-v1] Total 1/10 (telekinesis_flags=4, max_col_polys=0).",
   "telemetry_summary": {
     "frames_with_collisions": 0,
     "max_colliding_polygons": 0,
     "max_hand_weapon_overlap_pairs": 0,
+    "max_hand_weapon_depth_m": 0.0,
+    "max_sweep_depth_m": 0.0,
+    "max_right_hand_drift_m": 0.00019,
+    "max_hand_step_m": 0.12088,
     "worst_collision_frame": null,
     "frames_with_joint_violations": 0,
     "frames_with_wrist_overbend": 0,

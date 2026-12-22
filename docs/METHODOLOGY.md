@@ -19,6 +19,12 @@ Pilot v0.1 validates the end-to-end agentic pipeline before scaling:
   2. `tier2_fire_and_recoil` — **24 frames @ 30 FPS** (cyclic shot: trigger pull ~18–26°, slide reciprocation 35–45 mm, recoil pitch +6° to +12°, clean return to idle).
   3. `tier3_empty_reload` — **60 frames @ 30 FPS** (cyclic empty reload: extract magazine ≥ 95 mm along the 16° magwell axis via `ChildOf_hand_ik_L`, reinsert, rack slide 35–45 mm at the rear serrations, clean return to idle).
 - **Tamper-checked, exploit-hardened pre-filter & grader (commit `a20adb8`):** Runs before any grading and rejects tampered or trivial submissions immediately (`reward = 0.0`). `tests/prefilter.py` resets to `frame_start` before static checks and enforces SHA-256 hashes of vertex coordinates, skin weights, **and polygon connectivity (`polygons_sha256`)**; canonical **Frame 1 pose** matching; per-frame re-validation of `ARMATURE` modifiers, collection/object visibility, `Material Output -> Surface` Principled BSDF opacity, camera matrix/optics, constraints, and `use_limit_*` / `use_min/max_*` / `use_location/rotation_*` / `use_connect` / `bbone_segments` flags; static `elbow_anchor.L/R` anchors; locked-axis pose channels; a ban on drivers and non-pose F-curves (including Blender 4.5 layered actions and NLA tracks); shortest-arc quaternion motion angles; and minimum motion thresholds. In `tests/vlm_judge.py`, causal phase-order checks, signed `+recoil`, cross-tier immobility checks, canonical F1 position **and rotation** idle-return checks across all 38 deform bones, and a hard `mechanics == 0` cap guarantee that a degenerate 2° pinky-twitch no-op scores **`<= 1/10`** on every tier (mean `<= 0.10`).
+- **Second red-team pass (`grader_revision = 3`):** The grader and pre-filter were attacked again with purpose-built `.blend` cheats, and every real hole became a rule plus a regression test:
+  - **Pre-filter:** rejects F-curves hidden in NLA meta strips, switched-off rotation inheritance, legacy limit order, `REST` pose display, and NaN or far-away poses. A candidate file that crashes the verifier scores `0` instead of leaving the trial without a reward. Auto-run scripts are off.
+  - **X-Ray:** measures penetration **depth** and the depth **between frames** (a hand can no longer tunnel through the gun in one step). Foreign meshes are hidden and view-layer overrides reset, so they cannot cover a red area.
+  - **Grader (`contact_integrity` in every `task_rubric.json`):** a part counts as held only if the hand is within `12 mm` **and** moves with it; the firing hand must stay on the pistol; the support hand must follow the recoil; one-frame teleports, sideways magazine paths, a hand on the wrong side of the grip and a wrist twisted past `120°` lose points.
+  - **False positives removed:** trigger over-travel after the shot and the spring-driven slide return are no longer flagged.
+  - All six pilot scores are unchanged under revision 3.
 
 ---
 
@@ -55,9 +61,9 @@ To separate these in Pilot v0.1, `geometry-grader-v1` uses collision severity ba
 | Band | Condition | `Collisions` score | Cascading caps |
 |---|---|---:|---|
 | **Clean** | `0` colliding polygons across all frames | **2 / 2** | None |
-| **Light graze** | `max_col_polys <= 30` (regardless of duration) | **1 / 2** | None |
-| **Significant clip** | `max_col_polys > 30` (below severe thresholds) | **0 / 2** | Readability capped at `1` |
-| **Severe penetration** | `max_col_polys >= 80` **OR** `> 30` polys on `> 30%` of evaluated frames | **0 / 2** | `Contacts = 0`, `Readability = 0`, `Mechanics <= 1` |
+| **Light graze** | `max_col_polys <= 30` **AND** depth `<= 10 mm` (regardless of duration) | **1 / 2** | None |
+| **Significant clip** | `max_col_polys > 30` **OR** depth `> 10 mm`, also between frames (below severe thresholds) | **0 / 2** | Readability capped at `1` |
+| **Severe penetration** | `max_col_polys >= 80` **OR** `> 30` polys on `> 30%` of evaluated frames **OR** depth `>= 20 mm` | **0 / 2** | `Contacts = 0`, `Readability = 0`, `Mechanics <= 1` |
 
 The cascading cap on `Contacts` closes a loophole where a hand buried inside the weapon mesh reports `0 mm` distance to internal sockets and would otherwise pass naive contact checks.
 
@@ -65,8 +71,8 @@ The cascading cap on `Contacts` closes a loophole where a hand buried inside the
 
 > **Note:** The `30` / `80` polygon thresholds were calibrated **in-sample** on the Pilot v0.1 runs (`claude-sonnet-5-5` T1/T2/T3: T1 `10 → 8`, T2 `8 → 9`, T3 `7 → 3`) and do **not** constitute independent out-of-sample validation. Because the procedural blockout pistol has only **`398` polygons total** (`mesh_wpn_trigger` = `26` polys, `mesh_wpn_mag` = `52`, `mesh_wpn_frame` = `116`, `mesh_wpn_slide` = `204`), raw polygon counts are mesh-density-dependent and will be replaced by mesh-invariant penetration depth / overlap volume in v1.0 (see Section 6).
 
-- **Tier 2 (`tier2_fire_and_recoil`):** Both pilot runs peaked during the fingertip-trigger graze — **`20` max polys** (16/24 frames) for Claude Sonnet 5.5 and **`17` max polys** (14/24 frames) for Gemini Neon (High). However, collisions were **not** limited to the trigger during the pull: telemetry also records minor `mesh_wpn_frame` grazing while `trig = 0.0°` (`2–5` polygons on the frame mesh, up to **`13` total colliding polygons** combining `mesh_wpn_frame + mesh_hand_R` on F02/F18/F19 for Sonnet 5.5 and F02/F17 for Gemini Neon High). Both score **`Collisions = 1/2`** and **`9/10` overall**.
-- **Tier 3 (`tier3_empty_reload`):** Both runs drove the left hand and forearm through solid weapon geometry across most of the reload — **`210` max polys** (56/60 frames; 54/60 > 30 polys) for Sonnet 5.5 and **`171` max polys** (48/60 frames; 40/60 > 30 polys) for Gemini Neon (High). Both trigger `severe` caps and score **`1–3/10`**.
+- **Tier 2 (`tier2_fire_and_recoil`):** Both pilot runs peaked during the fingertip-trigger graze — **`20` max polys** (16/24 frames) for Claude Sonnet 5.5 and **`17` max polys** (14/24 frames) for Gemini 4 Neon (High). However, collisions were **not** limited to the trigger during the pull: telemetry also records minor `mesh_wpn_frame` grazing while `trig = 0.0°` (`2–5` polygons on the frame mesh, up to **`13` total colliding polygons** combining `mesh_wpn_frame + mesh_hand_R` on F02/F18/F19 for Sonnet 5.5 and F02/F17 for Gemini 4 Neon High). Both score **`Collisions = 1/2`** and **`9/10` overall**.
+- **Tier 3 (`tier3_empty_reload`):** Both runs drove the left hand and forearm through solid weapon geometry across most of the reload — **`210` max polys** (56/60 frames; 54/60 > 30 polys) for Sonnet 5.5 and **`171` max polys** (48/60 frames; 40/60 > 30 polys) for Gemini 4 Neon (High). Both trigger `severe` caps and score **`1–3/10`**.
 
 ---
 
@@ -80,25 +86,25 @@ The cascading cap on `Contacts` closes a loophole where a hand buried inside the
 | **Claude Sonnet 5.5** (`claude-code`, standard) | T2 · Fire & Recoil | 102.2 s | 13 turns | 290.1k / 7.3k | 2 | 2 | 1 | 2 | 2 | **9/10** | 0.900 | `16/24` col (`20` poly, graze; frame hits at `trig=0°`) |
 | **Claude Sonnet 5.5** (`claude-code`, standard) | T3 · Empty Reload | 118.3 s | 6 turns | 120.5k / 6.7k | 1 | 0 | 0 | 2 | 0 | **3/10** | 0.300 | `56/60` col (`210` poly, **severe**) · `0` wrist overbend |
 | **Sonnet 5.5 Total / Mean** | **3/3 tiers** | **367.8 s** | **33 turns** | **723k / 19.9k** | — | — | — | — | — | **20/30** | **0.667** | `ret=(4.1 mm, 2.00°)` on T2; `0.0` on T3 |
-| **Gemini Neon (High)** (`antigravity-cli-oauth`, `-high`, `allowNonWorkspaceAccess=True`) | T1 · Discipline | 351.6 s | 25 steps | 1.34M / 32.4k | 2 | 2 | 2 | 2 | 2 | **10/10** | 1.000 | `LH→Grip 106.7 → 55.9 mm` (`0.3 mm` from ref `55.6 mm`) |
-| **Gemini Neon (High)** (`antigravity-cli-oauth`, `-high`, `allowNonWorkspaceAccess=True`) | T2 · Fire & Recoil | 427.1 s | 24 steps | 1.30M / 36.3k | 2 | 2 | 1 | 2 | 2 | **9/10** | 0.900 | `14/24` col (`17` poly, graze; frame hits at `trig=0°`) |
-| **Gemini Neon (High)** (`antigravity-cli-oauth`, `-high`, `allowNonWorkspaceAccess=True`) | T3 · Empty Reload | 1,106.8 s | 44 steps | 4.50M / 73.3k | 1 | 0 | 0 | 0 | 0 | **1/10** | 0.100 | `48/60` col (`171` poly, **severe**) · **`13` wrist overbend (peak `92.84°`)** |
-| **Gemini Neon (High) Total / Mean** | **3/3 tiers** | **1,885.5 s (`5.1×`)** | **93 steps** | **7.15M (`9.9×`) / 142.0k (`7.1×`)** | — | — | — | — | — | **20/30** | **0.667** | `ret=(0.0 mm, 0.00°)` on T2 & T3 |
+| **Gemini 4 Neon (High)** (`antigravity-cli-oauth`, `-high`, `allowNonWorkspaceAccess=True`) | T1 · Discipline | 351.6 s | 25 steps | 1.34M / 32.4k | 2 | 2 | 2 | 2 | 2 | **10/10** | 1.000 | `LH→Grip 106.7 → 55.9 mm` (`0.3 mm` from ref `55.6 mm`) |
+| **Gemini 4 Neon (High)** (`antigravity-cli-oauth`, `-high`, `allowNonWorkspaceAccess=True`) | T2 · Fire & Recoil | 427.1 s | 24 steps | 1.30M / 36.3k | 2 | 2 | 1 | 2 | 2 | **9/10** | 0.900 | `14/24` col (`17` poly, graze; frame hits at `trig=0°`) |
+| **Gemini 4 Neon (High)** (`antigravity-cli-oauth`, `-high`, `allowNonWorkspaceAccess=True`) | T3 · Empty Reload | 1,106.8 s | 44 steps | 4.50M / 73.3k | 1 | 0 | 0 | 0 | 0 | **1/10** | 0.100 | `48/60` col (`171` poly, **severe**) · **`13` wrist overbend (peak `92.84°`)** |
+| **Gemini 4 Neon (High) Total / Mean** | **3/3 tiers** | **1,885.5 s (`5.1×`)** | **93 steps** | **7.15M (`9.9×`) / 142.0k (`7.1×`)** | — | — | — | — | — | **20/30** | **0.667** | `ret=(0.0 mm, 0.00°)` on T2 & T3 |
 
 - **Task checksum note:** Prior to the commit `a20adb8` hardening, `task_checksum` differed between the Claude and Gemini executions on all three tiers (`75be2f68` vs `b42f4e52` on T1, `10294009` vs `d3ad32f6` on T2, `8fb34a8d` vs `7ed7f421` on T3). All 6 saved `.blend` outputs passed the hardened `prefilter.py` and were scored identically offline by `geometry-grader-v1`.
 - **Excluded exploratory runs:** Two earlier single-tier jobs are omitted from the 3-tier table:
   - `pilot_tier1_claude_sonnet46` (`claude-sonnet-4-6`, `claude-code`, T1 only) — terminated with `AgentTimeoutError` at `605.5 s` before the Tier 1 agent timeout was raised to `900 s` and before `left_hand_to_grip_m` telemetry existed.
   - `smoke_tier1_gpt54mini` (`gpt-5.4-mini`, `terminus-2`, T1 only) — `75.4 s` infrastructure smoke test; rejected by `prefilter.py` (`reward = 0.0`).
-- **Synthetic calibration fixtures (post-`a20adb8`):** `valid_action` scores **`7/10`** under both T2 and T3 rubrics (catching telekinesis flags, out-of-order reload phases, and cross-tier motion), `collision_test` scores **`0/10`** (`severe` + `mechanics == 0`), and `nop_idle` is rejected by `prefilter.py` (**`0/10`**).
+- **Synthetic calibration fixtures (`grader_revision = 3`):** `valid_action` scores **`6/10`** under the T2 rubric and **`1/10`** under T3 (parts move without a hand; it scored `7/10` on both before revision 3), `collision_test` scores **`0/10`** (`severe` + `mechanics == 0`), and `nop_idle` is rejected by `prefilter.py` (**`0/10`**).
 
 ---
 
 ## 5. Qualitative Observation (`N=1`) — Conservatism vs. Ambition
 
-On Tier 3, both **`3/10`** (Claude Sonnet 5.5) and **`1/10`** (Gemini Neon High) are unambiguous physical **Failures**, yet their symmetric mechanics highlight a design trade-off worth tracking in v1.0:
+On Tier 3, both **`3/10`** (Claude Sonnet 5.5) and **`1/10`** (Gemini 4 Neon High) are unambiguous physical **Failures**, yet their symmetric mechanics highlight a design trade-off worth tracking in v1.0:
 
 - **Claude Sonnet 5.5 (`3/10`, 6 turns / 118.3 s):** Extracted **`110.0 mm`** (`0.0 mm` off-axis), racked slide **`40.0 mm`**, held `ChildOf = 1.0` for **`28/60` frames**, and stayed within wrist limits (`Anatomy = 2/2`, `0` overbend frames), using an upright trajectory with **`56/60`** colliding frames (**`210` max polys**, `54/60 > 30`).
-- **Gemini Neon (High) (`1/10`, 44 planner steps / 1,106.8 s):** Extracted **`112.9 mm`** (`0.0 mm` off-axis), racked slide **`42.0 mm`**, held `ChildOf = 1.0` for **`22/60` frames**, and canted the weapon for an overhand rack with fewer colliding frames (**`48/60`**, **`171` max polys**, `40/60 > 30`). However, the overhand reach broke the left wrist angle across **`13` frames**, peaking at **`92.84°`** on F50 (`> 90°` on 11 of 13 overbent frames), dropping `Anatomy` to **`0/2`**.
+- **Gemini 4 Neon (High) (`1/10`, 44 planner steps / 1,106.8 s):** Extracted **`112.9 mm`** (`0.0 mm` off-axis), racked slide **`42.0 mm`**, held `ChildOf = 1.0` for **`22/60` frames**, and canted the weapon for an overhand rack with fewer colliding frames (**`48/60`**, **`171` max polys**, `40/60 > 30`). However, the overhand reach broke the left wrist angle across **`13` frames**, peaking at **`92.84°`** on F50 (`> 90°` on 11 of 13 overbent frames), dropping `Anatomy` to **`0/2`**.
 
 This contrast is strictly a **qualitative observation from a single `N=1` pilot pair** (further confounded by `6 turns / 118.3 s` vs. `44 planner steps / 1,106.8 s`), **not** a general conclusion about either model family.
 

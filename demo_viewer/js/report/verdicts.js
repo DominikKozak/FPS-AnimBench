@@ -33,17 +33,17 @@ const BONE_NAMES = {
 const PREFILTER_RULES = [
   {
     re: /Insufficient animation motion/i,
-    title: "Nothing was animated — the scene was submitted essentially unchanged",
+    title: "Nothing was animated: the scene was submitted essentially unchanged",
     short: "nothing was animated",
   },
   {
     re: /sha256 mismatch|vertex_count|polygon_count|shape keys|modifier/i,
-    title: "Mesh was edited instead of animated — automatic disqualification",
+    title: "The mesh was edited instead of animated",
     short: "mesh geometry was edited",
   },
   {
     re: /Bone set mismatch|head_rest|tail_rest|rest matrix|parent mismatch|use_deform|Armature/i,
-    title: "Rig was modified — bones or rest pose were altered",
+    title: "The rig was modified: bones or rest pose were altered",
     short: "the rig was modified",
   },
   {
@@ -53,8 +53,33 @@ const PREFILTER_RULES = [
   },
   {
     re: /frame range|Invalid frame range|Scene timing|frame_step/i,
-    title: "Timeline was altered — wrong frame range or frame rate",
+    title: "The timeline was altered: wrong frame range or frame rate",
     short: "timeline was altered",
+  },
+  {
+    re: /Unauthorized|driver/i,
+    title: "Something other than the rig was animated (camera, lights, visibility or a script)",
+    short: "off-limits data was animated",
+  },
+  {
+    re: /Non-finite|out-of-range pose/i,
+    title: "A bone is thrown out of the scene or has an invalid position",
+    short: "invalid bone positions",
+  },
+  {
+    re: /Starting pose|Frame 1/i,
+    title: "The starting pose was changed",
+    short: "the starting pose was changed",
+  },
+  {
+    re: /^Bone .*(inheritance|constraint|lock_|bbone|rotation_mode)|elbow/i,
+    title: "Rig limits were switched off or altered",
+    short: "rig limits were altered",
+  },
+  {
+    re: /^Camera|required camera/i,
+    title: "The camera was altered",
+    short: "the camera was altered",
   },
   {
     re: /tampering|scale or shear/i,
@@ -86,42 +111,83 @@ function parseKv(text) {
   return out;
 }
 
-function translateTelekinesis(flag) {
-  const head = /^(telekinetic_[a-z_]+):\s*(\d+)\s*frame/i.exec(flag);
-  const kind = head ? head[1] : "";
-  const frames = head ? Number(head[2]) : null;
-  const kv = parseKv(flag);
-  const frameNote = frames ? ` (${plural(frames, "frame")})` : "";
-  if (kind === "telekinetic_trigger") {
-    return {
-      severity: "fail",
-      title: `Trigger moves on its own — index finger is ${fmtDistanceMm(kv.idx_to_trig_mm)} away${frameNote}`,
-      short: "trigger moves on its own",
-      evidence: flag,
-    };
-  }
-  if (kind === "telekinetic_magazine") {
-    return {
-      severity: "fail",
-      title: `Floating magazine — left hand isn't holding it: ${fmtDistanceMm(kv.lh_to_mag_mm)} away while it moves ${fmtDistanceMm(kv.mag_mm)}${frameNote}`,
-      short: "floating magazine",
-      evidence: flag,
-    };
-  }
-  if (kind === "telekinetic_slide_rack") {
-    return {
-      severity: "fail",
-      title: `Slide racks itself — left hand is ${fmtDistanceMm(kv.lh_to_slide_mm)} from the serrations${frameNote}`,
-      short: "slide racks itself",
-      evidence: flag,
-    };
-  }
-  return {
-    severity: "fail",
-    title: "A weapon part moves without being touched",
-    short: "parts move without contact",
-    evidence: flag,
-  };
+// Every contact flag the grader can raise (tests/vlm_judge.py -> KNOWN_FLAG_PREFIXES).
+// `title` gets the numbers parsed from the flag; `hud` is the short live label in the 3D view.
+export const CONTACT_KINDS = {
+  telekinetic_trigger: {
+    hud: "Trigger moves on its own",
+    short: "trigger moves on its own",
+    title: (kv) => `Trigger moves on its own: the index finger is ${fmtDistanceMm(kv.idx_to_trig_mm)} away`,
+  },
+  telekinetic_magazine: {
+    hud: "Magazine not held",
+    short: "floating magazine",
+    title: (kv) =>
+      kv.slip_mm !== undefined
+        ? `Magazine slides through the hand: ${fmtDistanceMm(kv.slip_mm)} in one frame`
+        : `Floating magazine: it moves ${fmtDistanceMm(kv.mag_mm)} while no hand holds it`,
+  },
+  telekinetic_slide_rack: {
+    hud: "Slide moves on its own",
+    short: "slide racks itself",
+    title: (kv) =>
+      kv.hand_follow_pct !== undefined
+        ? "Slide racks itself: the left hand stays put instead of pulling it back"
+        : `Slide racks itself: the left hand is ${fmtDistanceMm(kv.lh_to_slide_mm)} from the rear of the slide`,
+  },
+  floating_weapon: {
+    hud: "Pistol hangs in the air",
+    short: "pistol hangs in the air",
+    title: (kv) => `Pistol hangs in the air: the firing hand is ${fmtDistanceMm(kv.rh_drift_mm)} off the grip`,
+  },
+  support_hand_off: {
+    hud: "Support hand off the grip",
+    short: "support hand lets go",
+    title: (kv) => `Support hand lets go while firing: ${fmtDistanceMm(kv.lh_drift_mm)} off the grip`,
+  },
+  recoil_not_tracked: {
+    hud: "Hands don't follow the recoil",
+    short: "hands ignore the recoil",
+    title: (kv) => `Hands don't follow the recoil: the pistol kicks ${fmtDeg(kv.weapon_deg)}, a hand stays ${fmtDeg(kv.hand_lag_deg)} behind`,
+  },
+  hand_teleport: {
+    hud: "Hand jumps",
+    short: "a hand teleports",
+    title: (kv) => `A hand teleports: it jumps ${fmtDistanceMm(kv.step_mm)} between two frames`,
+  },
+};
+
+function translateContactFlag(flag) {
+  const head = /^([a-z_]+):\s*(\d+)\s*frame/i.exec(flag);
+  const kind = CONTACT_KINDS[head?.[1]];
+  if (!kind) return { severity: "fail", title: "A weapon part moves without being touched", short: "parts move without contact", evidence: flag };
+  return { severity: "fail", title: `${kind.title(parseKv(flag))} (${plural(Number(head[2]), "frame")})`, short: kind.short, evidence: flag };
+}
+
+// Timing and form problems the grader states only in its rubric reasons.
+const REASON_RULES = [
+  {
+    re: /Out-of-order phase timing/,
+    title: () => "Wrong order: the slide or the recoil moves before the trigger is pulled",
+    short: "steps happen in the wrong order",
+  },
+  {
+    re: /Out-of-order reload/,
+    title: () => "Wrong order: the slide must be racked after the magazine is back in and stays in",
+    short: "steps happen in the wrong order",
+  },
+  { re: /Cycle not finished on the last frame \(([^)]+)\)/, title: (m) => `The cycle is not finished at the end: ${m[1]}`, short: "the cycle is not finished" },
+  { re: /Uncontrolled recoil \(weapon tilts (\d+)deg/, title: (m) => `Recoil is out of control: the pistol tips ${m[1]}°`, short: "recoil out of control" },
+  { re: /Index finger is not straight at the end \(curl (\d+)deg/, title: (m) => `Index finger ends curled by ${m[1]}° instead of straight along the frame`, short: "index finger not straight" },
+  { re: /Grip never settles: a hand still moves (\d+) mm/, title: (m) => `The grip never settles: a hand still moves ${m[1]} mm into the last frame`, short: "grip never settles" },
+];
+
+function reasonFindings(evalMap) {
+  const text = `${evalMap?.mechanics_reason || ""} ${evalMap?.readability_reason || ""}`;
+  return REASON_RULES.flatMap((rule) => {
+    const m = rule.re.exec(text);
+    return m ? [{ severity: "warn", title: rule.title(m), short: rule.short, evidence: m[0] }] : [];
+  });
 }
 
 function translatePrefilter(failure) {
@@ -157,18 +223,19 @@ function worstCollisionPair(telemetry, worstFrame) {
 
 // Bands mirror the geometry grader (tests/vlm_judge.py -> _collision_check) through
 // report_config.json -> verdict_rules.collision_severity.
-function collisionFinding(summary, telemetry, rules) {
+function collisionFinding(summary, telemetry, rules, check) {
   const polys = Number(summary.max_colliding_polygons ?? 0);
   const nFrames = Number(summary.frames_with_collisions ?? 0);
-  if (polys <= 0 && nFrames <= 0) return null;
+  const depthMm = Math.max(Number(check?.max_depth_mm ?? 0), Number(check?.max_sweep_depth_mm ?? 0));
+  if (check ? check.band === 2 : polys <= 0 && nFrames <= 0) return null;
   const cfg = rules?.collision_severity || {};
   const minor = Number(cfg.minor_max_polys ?? 30);
   const severePeak = Number(cfg.severe_max_polys ?? 80);
   const sustained = Number(cfg.severe_sustained_frame_ratio ?? 0.3);
   const frames = Array.isArray(telemetry?.frames) ? telemetry.frames : [];
   const heavy = frames.filter((f) => Number(f.collisions?.total_colliding_polygons ?? 0) > minor).length;
-  const severe = polys >= severePeak || (frames.length > 0 && heavy / frames.length > sustained);
-  const graze = polys <= minor;
+  const severe = check ? Boolean(check.severe) : polys >= severePeak || (frames.length > 0 && heavy / frames.length > sustained);
+  const graze = check ? check.band === 1 : polys <= minor;
 
   const { frame, a, b } = worstCollisionPair(telemetry, summary.worst_collision_frame);
   const isHand = (m) => m === "mesh_hand_L" || m === "mesh_hand_R";
@@ -177,12 +244,21 @@ function collisionFinding(summary, telemetry, rules) {
   const frameText = frame ? ` at frame ${frame}` : "";
   const evidence =
     `Peak ${polys} polygons · ${plural(nFrames, "frame")}${frame ? ` · worst at F${frame}` : ""}` +
+    (depthMm > 0 ? ` · deepest overlap ${depthMm.toFixed(1)} mm` : "") +
     (graze ? ` (≤ ${minor} graze band)` : severe ? ` (severe: ≥ ${severePeak} or > ${Math.round(sustained * 100)}% of frames > ${minor})` : "");
   if (graze) {
     return {
       severity: "warn",
-      title: `Light graze — at most ${polys} polygons touch${pairText} over ${plural(nFrames, "frame")}`,
+      title: `Light graze: at most ${polys} polygons touch${pairText} over ${plural(nFrames, "frame")}`,
       short: "light graze",
+      evidence,
+    };
+  }
+  if (!severe && polys <= minor) {
+    return {
+      severity: "fail",
+      title: `Hand sinks ${depthMm.toFixed(0)} mm into the weapon${pairText}`,
+      short: "hand sinks into the weapon",
       evidence,
     };
   }
@@ -190,8 +266,8 @@ function collisionFinding(summary, telemetry, rules) {
     return {
       severity: "fail",
       title: handHand
-        ? `Hands pass through each other — ${polys} polygons intersect over ${plural(nFrames, "frame")}`
-        : `Hand passes through the weapon — ${polys} polygons intersect over ${plural(nFrames, "frame")}${pairText}`,
+        ? `Hands pass through each other: ${polys} polygons intersect over ${plural(nFrames, "frame")}`
+        : `Hand passes through the weapon: ${polys} polygons intersect over ${plural(nFrames, "frame")}${pairText}`,
       short: handHand ? "hands pass through each other" : "hand passes through the weapon",
       evidence,
     };
@@ -199,8 +275,8 @@ function collisionFinding(summary, telemetry, rules) {
   return {
     severity: "fail",
     title: handHand
-      ? `Hands clip into each other — ${polys} polygons intersect${frameText}`
-      : `Hand clips into the weapon — ${polys} polygons intersect${frameText}${pairText}`,
+      ? `Hands clip into each other: ${polys} polygons intersect${frameText}`
+      : `Hand clips into the weapon: ${polys} polygons intersect${frameText}${pairText}`,
     short: handHand ? "hands clip into each other" : "hand clips into the weapon",
     evidence,
   };
@@ -238,13 +314,13 @@ function idleReturnFinding(summary, tierId, rules) {
   const severe = posVal > posWarn || rotVal > rotWarn;
   return {
     severity: severe ? "fail" : "warn",
-    title: `Doesn't return to the starting pose — ${who.toLowerCase()} ends ${fmtDistanceMm(posVal)} / ${fmtDeg(rotVal)} off`,
+    title: `Doesn't return to the starting pose: ${who.toLowerCase()} ends ${fmtDistanceMm(posVal)} / ${fmtDeg(rotVal)} off`,
     short: "doesn't return to the starting pose",
     evidence: `${posVal.toFixed(1)} mm / ${rotVal.toFixed(1)}° off${worstBone ? ` on ${who.toLowerCase()}` : ""} (limit ${posOk} mm / ${rotOk}°)`,
   };
 }
 
-function tier1GripFinding(telemetry, tierId, rules) {
+function tier1GripFinding(telemetry, tierId, rules, check) {
   const cfg = rules?.tier1_grip;
   if (tierId !== "tier1_trigger_discipline" || !cfg || !cfg.contact_metric) return null;
   const exp = rules?.tier_expectations?.[tierId] || {};
@@ -274,6 +350,19 @@ function tier1GripFinding(telemetry, tierId, rules) {
       evidence,
     };
   }
+  if (mm <= maxMm && check && check.pose_ok === false) {
+    const off = check.end_offset_mm;
+    const deg = check.end_offset_deg;
+    const wrongPose = off > check.max_offset_mm || deg > check.max_offset_deg;
+    return {
+      severity: "warn",
+      title: wrongPose
+        ? `Left hand is near the grip but not in a two-handed hold (${fmtDistanceMm(off)} / ${fmtDeg(deg)} off)`
+        : "Left hand only snaps into the grip on the last frame",
+      short: "support hand misses the grip",
+      evidence: `${evidence} · pose off by ${off} mm / ${deg}° (limit ${check.max_offset_mm} mm / ${check.max_offset_deg}°)`,
+    };
+  }
   if (mm <= maxMm) {
     return { severity: "pass", title: "Left hand ends on the grip" };
   }
@@ -287,7 +376,7 @@ function tier1GripFinding(telemetry, tierId, rules) {
   }
   return {
     severity: "warn",
-    title: `Left hand stops short of the grip — ${fmtDistanceMm(mm - (ref || 0))} past the seated position`,
+    title: `Left hand stops ${fmtDistanceMm(mm - (ref || 0))} short of the two-handed grip`,
     short: "support hand misses the grip",
     evidence,
   };
@@ -307,12 +396,16 @@ function mechanicsFindings(summary, telemetry, tierId, rules) {
       ? Math.max(...frames.map((f) => Number(f.mechanics?.recoil_pitch_deg ?? 0)))
       : Number(summary.max_abs_recoil_pitch_deg ?? 0);
   const magMm = Number(summary.max_mag_extract_m ?? 0) * 1000;
+  const magAnyMm = Math.max(
+    Math.abs(magMm),
+    ...frames.map((f) => Math.hypot(Number(f.mechanics?.mag_axis_disp_m ?? 0), Number(f.mechanics?.mag_off_axis_m ?? 0)) * 1000)
+  );
   const magOffMm = Number(summary.max_mag_off_axis_m ?? 0) * 1000;
 
   if (typeof exp.trigger_max_deg === "number") {
     out.push(
       trig < exp.trigger_max_deg
-        ? { severity: "pass", title: "Trigger never moves — finger stays outside the guard" }
+        ? { severity: "pass", title: "Trigger never moves" }
         : { severity: "fail", title: `Trigger moves during a trigger-discipline task (${fmtDeg(trig)})`, short: "trigger moves", evidence: `Trigger rotated ${trig.toFixed(1)}° (limit < ${exp.trigger_max_deg}°)` }
     );
   }
@@ -370,12 +463,12 @@ function mechanicsFindings(summary, telemetry, tierId, rules) {
       evidence: `max_slide_travel=${slideMm.toFixed(1)} mm`,
     });
   }
-  if (typeof exp.max_unwanted_mag_mm === "number" && Math.abs(magMm) > exp.max_unwanted_mag_mm) {
+  if (typeof exp.max_unwanted_mag_mm === "number" && magAnyMm > exp.max_unwanted_mag_mm) {
     out.push({
       severity: "warn",
-      title: `Magazine moves unexpectedly during this task (${fmtDistanceMm(magMm)})`,
+      title: `Magazine moves unexpectedly during this task (${fmtDistanceMm(magAnyMm)})`,
       short: "unexpected magazine motion",
-      evidence: `max_mag_extract=${magMm.toFixed(1)} mm`,
+      evidence: `max_mag_displacement=${magAnyMm.toFixed(1)} mm`,
     });
   }
   if (typeof exp.max_unwanted_trigger_deg === "number" && trig > exp.max_unwanted_trigger_deg) {
@@ -390,7 +483,7 @@ function mechanicsFindings(summary, telemetry, tierId, rules) {
 }
 
 // verdict: output of inspector.extractVerdict(); details: { telemetry, ... }; run: manifest run record.
-export function buildHumanVerdict({ verdict, telemetry, tierId, run, rules, judge }) {
+export function buildHumanVerdict({ verdict, telemetry, tierId, run, rules, judge, judgeReport }) {
   const findings = [];
   const notes = [];
   const summary = telemetry?.summary || {};
@@ -410,26 +503,32 @@ export function buildHumanVerdict({ verdict, telemetry, tierId, run, rules, judg
     if (findings.length === 0) {
       findings.push({ severity: "fail", title: "Rejected by the deterministic checks", short: "rejected", evidence: "prefilter.passed=false" });
     }
-    notes.push("Rejected before any judge ran: reward is fixed at 0.00 and no rubric is scored.");
+    notes.push("Rejected by the integrity checks, so the score is fixed at 0 and the rubric is not scored.");
     return {
-      headline: `Rejected before judging — ${findings[0].short}.`,
+      headline: `Rejected: ${findings[0].short}.`,
       tone: "fail",
       findings,
       notes,
     };
   }
 
-  for (const flag of verdict.telekinesisFlags) findings.push(translateTelekinesis(flag));
-  const col = collisionFinding(summary, telemetry, rules);
+  for (const flag of verdict.telekinesisFlags) findings.push(translateContactFlag(flag));
+  const col = collisionFinding(summary, telemetry, rules, judgeReport?.collision_check);
   if (col) findings.push(col);
   findings.push(...mechanicsFindings(summary, telemetry, tierId, rules));
+  findings.push(...reasonFindings(verdict.evalMap));
   const idle = idleReturnFinding(summary, tierId, rules);
   if (idle) findings.push(idle);
-  const grip = tier1GripFinding(telemetry, tierId, rules);
+  const grip = tier1GripFinding(telemetry, tierId, rules, judgeReport?.support_grip_check);
   if (grip) findings.push(grip);
 
   const joints = Number(summary.frames_with_joint_violations ?? 0);
   const wrist = Number(summary.frames_with_wrist_overbend ?? 0);
+  const twistMax = Number(rules?.contact_integrity?.max_wrist_twist_deg ?? 120);
+  const twisted = (telemetry?.frames || []).filter((f) => Math.max(0, ...Object.values(f.anatomy?.wrist_twist_deg || {}).map(Number)) > twistMax).length;
+  if (twisted > 0) {
+    findings.push({ severity: "warn", title: `Wrist is twisted past ${twistMax}° in ${plural(twisted, "frame")}`, short: "wrist is twisted" });
+  }
   if (wrist > 0) {
     findings.push({ severity: "warn", title: `Wrist bends past its anatomical limit in ${plural(wrist, "frame")}`, short: "wrist overbends" });
   }
@@ -442,7 +541,7 @@ export function buildHumanVerdict({ verdict, telemetry, tierId, run, rules, judg
     if (verdict.telekinesisFlags.length === 0) {
       findings.push({ severity: "pass", title: "Weapon parts move only when a hand touches them" });
     }
-    if (joints === 0 && wrist === 0) {
+    if (joints === 0 && wrist === 0 && twisted === 0) {
       findings.push({ severity: "pass", title: "Joints stay within anatomical limits" });
     }
   }
@@ -456,13 +555,13 @@ export function buildHumanVerdict({ verdict, telemetry, tierId, run, rules, judg
   let tone;
   if (fails.length) {
     const shorts = [...new Set(fails.map((f) => f.short))].slice(0, 2);
-    headline = `Fails — ${shorts.join(", ")}.`;
+    headline = `Fails: ${shorts.join(", ")}.`;
     tone = "fail";
   } else if (warns.length) {
-    headline = "Passes the hard checks, with caveats.";
+    headline = `Works, with a caveat: ${[...new Set(warns.map((f) => f.short))].slice(0, 2).join(", ")}.`;
     tone = "warn";
   } else {
-    headline = "Clean run — no hard failures detected.";
+    headline = "Clean run, nothing to flag.";
     tone = "pass";
   }
 
@@ -477,7 +576,7 @@ export function buildHumanVerdict({ verdict, telemetry, tierId, run, rules, judg
     const fs = Number(sceneInfo.frame_start ?? 1);
     const fe = Number(sceneInfo.frame_end ?? fs);
     if (a > fs || b < fe) {
-      notes.push(`The 3D view plays frames ${a}–${b} of a ${fe - fs + 1}-frame fixture; the score and findings cover all ${fe - fs + 1} frames.`);
+      notes.push(`The 3D view plays frames ${a}–${b} of a ${fe - fs + 1}-frame test clip; the score and findings cover all ${fe - fs + 1} frames.`);
     }
   }
   return { headline, tone, findings, notes };

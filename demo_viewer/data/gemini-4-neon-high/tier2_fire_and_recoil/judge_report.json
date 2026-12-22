@@ -1,9 +1,10 @@
 {
   "schema": "fps_animbench_judge_report_v1",
+  "grader_revision": 3,
   "mode": "deterministic",
   "provider": "geometry",
   "model": "geometry-grader-v1",
-  "latency_sec": 0.0001,
+  "latency_sec": 0.0002,
   "total_score": 9,
   "max_score": 10,
   "reward": 0.9,
@@ -19,9 +20,18 @@
     "minor_max_polys": 30,
     "severe_max_polys": 80,
     "severe_sustained_frame_ratio": 0.3,
+    "max_depth_mm": 7.1,
+    "max_sweep_depth_mm": 7.1,
+    "graze_max_depth_mm": 10.0,
+    "severe_depth_mm": 20.0,
     "band": 1,
     "severe": false,
     "severe_reasons": []
+  },
+  "contact_integrity": {
+    "flags": [],
+    "severe": [],
+    "frames": {}
   },
   "model_attempts": [],
   "judge_chain": [

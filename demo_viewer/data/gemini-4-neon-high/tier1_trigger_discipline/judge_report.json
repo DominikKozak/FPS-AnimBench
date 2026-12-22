@@ -1,5 +1,6 @@
 {
   "schema": "fps_animbench_judge_report_v1",
+  "grader_revision": 3,
   "mode": "deterministic",
   "provider": "geometry",
   "model": "geometry-grader-v1",
@@ -16,6 +17,11 @@
     "start_mm": 106.7,
     "end_mm": 55.9,
     "end_minus_reference_mm": 0.3,
+    "end_offset_mm": 6.7,
+    "end_offset_deg": 0.0,
+    "max_offset_mm": 25.0,
+    "max_offset_deg": 35.0,
+    "pose_ok": true,
     "seated": true,
     "moved_away": false
   },
@@ -28,9 +34,18 @@
     "minor_max_polys": 30,
     "severe_max_polys": 80,
     "severe_sustained_frame_ratio": 0.3,
+    "max_depth_mm": 0.0,
+    "max_sweep_depth_mm": 0.0,
+    "graze_max_depth_mm": 10.0,
+    "severe_depth_mm": 20.0,
     "band": 2,
     "severe": false,
     "severe_reasons": []
+  },
+  "contact_integrity": {
+    "flags": [],
+    "severe": [],
+    "frames": {}
   },
   "model_attempts": [],
   "judge_chain": [

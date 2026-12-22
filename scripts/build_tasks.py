@@ -54,6 +54,25 @@ COLLISION_SEVERITY: dict[str, Any] = {
     "minor_max_polys": 30,
     "severe_max_polys": 80,
     "severe_sustained_frame_ratio": 0.30,
+    # Overlap depth of convex hand/weapon parts, on frames and swept between them (tunnelling).
+    "graze_max_depth_mm": 10.0,
+    "severe_depth_mm": 20.0,
+}
+
+# Physical-cause limits shared by every task (tests/vlm_judge.py -> _contact_integrity).
+CONTACT_INTEGRITY: dict[str, Any] = {
+    "max_grasp_gap_mm": 12.0,
+    "max_mag_slip_mm": 10.0,
+    "min_rack_follow_ratio": 0.5,
+    "max_firing_hand_drift_mm": 25.0,
+    "max_firing_hand_drift_deg": 30.0,
+    "max_support_hand_drift_mm": 40.0,
+    "max_support_hand_drift_deg": 35.0,
+    "max_recoil_lag_ratio": 0.5,
+    "teleport_step_mm": 40.0,
+    "max_hand_step_mm": 120.0,
+    "sustained_ratio": 0.5,
+    "max_wrist_twist_deg": 120.0,
 }
 
 # Shared grading thresholds mirrored in tests/vlm_judge.py and
@@ -74,11 +93,14 @@ TIER_EXPECTATIONS: dict[str, dict[str, float]] = {
         "max_grip_retreat_mm": 10.0,
         "max_unwanted_slide_mm": 10.0,
         "max_unwanted_mag_mm": 10.0,
+        "index_max_curl_deg": 30.0,
+        "max_final_step_mm": 8.0,
     },
     "tier2_fire_and_recoil": {
         "trigger_min_deg": 12.0,
         "slide_min_mm": 30.0,
         "recoil_min_deg": 4.0,
+        "recoil_max_deg": 25.0,
         "max_unwanted_mag_mm": 20.0,
     },
     "tier3_empty_reload": {
@@ -134,9 +156,13 @@ TASK_SPECS: list[dict[str, Any]] = [
                 "reference_mm": 55.6,
                 "tolerance_mm": 15.0,
                 "max_final_mm": 70.6,
+                # The final hand must also match the neutral grip pose, not only the radius.
+                "max_offset_mm": 25.0,
+                "max_offset_deg": 35.0,
             },
             "tier_expectations": TIER_EXPECTATIONS["tier1_trigger_discipline"],
             "collision_severity": COLLISION_SEVERITY,
+            "contact_integrity": CONTACT_INTEGRITY,
         },
         "custom_start": True,
     },
@@ -181,6 +207,7 @@ TASK_SPECS: list[dict[str, Any]] = [
                 "warn_rot_err_deg": IDLE_RETURN_RULES["warn_rot_err_deg"],
             },
             "collision_severity": COLLISION_SEVERITY,
+            "contact_integrity": CONTACT_INTEGRITY,
         },
         "custom_start": False,
     },
@@ -229,6 +256,7 @@ TASK_SPECS: list[dict[str, Any]] = [
                 "warn_rot_err_deg": IDLE_RETURN_RULES["warn_rot_err_deg"],
             },
             "collision_severity": COLLISION_SEVERITY,
+            "contact_integrity": CONTACT_INTEGRITY,
         },
         "custom_start": False,
     },
@@ -508,6 +536,10 @@ if ! python3 "${TESTS_DIR}/prefilter.py" \
     --manifest "${TESTS_DIR}/scene_manifest.json" \
     --out-dir "${OUT_DIR}" \
     --write-fail-reward; then
+    if [[ ! -s "${OUT_DIR}/reward.json" ]]; then
+        echo "[verifier] Prefilter died without a verdict (infrastructure error, not a score)." >&2
+        exit 1
+    fi
     echo "[verifier] Prefilter rejected submission; reward.json=0.0 written, skipping X-Ray & grader."
     exit 0
 fi

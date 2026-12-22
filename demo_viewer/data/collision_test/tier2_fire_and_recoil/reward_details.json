@@ -5,12 +5,18 @@
   "mode": "deterministic",
   "provider": "geometry",
   "model": "geometry-grader-v1",
-  "telekinesis_flags": [],
-  "overall_summary": "[geometry-grader-v1] Total 0/10 (telekinesis_flags=0, max_col_polys=192).",
+  "telekinesis_flags": [
+    "support_hand_off: 2 frame(s) support hand off the two-handed grip (worst F3: lh_drift_mm=79.1, lh_drift_deg=0.0)"
+  ],
+  "overall_summary": "[geometry-grader-v1] Total 0/10 (telekinesis_flags=1, max_col_polys=192).",
   "telemetry_summary": {
     "frames_with_collisions": 2,
     "max_colliding_polygons": 192,
     "max_hand_weapon_overlap_pairs": 251,
+    "max_hand_weapon_depth_m": 0.01952,
+    "max_sweep_depth_m": 0.019,
+    "max_right_hand_drift_m": 0.0,
+    "max_hand_step_m": 0.07915,
     "worst_collision_frame": 3,
     "frames_with_joint_violations": 0,
     "frames_with_wrist_overbend": 0,

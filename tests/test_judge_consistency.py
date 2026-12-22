@@ -35,15 +35,16 @@ def test_support_grip_threshold_matches_report():
     rubric = _load(TIER1_RUBRIC)["support_grip"]
     report = _load(REPORT_CONFIG)["verdict_rules"]["tier1_grip"]
     assert report["contact_metric"] == rubric["metric"]
-    for key in ("reference_mm", "tolerance_mm", "max_final_mm"):
+    for key in ("reference_mm", "tolerance_mm", "max_final_mm", "max_offset_mm", "max_offset_deg"):
         assert report[key] == pytest.approx(rubric[key]), key
     assert rubric["max_final_mm"] == pytest.approx(rubric["reference_mm"] + rubric["tolerance_mm"])
 
 
-def test_task_copies_of_judge_are_identical():
-    src = (ROOT / "tests" / "vlm_judge.py").read_bytes()
+@pytest.mark.parametrize("script", ["vlm_judge.py", "prefilter.py", "xray_render.py"])
+def test_task_copies_of_verifier_are_identical(script):
+    src = (ROOT / "tests" / script).read_bytes()
     for task in TASKS:
-        assert (ROOT / "tasks" / task / "tests" / "vlm_judge.py").read_bytes() == src, task
+        assert (ROOT / "tasks" / task / "tests" / script).read_bytes() == src, (task, script)
 
 
 def test_grip_check_seated_vs_short():
@@ -146,7 +147,8 @@ def test_collision_severity_matches_report_and_all_rubrics():
     report = _load(REPORT_CONFIG)["verdict_rules"]["collision_severity"]
     for task in TASKS:
         rubric = _rubric(task)["collision_severity"]
-        for key in ("minor_max_polys", "severe_max_polys", "severe_sustained_frame_ratio"):
+        assert set(rubric) >= set(vj.DEFAULT_COLLISION_SEVERITY), task
+        for key in vj.DEFAULT_COLLISION_SEVERITY:
             assert rubric[key] == pytest.approx(report[key]), (task, key)
             assert rubric[key] == pytest.approx(vj.DEFAULT_COLLISION_SEVERITY[key]), (task, key)
 
@@ -407,10 +409,283 @@ def test_full_threshold_parity_across_report_rubrics_and_judge():
         rubric = _rubric(task)
         assert rubric["tier_expectations"] == vj.DEFAULT_TIER_EXPECTATIONS[task], task
         assert report_rules["tier_expectations"][task] == vj.DEFAULT_TIER_EXPECTATIONS[task], task
+        assert rubric["contact_integrity"] == vj.DEFAULT_CONTACT_INTEGRITY, task
+        published = {k: v for k, v in report_rules["contact_integrity"].items() if not k.startswith("_")}
+        assert published == vj.DEFAULT_CONTACT_INTEGRITY, task
         if "idle_return" in rubric:
             for k in ("max_pos_err_mm", "warn_pos_err_mm", "max_rot_err_deg", "warn_rot_err_deg"):
                 assert rubric["idle_return"][k] == pytest.approx(report_rules["idle_return"][k]), (task, k)
                 assert rubric["idle_return"][k] == pytest.approx(vj.DEFAULT_IDLE_RETURN[k]), (task, k)
+
+
+# --- Red-Team round 2 (grader revision 3) --------------------------------------------------
+# Every scenario below was built as a real .blend and scored 7-10/10 by revision 2.
+
+
+def _r3_frame(
+    n: int,
+    *,
+    slide_mm: float = 0.0,
+    mag_mm: float = 0.0,
+    mag_side_mm: float = 0.0,
+    trig_deg: float = 0.0,
+    recoil_deg: float = 0.0,
+    curl_deg: float = 5.0,
+    idx_mm: float = 42.0,
+    lh_grip_mm: float = 55.6,
+    lh_probe_mag_mm: float = 32.0,
+    lh_probe_slide_mm: float = 95.0,
+    lh_mag_gap_mm: float = 18.8,
+    lh_slide_gap_mm: float = 15.0,
+    lh_drift: tuple[float, float] = (0.0, 0.0),
+    rh_drift: tuple[float, float] = (0.0, 0.0),
+    lh_rear_mm: float = 65.0,
+    slip_mm: float = 0.0,
+    step_mm: float = 0.0,
+    polys: int = 0,
+    depth_mm: float = 0.0,
+    sweep_mm: float = 0.0,
+    twist_deg: float = 0.0,
+) -> dict:
+    """One telemetry frame with the revision-3 metrics; defaults are the rig's neutral idle."""
+    return {
+        "frame": n,
+        "collisions": {
+            "total_colliding_polygons": polys, "hand_weapon_depth_m": depth_mm / 1000, "sweep_depth_m": sweep_mm / 1000,
+        },
+        "mechanics": {
+            "slide_travel_m": slide_mm / 1000, "mag_axis_disp_m": mag_mm / 1000, "mag_off_axis_m": mag_side_mm / 1000,
+            "trigger_pull_deg": trig_deg, "recoil_pitch_deg": recoil_deg, "weapon_tilt_deg": abs(recoil_deg),
+            "index_curl_deg": curl_deg,
+        },
+        "contacts": {
+            "index_to_trigger_m": idx_mm / 1000, "left_hand_to_grip_m": lh_grip_mm / 1000,
+            "left_hand_to_mag_m": lh_probe_mag_mm / 1000, "left_hand_to_slide_grab_m": lh_probe_slide_mm / 1000,
+            "left_hand_mag_gap_m": lh_mag_gap_mm / 1000, "left_hand_slide_gap_m": lh_slide_gap_mm / 1000,
+            "left_hand_drift_m": lh_drift[0] / 1000, "left_hand_drift_deg": lh_drift[1],
+            "right_hand_drift_m": rh_drift[0] / 1000, "right_hand_drift_deg": rh_drift[1],
+            "left_hand_rearward_m": lh_rear_mm / 1000,
+        },
+        "anatomy": {"finger_limit_violations": [], "wrist_overbent": False, "wrist_twist_deg": {"L": twist_deg, "R": 0.0}},
+        "motion": {"mag_slip_in_left_hand_m": slip_mm / 1000, "left_hand_step_m": step_mm / 1000, "right_hand_step_m": 0.0},
+    }
+
+
+def _grade(task: str, frames: list[dict]):
+    tel = {
+        "summary": _summary_from_frames(frames, mag_off_m=max(f["mechanics"]["mag_off_axis_m"] for f in frames)),
+        "frames": frames,
+    }
+    rubric = _rubric(task)
+    flags = vj._detect_telekinesis(tel, rubric)
+    return vj._score_geometry(tel, rubric, flags, vj._support_grip_check(tel, rubric)), flags
+
+
+def _kinds(flags: list[str]) -> set[str]:
+    return {f.split(":", 1)[0] for f in flags}
+
+
+def _t1_clean(**last) -> list[dict]:
+    """Support hand glides 50 mm into the grip over frames 1-8 and holds."""
+    frames = []
+    for n in range(1, 17):
+        left = max(0.0, (8 - n) / 7)
+        frames.append(_r3_frame(
+            n, lh_grip_mm=55.6 + 51 * left, lh_drift=(65 * left, 0.0), step_mm=9.0 if 1 < n <= 8 else 0.0,
+        ))
+    if last:
+        frames[-1] = _r3_frame(16, **last)
+    return frames
+
+
+def _t2_clean(recoil: float = 9.0, **every) -> list[dict]:
+    trig = {2: 8, 3: 16, 4: 22, 5: 22, 6: 22, 7: 12, 8: 4}
+    slide = {4: 20, 5: 42, 6: 20}
+    kick = {4: 0.5, 5: 1.0, 6: 0.8, 7: 0.5, 8: 0.2}
+    return [
+        _r3_frame(n, trig_deg=trig.get(n, 0), slide_mm=slide.get(n, 0), recoil_deg=recoil * kick.get(n, 0),
+                  idx_mm=18.0 if n in trig else 42.0, **every)
+        for n in range(1, 25)
+    ]
+
+
+def _t3_clean() -> list[dict]:
+    """Hand grasps the magazine (F10-F34), racks the slide with it (F42-F48) and returns."""
+    frames = []
+    for n in range(1, 61):
+        kw: dict = {}
+        if 10 <= n <= 34:
+            out = max(0.0, min(1.0, (n - 12) / 8, (34 - n) / 8))
+            kw = {"mag_mm": 110 * out, "lh_mag_gap_mm": 5.0, "lh_probe_mag_mm": 20.0, "lh_drift": (110 * out, 0.0)}
+        elif 42 <= n <= 49:
+            pull = 40.0 if n >= 48 else 40.0 * (n - 42) / 6
+            kw = {"slide_mm": pull, "lh_slide_gap_mm": 4.0, "lh_probe_slide_mm": 55.0, "lh_rear_mm": 65 + pull}
+        frames.append(_r3_frame(n, step_mm=0.0 if n == 1 or n > 57 else 10.0, **kw))
+    return frames
+
+
+def test_clean_reference_animations_score_full_marks():
+    for task, frames in (
+        ("tier1_trigger_discipline", _t1_clean()),
+        ("tier2_fire_and_recoil", _t2_clean()),
+        ("tier3_empty_reload", _t3_clean()),
+    ):
+        ev, flags = _grade(task, frames)
+        assert flags == [] and _total(ev) == 10, (task, flags, ev)
+
+
+def test_firing_hand_leaving_the_pistol_is_a_floating_weapon():
+    frames = _t1_clean()
+    for f in frames[2:]:
+        f["contacts"]["right_hand_drift_m"] = 0.28
+    ev, flags = _grade("tier1_trigger_discipline", frames)
+    assert _kinds(flags) == {"floating_weapon"}
+    assert (ev.mechanics, ev.contacts, ev.readability) == (1, 0, 1)
+
+
+def test_grip_snap_on_last_frame_is_not_a_held_grip():
+    frames = [_r3_frame(n, lh_grip_mm=106.7, lh_drift=(65.0, 0.0)) for n in range(1, 16)]
+    frames.append(_r3_frame(16, step_mm=65.8))
+    ev, flags = _grade("tier1_trigger_discipline", frames)
+    assert _kinds(flags) == {"hand_teleport"}
+    assert ev.mechanics == 1 and "last frame" in ev.mechanics_reason
+    assert _total(ev) <= 7
+
+
+def test_twisted_hand_inside_the_grip_radius_is_not_seated():
+    frames = _t1_clean()
+    for f in frames[8:]:
+        f["contacts"]["left_hand_drift_deg"] = 180.0
+        f["anatomy"]["wrist_twist_deg"]["L"] = 170.0
+    ev, _ = _grade("tier1_trigger_discipline", frames)
+    assert (ev.mechanics, ev.contacts, ev.anatomy) == (1, 1, 0)
+
+
+def test_hooked_index_finger_is_not_trigger_discipline():
+    ev, _ = _grade("tier1_trigger_discipline", _t1_clean(curl_deg=95.0))
+    assert ev.mechanics == 1 and "not straight" in ev.mechanics_reason
+
+
+def test_tunnelling_between_frames_is_caught_by_swept_depth():
+    frames = _t1_clean()
+    frames[4]["collisions"]["sweep_depth_m"] = 0.014  # no crossing polygons on any rendered frame
+    assert _grade("tier1_trigger_discipline", frames)[0].collisions == 0
+    frames[4]["collisions"]["sweep_depth_m"] = 0.030
+    tel = {"summary": _summary_from_frames(frames), "frames": frames}
+    assert vj._collision_check(tel, _rubric("tier1_trigger_discipline"))["severe"] is True
+
+
+def test_part_embedded_without_crossing_polygons_is_a_collision():
+    frames = _t2_clean()
+    for f in frames[8:12]:
+        f["collisions"]["hand_weapon_depth_m"] = 0.025
+    assert _grade("tier2_fire_and_recoil", frames)[0].collisions == 0
+
+
+def test_sideways_magazine_counts_as_magazine_motion_on_every_tier():
+    for task, frames in (("tier1_trigger_discipline", _t1_clean()), ("tier2_fire_and_recoil", _t2_clean())):
+        for f in frames[3:]:
+            f["mechanics"]["mag_off_axis_m"] = 0.30
+        ev, flags = _grade(task, frames)
+        assert "telekinetic_magazine" in _kinds(flags), task
+        assert ev.mechanics <= 1 and ev.contacts == 0, task
+
+
+def test_fully_telekinetic_reload_scores_at_most_1():
+    frames = _t3_clean()
+    for f in frames:  # same part motion, but the support hand never leaves the idle grip
+        f["contacts"].update(left_hand_mag_gap_m=0.0188, left_hand_slide_gap_m=0.015, left_hand_rearward_m=0.065,
+                             left_hand_to_mag_m=0.032, left_hand_to_slide_grab_m=0.060)
+    ev, flags = _grade("tier3_empty_reload", frames)
+    assert {"telekinetic_magazine", "telekinetic_slide_rack"} <= _kinds(flags)
+    assert ev.mechanics == 0 and _total(ev) <= 1
+
+
+def test_hand_resting_on_the_slide_must_actually_pull_it():
+    frames = _t3_clean()
+    for f in frames:
+        f["contacts"]["left_hand_rearward_m"] = 0.065
+    ev, flags = _grade("tier3_empty_reload", frames)
+    assert _kinds(flags) == {"telekinetic_slide_rack"}
+    assert (ev.mechanics, ev.contacts) == (1, 0)
+
+
+def test_magazine_slipping_through_the_hand_is_flagged():
+    frames = _t3_clean()
+    for f in frames[14:30]:
+        f["motion"]["mag_slip_in_left_hand_m"] = 0.030
+    ev, flags = _grade("tier3_empty_reload", frames)
+    assert "telekinetic_magazine" in _kinds(flags) and ev.contacts == 0
+
+
+def test_magazine_dropping_out_during_the_rack_is_out_of_order():
+    frames = _t3_clean()
+    frames[46]["mechanics"]["mag_axis_disp_m"] = 0.05
+    ev, _ = _grade("tier3_empty_reload", frames)
+    assert ev.mechanics == 1 and "Out-of-order" in ev.mechanics_reason
+
+
+def test_fire_cycle_must_close_by_the_last_frame():
+    frames = _t2_clean()
+    for f in frames[5:]:
+        f["mechanics"]["slide_travel_m"] = 0.040
+    ev, _ = _grade("tier2_fire_and_recoil", frames)
+    assert ev.mechanics == 1 and "slide not back in battery" in ev.mechanics_reason
+
+
+def test_support_hand_must_stay_on_the_pistol_while_firing():
+    frames = _t2_clean()
+    for f in frames[2:20]:
+        f["contacts"].update(left_hand_drift_m=0.36, left_hand_drift_deg=10.0)
+    ev, flags = _grade("tier2_fire_and_recoil", frames)
+    assert _kinds(flags) == {"support_hand_off"}
+    assert (ev.mechanics, ev.contacts) == (1, 0)
+
+
+def test_recoil_that_leaves_the_hands_behind_is_flagged():
+    frames = _t2_clean()
+    for f in frames:
+        for side in ("left", "right"):
+            f["contacts"][f"{side}_hand_drift_deg"] = f["mechanics"]["weapon_tilt_deg"]
+    _, flags = _grade("tier2_fire_and_recoil", frames)
+    assert _kinds(flags) == {"recoil_not_tracked"}
+
+
+def test_recoil_is_bounded_and_never_precedes_the_trigger():
+    ev, _ = _grade("tier2_fire_and_recoil", _t2_clean(recoil=60.0))
+    assert ev.mechanics == 1 and "Uncontrolled recoil" in ev.mechanics_reason
+    frames = _t2_clean()
+    frames[0]["mechanics"]["recoil_pitch_deg"] = 9.0
+    ev, _ = _grade("tier2_fire_and_recoil", frames)
+    assert ev.mechanics == 1 and "Out-of-order" in ev.mechanics_reason
+
+
+def test_trigger_overtravel_after_the_shot_is_legitimate():
+    """Revision 2 compared the trigger PEAK with the slide and failed a finger that keeps squeezing."""
+    frames = _t2_clean()
+    frames[6]["mechanics"]["trigger_pull_deg"] = 27.0  # peak lands two frames after the slide peak
+    ev, _ = _grade("tier2_fire_and_recoil", frames)
+    assert ev.mechanics == 2, ev.mechanics_reason
+
+
+def test_spring_driven_slide_return_needs_no_hand():
+    frames = _t3_clean()
+    frames[49] = _r3_frame(50, slide_mm=22.0, lh_slide_gap_mm=20.0, lh_probe_slide_mm=80.0)  # hand already off
+    ev, flags = _grade("tier3_empty_reload", frames)
+    assert flags == [] and ev.contacts == 2
+
+
+def test_every_flag_kind_is_grounded_and_translated_for_readers():
+    """A VLM cannot invent a known flag, and the report never shows an unexplained raw kind."""
+    verdicts_js = (ROOT / "demo_viewer" / "js" / "report" / "verdicts.js").read_text(encoding="utf-8")
+    for kind in vj.KNOWN_FLAG_PREFIXES:
+        assert kind in verdicts_js, kind
+    ev = vj.JudgeEvaluation(
+        mechanics=2, mechanics_reason="m", contacts=2, contacts_reason="c", collisions=2,
+        collisions_reason="x", anatomy=2, anatomy_reason="a", readability=2, readability_reason="r",
+        telekinesis_flags=["floating_weapon: hallucinated"], overall_summary="s",
+    )
+    assert vj._reconcile_live_evaluation(ev, []).telekinesis_flags == []
 
 
 def _find_blender() -> str | None:
@@ -431,6 +706,11 @@ def _find_blender() -> str | None:
         "animate_elbow_anchor",
         "rewire_poly_topology",
         "quat_shortest_arc",
+        "inherit_rotation_off",
+        "legacy_limit_order",
+        "nan_pose",
+        "far_away_pose",
+        "nla_hidden_fcurve",
     ],
 )
 def test_prefilter_blocks_redteam_exploits_in_blender(tmp_path, cheat_kind):
@@ -487,6 +767,25 @@ elif kind == "rewire_poly_topology":
     mesh.update()
 elif kind == "quat_shortest_arc":
     pass
+elif kind == "inherit_rotation_off":
+    rig.data.bones["wpn_slide"].use_inherit_rotation = False
+elif kind == "legacy_limit_order":
+    con = pb["index_02.R"].constraints["Limit_Finger_Curl"]
+    con.euler_order = "ZYX"; con.use_legacy_behavior = True
+elif kind in ("nan_pose", "far_away_pose"):
+    pb["hand_ik.R"].keyframe_insert(data_path="location", frame=1)
+    pb["hand_ik.R"].keyframe_insert(data_path="location", frame=5)
+    for fc in rig.animation_data.action.fcurves:
+        if '"hand_ik.R"' in fc.data_path:
+            for k in fc.keyframe_points:
+                if k.co.x > 2:
+                    k.co.y = float("nan") if kind == "nan_pose" else 1e20
+elif kind == "nla_hidden_fcurve":
+    light = bpy.data.objects["light_key"]
+    light.keyframe_insert("location", frame=1)
+    act = light.animation_data.action
+    light.animation_data.action = None
+    light.animation_data.nla_tracks.new().strips.new("x", 1, act)
 
 bpy.ops.wm.save_as_mainfile(filepath=r"{out_blend}")
 """
@@ -521,5 +820,55 @@ bpy.ops.wm.save_as_mainfile(filepath=r"{out_blend}")
             "disable_use_limit": "use_limit_* altered",
             "animate_elbow_anchor": "Static elbow anchor bone animated",
             "rewire_poly_topology": "polygons_sha256 mismatch",
+            "inherit_rotation_off": "parent inheritance altered",
+            "legacy_limit_order": "euler_order/legacy mode altered",
+            "nan_pose": "Non-finite or out-of-range pose",
+            "far_away_pose": "Non-finite or out-of-range pose",
+            "nla_hidden_fcurve": "Unauthorized F-curve",
         }[cheat_kind]
         assert any(expected_substr in f for f in rep["failures"]), (cheat_kind, rep["failures"])
+
+
+def test_xray_telemetry_sees_tunnelling_and_ignores_foreign_props(tmp_path):
+    """End to end: a hand that crosses the pistol between two frames, plus a mesh blocking the evidence cameras."""
+    blender = _find_blender()
+    if blender is None:
+        pytest.skip("Blender 4.5 not available on this host")
+    task_dir = ROOT / "tasks" / "tier1_trigger_discipline"
+    out_blend = tmp_path / "tunnel.blend"
+    build_code = f"""
+import bpy
+bpy.ops.wm.open_mainfile(filepath=r"{task_dir / 'environment' / 'scene.blend'}")
+sc = bpy.context.scene; sc.frame_set(1)
+rig = bpy.data.objects["FPS_Rig"]; pb = rig.pose.bones["hand_ik.L"]
+start = pb.matrix.copy(); rest = rig.data.bones["hand_ik.L"].matrix_local.copy()
+pb.keyframe_insert("location", frame=1); pb.keyframe_insert("rotation_euler", frame=1)
+for frame, x in ((4, 0.13), (5, 0.0)):
+    m = rest.copy(); m.translation.x += x
+    pb.matrix = m
+    pb.keyframe_insert("location", frame=frame); pb.keyframe_insert("rotation_euler", frame=frame)
+for fc in rig.animation_data.action.fcurves:
+    for k in fc.keyframe_points: k.interpolation = "CONSTANT"
+bpy.ops.mesh.primitive_cube_add(size=0.6, location=(0, -0.2, 0)); bpy.context.object.name = "occluder"
+bpy.ops.wm.save_as_mainfile(filepath=r"{out_blend}")
+"""
+    subprocess.run(
+        [blender, "-b", "--factory-startup", "--python-exit-code", "1", "--python-expr", build_code],
+        check=True, capture_output=True,
+    )
+    subprocess.run(
+        [sys.executable, str(ROOT / "tests" / "xray_render.py"), "--blend", str(out_blend),
+         "--manifest", str(task_dir / "tests" / "scene_manifest.json"), "--out-dir", str(tmp_path / "out"),
+         "--no-clip", "--no-glb", "--samples", "1", "--width", "96", "--height", "54", "--max-contact-frames", "2",
+         "--blender", blender],
+        check=True, capture_output=True,
+    )
+    tel = _load(tmp_path / "out" / "telemetry.json")
+    assert "occluder" in tel["renders"]["ignored_objects"]
+    crossing = tel["frames"][4]
+    assert crossing["collisions"]["sweep_depth_m"] > 0.010
+    assert crossing["motion"]["left_hand_step_m"] > 0.120
+    assert tel["frames"][0]["collisions"]["sweep_depth_m"] == 0.0
+    rubric = _rubric("tier1_trigger_discipline")
+    assert "hand_teleport" in _kinds(vj._detect_telekinesis(tel, rubric))
+    assert vj._collision_check(tel, rubric)["band"] == 0

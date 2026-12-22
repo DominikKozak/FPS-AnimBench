@@ -1,7 +1,7 @@
 {
   "schema": "fps_animbench_viewer_manifest_v1",
   "project": "FPS-AnimBench",
-  "updated_at": "2026-12-21T00:22:20.191927Z",
+  "updated_at": "2026-12-22T21:02:17.333197Z",
   "tiers": [
     {
       "id": "tier1_trigger_discipline",
@@ -34,13 +34,13 @@
   "models": [
     {
       "id": "valid_action",
-      "name": "Pilot: Valid Action (geometry-grader-v1 7/10)",
+      "name": "Grader demo: floating parts",
       "provider": "pilot-fixture",
-      "notes": "Synthetic collision-free combined 12-frame fixture with telekinetic trigger/magazine/slide-rack motion and out-of-order phases (geometry-grader-v1 7/10).",
+      "notes": "Synthetic 12-frame test clip, not an AI run: trigger, magazine and slide move without the hand that should drive them.",
       "runs": {
         "tier2_fire_and_recoil": {
           "tier": "tier2_fire_and_recoil",
-          "label": "Fire & Recoil (F1-F6 slice of 12f fixture)",
+          "label": "Fire & Recoil (F1-F6 of a 12-frame test clip)",
           "visual_fallback": false,
           "paths": {
             "glb": "data/valid_action/tier2_fire_and_recoil/animation.glb",
@@ -53,8 +53,8 @@
             "prefilter_report": "data/valid_action/tier2_fire_and_recoil/prefilter_report.json"
           },
           "summary_cache": {
-            "reward": 0.7,
-            "total_score": 7,
+            "reward": 0.6,
+            "total_score": 6,
             "max_score": 10,
             "stage": "vlm_judge",
             "prefilter_passed": true,
@@ -67,7 +67,14 @@
             "frame_count": 12,
             "playback_frame_count": 6,
             "fps": 30.0,
-            "telekinesis_count": 2,
+            "telekinesis_count": 4,
+            "contact_flags": [
+              "hand_teleport",
+              "support_hand_off",
+              "telekinetic_magazine",
+              "telekinetic_trigger"
+            ],
+            "grader_revision": 3,
             "judge_mode": "deterministic",
             "judge_model": "geometry-grader-v1",
             "judge_locked": true
@@ -79,7 +86,7 @@
         },
         "tier3_empty_reload": {
           "tier": "tier3_empty_reload",
-          "label": "Mag Extract & Return (F7-F12 slice of 12f fixture)",
+          "label": "Mag Extract & Return (F7-F12 of a 12-frame test clip)",
           "visual_fallback": false,
           "paths": {
             "glb": "data/valid_action/tier3_empty_reload/animation.glb",
@@ -92,8 +99,8 @@
             "prefilter_report": "data/valid_action/tier3_empty_reload/prefilter_report.json"
           },
           "summary_cache": {
-            "reward": 0.7,
-            "total_score": 7,
+            "reward": 0.1,
+            "total_score": 1,
             "max_score": 10,
             "stage": "vlm_judge",
             "prefilter_passed": true,
@@ -102,11 +109,18 @@
             "collision_band": 2,
             "collision_severe": false,
             "support_grip_seated": null,
-            "mechanics_score": 1,
+            "mechanics_score": 0,
             "frame_count": 12,
             "playback_frame_count": 6,
             "fps": 30.0,
-            "telekinesis_count": 3,
+            "telekinesis_count": 4,
+            "contact_flags": [
+              "hand_teleport",
+              "telekinetic_magazine",
+              "telekinetic_slide_rack",
+              "telekinetic_trigger"
+            ],
+            "grader_revision": 3,
             "judge_mode": "deterministic",
             "judge_model": "geometry-grader-v1",
             "judge_locked": true
@@ -120,13 +134,13 @@
     },
     {
       "id": "collision_test",
-      "name": "Pilot: Severe Collision (geometry-grader-v1 0/10)",
+      "name": "Grader demo: severe clipping",
       "provider": "pilot-fixture",
-      "notes": "Synthetic clipping fixture where hand slams through weapon frame/slide (192 colliding polygons) with no firing mechanics (geometry-grader-v1 0/10).",
+      "notes": "Synthetic 4-frame test clip, not an AI run: the left hand is pushed through the pistol (192 crossing polygons).",
       "runs": {
         "tier2_fire_and_recoil": {
           "tier": "tier2_fire_and_recoil",
-          "label": "Severe Mesh Clipping Fixture (4f, 192 polys)",
+          "label": "Severe clipping (4 frames, 192 polygons)",
           "visual_fallback": false,
           "paths": {
             "glb": "data/collision_test/tier2_fire_and_recoil/animation.glb",
@@ -153,7 +167,11 @@
             "frame_count": 4,
             "playback_frame_count": 4,
             "fps": 30.0,
-            "telekinesis_count": 0,
+            "telekinesis_count": 1,
+            "contact_flags": [
+              "support_hand_off"
+            ],
+            "grader_revision": 3,
             "judge_mode": "deterministic",
             "judge_model": "geometry-grader-v1",
             "judge_locked": true
@@ -163,9 +181,9 @@
     },
     {
       "id": "nop_idle",
-      "name": "Baseline: No-Op Idle (Prefilter Fail 0/10)",
+      "name": "Grader demo: untouched scene",
       "provider": "baseline-nop",
-      "notes": "Unmodified starting scenes rejected immediately by prefilter.py (reward 0.0) without invoking X-Ray or VLM.",
+      "notes": "Synthetic test, not an AI run: the starting scenes submitted unchanged. The pre-filter rejects them before any scoring.",
       "runs": {
         "tier1_trigger_discipline": {
           "tier": "tier1_trigger_discipline",
@@ -255,9 +273,9 @@
     },
     {
       "id": "claude-sonnet-5-5",
-      "name": "Claude Sonnet 5.5 (claude-code)",
+      "name": "Claude Sonnet 5.5",
       "provider": "anthropic",
-      "notes": "Claude Code CLI agent on the Claude subscription (OAuth, $0 API).",
+      "notes": "Claude Code CLI agent on the Claude subscription (OAuth, $0 API). One attempt per task.",
       "runs": {
         "tier1_trigger_discipline": {
           "tier": "tier1_trigger_discipline",
@@ -289,11 +307,20 @@
             "playback_frame_count": 16,
             "fps": 30.0,
             "telekinesis_count": 0,
+            "contact_flags": [],
+            "grader_revision": 3,
             "judge_mode": "deterministic",
             "judge_model": "geometry-grader-v1",
             "judge_locked": true
           },
-          "notes": "Harbor job live_tier1_claude_sonnet55_gemini (14 claude-code turns, 147.3 s Harbor execution, 312.6k in / 6.0k out). Re-scored offline by hardened geometry-grader-v1."
+          "stats": {
+            "duration_s": 147.3,
+            "tokens_in": 312645,
+            "tokens_out": 5958,
+            "steps": 14,
+            "step_unit": "turns"
+          },
+          "notes": "Harbor job live_tier1_claude_sonnet55_gemini."
         },
         "tier2_fire_and_recoil": {
           "tier": "tier2_fire_and_recoil",
@@ -325,11 +352,20 @@
             "playback_frame_count": 24,
             "fps": 30.0,
             "telekinesis_count": 0,
+            "contact_flags": [],
+            "grader_revision": 3,
             "judge_mode": "deterministic",
             "judge_model": "geometry-grader-v1",
             "judge_locked": true
           },
-          "notes": "Harbor job geo_tier2_claude_sonnet55 (13 claude-code turns, 102.2 s Harbor execution, 290.1k in / 7.3k out). Re-scored offline by hardened geometry-grader-v1."
+          "stats": {
+            "duration_s": 102.2,
+            "tokens_in": 290119,
+            "tokens_out": 7308,
+            "steps": 13,
+            "step_unit": "turns"
+          },
+          "notes": "Harbor job geo_tier2_claude_sonnet55."
         },
         "tier3_empty_reload": {
           "tier": "tier3_empty_reload",
@@ -361,19 +397,31 @@
             "playback_frame_count": 60,
             "fps": 30.0,
             "telekinesis_count": 0,
+            "contact_flags": [],
+            "grader_revision": 3,
             "judge_mode": "deterministic",
             "judge_model": "geometry-grader-v1",
             "judge_locked": true
           },
-          "notes": "Harbor job geo_tier3_claude_sonnet55 (6 claude-code turns, 118.3 s Harbor execution, 120.5k in / 6.7k out). Re-scored offline by hardened geometry-grader-v1."
+          "stats": {
+            "duration_s": 118.3,
+            "tokens_in": 120494,
+            "tokens_out": 6673,
+            "steps": 6,
+            "step_unit": "turns"
+          },
+          "notes": "Harbor job geo_tier3_claude_sonnet55."
         }
-      }
+      },
+      "family": "Claude",
+      "harness": "Claude Code",
+      "effort": "standard"
     },
     {
       "id": "gemini-4-neon-high",
-      "name": "Gemini 4 Neon (High) (antigravity-cli)",
+      "name": "Gemini 4 Neon",
       "provider": "google",
-      "notes": "Antigravity CLI (agy) agent on the Google AI Pro subscription (OAuth, $0 API), model gemini-4-neon-high.",
+      "notes": "Antigravity CLI (agy) agent on the Google AI Pro subscription (OAuth, $0 API). One attempt per task.",
       "runs": {
         "tier1_trigger_discipline": {
           "tier": "tier1_trigger_discipline",
@@ -405,11 +453,20 @@
             "playback_frame_count": 16,
             "fps": 30.0,
             "telekinesis_count": 0,
+            "contact_flags": [],
+            "grader_revision": 3,
             "judge_mode": "deterministic",
             "judge_model": "geometry-grader-v1",
             "judge_locked": true
           },
-          "notes": "Harbor job geo_tier1_gemini_neon_high (25 antigravity planner steps, 351.6 s Harbor execution, 1.34M in / 32.4k out). Re-scored offline by hardened geometry-grader-v1."
+          "stats": {
+            "duration_s": 351.6,
+            "tokens_in": 1342508,
+            "tokens_out": 32358,
+            "steps": 25,
+            "step_unit": "planner steps"
+          },
+          "notes": "Harbor job geo_tier1_gemini_neon_high."
         },
         "tier2_fire_and_recoil": {
           "tier": "tier2_fire_and_recoil",
@@ -441,11 +498,20 @@
             "playback_frame_count": 24,
             "fps": 30.0,
             "telekinesis_count": 0,
+            "contact_flags": [],
+            "grader_revision": 3,
             "judge_mode": "deterministic",
             "judge_model": "geometry-grader-v1",
             "judge_locked": true
           },
-          "notes": "Harbor job geo_tier2_gemini_neon_high (24 antigravity planner steps, 427.1 s Harbor execution, 1.30M in / 36.3k out). Re-scored offline by hardened geometry-grader-v1."
+          "stats": {
+            "duration_s": 427.1,
+            "tokens_in": 1304778,
+            "tokens_out": 36340,
+            "steps": 24,
+            "step_unit": "planner steps"
+          },
+          "notes": "Harbor job geo_tier2_gemini_neon_high."
         },
         "tier3_empty_reload": {
           "tier": "tier3_empty_reload",
@@ -477,13 +543,25 @@
             "playback_frame_count": 60,
             "fps": 30.0,
             "telekinesis_count": 0,
+            "contact_flags": [],
+            "grader_revision": 3,
             "judge_mode": "deterministic",
             "judge_model": "geometry-grader-v1",
             "judge_locked": true
           },
-          "notes": "Harbor job geo_tier3_gemini_neon_high (44 antigravity planner steps, 1,106.8 s Harbor execution, 4.50M in / 73.3k out). Re-scored offline by hardened geometry-grader-v1."
+          "stats": {
+            "duration_s": 1106.8,
+            "tokens_in": 4501414,
+            "tokens_out": 73314,
+            "steps": 44,
+            "step_unit": "planner steps"
+          },
+          "notes": "Harbor job geo_tier3_gemini_neon_high."
         }
-      }
+      },
+      "family": "Gemini",
+      "harness": "Antigravity CLI",
+      "effort": "high"
     }
   ]
 }
