@@ -1,8 +1,9 @@
 // Entry point of the research report (index.html).
 
-import { EVIDENCE, buildLeaderboard, cellScore, isAiRow, loadConfig, loadManifest, unscoredReason } from "./data.js";
+import { EVIDENCE, buildLeaderboard, cellScore, familyIcon, isAiRow, loadConfig, loadManifest, unscoredReason } from "./data.js";
 import { badge, clear, el, fmtDuration, fmtReward, fmtScore, fmtTokens, fmtUsd, plural, scoreTone } from "./dom.js";
-import { chartIdentity, renderOutcomes, renderScoreChart, renderScoreLegend } from "./charts.js";
+import { renderBreakdown, renderRanking } from "./charts.js";
+import { raceHeadline, renderRace } from "./race.js";
 import { readLink } from "./links.js";
 import { ReportStage } from "./stage.js";
 
@@ -13,11 +14,8 @@ const state = {
   config: null,
   leaderboard: null,
   stage: null,
-  identity: null, // colors or letters per configuration, shared by the chart and the table
-  highlightId: null,
   activeRowId: null,
   sort: { key: "rank", dir: 1 },
-  showCalibration: true,
 };
 
 function setText(id, text) {
@@ -48,8 +46,9 @@ function scrollToStage() {
   target.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
 }
 
-function selectRun(modelId, tierId) {
-  state.stage?.select(modelId, tierId, { autoplay: true });
+// With a frame the run opens paused on it, otherwise it plays from the start.
+function selectRun(modelId, tierId, frame = null) {
+  state.stage?.select(modelId, tierId, { autoplay: !frame, frame, sync: true });
   scrollToStage();
 }
 
@@ -194,12 +193,12 @@ function renderLeaderboard() {
     tr.appendChild(rankTd);
     const modelTd = el("td", "col-model");
     const name = el("span", "lb-model-name", row.fullLabel);
-    const key = state.identity?.styles.get(row.id)?.key;
-    if (key) name.prepend(el("span", "legend-key", key));
-    else if (state.identity) {
-      const dot = el("span", "lb-dot"); // same color as this model's dots in the chart
-      dot.style.background = state.identity.styles.get(row.id)?.color;
-      name.prepend(dot);
+    const icon = familyIcon(row, state.config);
+    if (icon) {
+      const img = el("img", "model-icon");
+      img.src = icon;
+      img.alt = "";
+      name.prepend(img);
     }
     if (row.evidence === "provisional") name.appendChild(badge(EVIDENCE.provisional.label, EVIDENCE.provisional.tone));
     modelTd.appendChild(name);
@@ -260,65 +259,53 @@ function renderDemos() {
 
 // ---------- Charts ----------
 
-function setHighlight(rowId) {
-  state.highlightId = rowId;
-  renderCharts();
+function renderRaceChart() {
+  const { rows, tiers } = state.leaderboard;
+  setText("race-title", raceHeadline(rows));
+  const { shown, total } = renderRace($("chart-race"), { rows, tiers, config: state.config, onSelect: selectRun });
+  setText("race-foot", `${shown < total ? `The best ${shown} of ${total} are drawn. ` : ""}Averages of one to three attempts, so small gaps can be chance.`);
+}
+
+// SVG text does not wrap, so the chart is redrawn whenever its width changes.
+function wireRace() {
+  let width = 0;
+  new ResizeObserver(([entry]) => {
+    const next = Math.round(entry.contentRect.width);
+    if (next === width) return;
+    width = next;
+    requestAnimationFrame(renderRaceChart);
+  }).observe($("chart-race"));
 }
 
 function renderCharts() {
-  const { leaderboard, identity, showCalibration, highlightId } = state;
-  const shared = { rows: leaderboard.rows, identity, showCalibration, highlightId, onHighlight: setHighlight };
-  renderScoreLegend($("chart-slope-legend"), shared);
-  renderScoreChart($("chart-slope"), { ...shared, tiers: leaderboard.tiers, onSelect: selectRun });
-  renderOutcomes($("chart-outcomes"), $("chart-outcomes-sub"), {
-    allRows: leaderboard.allRows,
-    tiers: leaderboard.tiers,
-    config: state.config,
-    onSelect: selectRun,
-  });
-  setText(
-    "chart-foot",
-    [
-      identity.many ? "Pick a model in the legend to trace it across tasks." : "",
-      "Click a point to play that run.",
-      showCalibration ? "Dashed grey lines are synthetic grader demos." : "",
-    ]
-      .filter(Boolean)
-      .join(" ")
+  const { rows, tiers } = state.leaderboard;
+  renderRanking($("chart-ranking"), { rows, tiers, config: state.config, onSelect: selectRun });
+
+  // The strips need per-frame telemetry of every run, so they load only when scrolled near.
+  const tier = tiers.find((t) => t.id === state.config.breakdown_tier);
+  const host = $("chart-breakdown");
+  $("chart-breakdown-card").hidden = !tier;
+  if (!tier) return;
+  setText("chart-breakdown-title", `When the hand goes through the weapon: ${shortTitle(tier)}`);
+  const observer = new IntersectionObserver(
+    (entries) => {
+      if (!entries.some((e) => e.isIntersecting)) return;
+      observer.disconnect();
+      renderBreakdown(host, { rows, tier, onSelect: selectRun });
+    },
+    { rootMargin: "600px" }
   );
+  observer.observe(host);
 }
 
-function wireCharts() {
-  const toggle = $("chart-calibration");
-  const auto = state.config.chart_show_calibration;
-  state.showCalibration = auto === "auto" ? state.leaderboard.counts.verifiedModels === 0 : Boolean(auto);
-  toggle.checked = state.showCalibration;
-  toggle.addEventListener("change", () => {
-    state.showCalibration = toggle.checked;
-    renderCharts();
-  });
-  let raf = 0;
-  let lastWidth = 0;
-  const ro = new ResizeObserver((entries) => {
-    const w = Math.round(entries[0].contentRect.width);
-    if (w === lastWidth) return;
-    lastWidth = w;
-    cancelAnimationFrame(raf);
-    raf = requestAnimationFrame(() => renderCharts());
-  });
-  ro.observe($("chart-slope"));
-}
-
-// The model on the stage is the one marked in the table and traced in a crowded chart.
+// The model on the stage is the one marked in the table.
 function onStageSelect(modelId) {
   const picked = state.leaderboard.allRows.find((r) => r.id === modelId);
   if (!picked || !isAiRow(picked)) return;
   const rowId = picked.repeatOf || picked.id;
   if (rowId === state.activeRowId) return;
   state.activeRowId = rowId;
-  state.highlightId = rowId;
   renderLeaderboard();
-  renderCharts();
 }
 
 function fillTierBindings(manifest) {
@@ -359,11 +346,10 @@ async function init() {
     state.leaderboard = await buildLeaderboard(manifest, config);
     fillTierBindings(manifest);
     renderFacts(state);
-    state.identity = chartIdentity(state.leaderboard.rows, manifest);
     renderLeaderboard();
     renderPriceDate(config);
     renderDemos();
-    wireCharts();
+    wireRace();
     renderCharts();
     state.stage = new ReportStage({ manifest, config, leaderboard: state.leaderboard, onSelect: onStageSelect });
     await state.stage.init(readLink());

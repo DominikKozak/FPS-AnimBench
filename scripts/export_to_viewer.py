@@ -118,6 +118,9 @@ def _to_posix_rel(viewer_dir: Path, target_file: Path) -> str:
     return rel
 
 
+CRITERIA = ("mechanics", "contacts", "collisions", "anatomy", "readability")
+
+
 def _build_summary_cache(
     copied_files: dict[str, Path],
     clip_range: list[int] | None,
@@ -216,6 +219,9 @@ def _build_summary_cache(
     support_grip_seated = grip_obj["seated"] if isinstance(grip_obj.get("seated"), bool) else None
     mechanics_score = int(eval_obj["mechanics"]) if isinstance(eval_obj.get("mechanics"), (int, float)) else None
 
+    # Points (0-2) per grader criterion, for the "how the score builds up" chart. None when unscored.
+    criteria = {k: int(eval_obj[k]) for k in CRITERIA if isinstance(eval_obj.get(k), (int, float))}
+
     return {
         "reward": round(reward, 4) if reward is not None else None,
         "total_score": total_score,
@@ -232,6 +238,7 @@ def _build_summary_cache(
         "collision_severe": collision_severe,
         "support_grip_seated": support_grip_seated,
         "mechanics_score": mechanics_score,
+        "criteria": criteria if len(criteria) == len(CRITERIA) else None,
         "frame_count": frame_count,
         "playback_frame_count": playback_frame_count,
         "fps": fps,

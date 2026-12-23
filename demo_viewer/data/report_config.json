@@ -95,7 +95,14 @@
     }
   ],
   "default_case": "sonnet55-fire-recoil",
-  "chart_show_calibration": "auto",
+  "_family_icons_comment": "Company icon per model family, used in the charts and the table. A family without an icon shows only its name.",
+  "family_icons": {
+    "Claude": "icons/claude.svg",
+    "Gemini": "icons/gemini.svg",
+    "GPT": "icons/gpt.svg"
+  },
+  "_breakdown_tier_comment": "Task shown frame by frame in the second results chart. Remove the line to hide that chart.",
+  "breakdown_tier": "tier3_empty_reload",
   "verdict_rules": {
     "idle_return": {
       "_comment": "Only cyclic tasks start and end at idle. Tier 1 transitions from an unsafe pose into the safe grip, so it must never be checked for idle return. Matches tests/vlm_judge.py DEFAULT_IDLE_RETURN.",

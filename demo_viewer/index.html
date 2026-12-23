@@ -7,10 +7,7 @@
       name="description"
       content="FPS-AnimBench: an agentic benchmark testing whether AI agents can keyframe first-person hand and weapon animation in Blender, graded by a deterministic 3D geometry grader (collisions, contacts, anatomy). Pilot v0.1 research preview."
     />
-    <link
-      rel="icon"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231A1A18'/%3E%3Cpath d='M9 21h14M9 16h9M9 11h14' stroke='%23FAF9F5' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E"
-    />
+    <link rel="icon" type="image/svg+xml" href="./icons/favicon.svg" />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://dominikkozak.github.io/FPS-AnimBench/" />
     <meta property="og:title" content="Can an AI agent animate a hand that actually holds the weapon?" />
@@ -47,7 +44,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@112,700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap"
     />
     <link rel="stylesheet" href="./report.css" />
   </head>
@@ -56,7 +53,7 @@
 
     <header class="site-nav">
       <div class="wrap nav-inner">
-        <a class="wordmark" href="#top">FPS-AnimBench</a>
+        <a class="wordmark" href="#top"><img src="./icons/logo.svg" alt="" width="29" height="25" />FPS-AnimBench</a>
         <nav aria-label="Sections">
           <a href="#playtest">Playtest</a>
           <a href="#results">Results</a>
@@ -83,7 +80,18 @@
         <p class="report-error" id="report-error" role="alert" hidden></p>
       </section>
 
-      <!-- ② Playtest stage -->
+      <!-- ② Who leads -->
+      <section class="race wrap" id="race" aria-labelledby="race-title">
+        <figure class="race-card">
+          <figcaption>
+            <h2 class="race-title" id="race-title">Who leads</h2>
+            <p class="chart-sub">Every run goes through 15 checks, five per task. The line climbs when a check is passed and goes flat when it fails; it ends at the model's average score out of 10.</p>
+          </figcaption>
+          <div class="race-host" id="chart-race"></div>
+          <p class="chart-foot" id="race-foot"></p>
+        </figure>
+      </section>
+
       <section class="playtest wrap" id="playtest" aria-labelledby="playtest-title">
         <h2 class="visually-hidden" id="playtest-title">Playtest a graded run</h2>
         <div class="case-bar">
@@ -182,7 +190,7 @@
         </p>
       </section>
 
-      <!-- ③ Results -->
+      <!-- ④ Results -->
       <section class="results wrap" id="results" aria-labelledby="results-title">
         <div class="section-head">
           <h2 id="results-title">Results</h2>
@@ -198,26 +206,22 @@
           Provisional runs and synthetic grader demos are listed below, but they are not ranked.
         </div>
 
-        <div class="chart-grid">
-          <figure class="chart-card chart-wide">
-            <figcaption>
-              <span class="chart-title">Score by task</span>
-              <span class="chart-sub">Points out of 10. Vertical bars span the lowest and highest of repeated attempts.</span>
-            </figcaption>
-            <div class="chart-toolbar">
-              <div class="chart-legend" id="chart-slope-legend"></div>
-              <label class="chart-toggle"><input type="checkbox" id="chart-calibration" /> Show synthetic grader demos</label>
-            </div>
-            <div class="chart-host" id="chart-slope"></div>
-            <p class="chart-foot" id="chart-foot"></p>
-          </figure>
-
+        <div class="chart-stack">
           <figure class="chart-card">
             <figcaption>
-              <span class="chart-title">Where AI runs end</span>
-              <span class="chart-sub" id="chart-outcomes-sub"></span>
+              <span class="chart-title" >Where each model loses points</span>
+              <span class="chart-sub">Average score over the three tasks. A longer bar is better; each color is one task, worth up to 10 points. Click a color to play that run.</span>
             </figcaption>
-            <div class="chart-host" id="chart-outcomes"></div>
+            <div id="chart-ranking"></div>
+            <p class="chart-foot">Only one to three attempts each, so small gaps can be chance.</p>
+          </figure>
+
+          <figure class="chart-card" id="chart-breakdown-card" hidden>
+            <figcaption>
+              <span class="chart-title" id="chart-breakdown-title"></span>
+              <span class="chart-sub">Each strip is one attempt from first to last frame. Red means the hand is inside the weapon; the number counts clean frames. Click a strip to see that moment in 3D.</span>
+            </figcaption>
+            <div class="strip-host" id="chart-breakdown"></div>
           </figure>
         </div>
 

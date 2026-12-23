@@ -19,7 +19,8 @@ const DEFAULT_CONFIG = {
   api_prices: { models: {} },
   featured_cases: [],
   default_case: null,
-  chart_show_calibration: "auto",
+  breakdown_tier: null,
+  family_icons: {},
   verdict_rules: {
     idle_return: {
       tiers: ["tier2_fire_and_recoil", "tier3_empty_reload"],
@@ -125,6 +126,11 @@ export function modelMeta(model, config) {
 // "Claude Code · high effort", or "" when nothing is known.
 export function metaLine({ harness, effort }) {
   return [harness, effort ? `${effort} effort` : null].filter(Boolean).join(" · ");
+}
+
+// Company icon of a row (report_config.json -> family_icons), or null.
+export function familyIcon(row, config) {
+  return safeRelativeUrl(config.family_icons?.[row.family]) || null;
 }
 
 export function isAiRow(row) {
@@ -253,7 +259,7 @@ export async function buildLeaderboard(manifest, config) {
   const tiers = manifest.tiers;
   const tierIds = tiers.map((t) => t.id);
   const allRows = await Promise.all(
-    manifest.models.map(async (model) => {
+    manifest.models.map(async (model, order) => {
       const providerClass = config.provider_classes?.[model.provider] || null;
       const cells = {};
       for (const tierId of tierIds) {
@@ -273,6 +279,7 @@ export async function buildLeaderboard(manifest, config) {
           collisionSevere: typeof sc.collision_severe === "boolean" ? sc.collision_severe : null,
           supportGripSeated: typeof sc.support_grip_seated === "boolean" ? sc.support_grip_seated : null,
           mechanicsScore: typeof sc.mechanics_score === "number" ? sc.mechanics_score : null,
+          criteria: sc.criteria || null,
           telekinesisCount: Number(sc.telekinesis_count ?? 0),
           stats: run.stats || null,
           timedOut: run.stats?.timed_out === true,
@@ -289,6 +296,7 @@ export async function buildLeaderboard(manifest, config) {
       const meta = modelMeta(model, config);
       return {
         id: model.id,
+        order, // position in the manifest: keeps a color with its model when scores change
         model,
         displayName: modelDisplayName(model, config),
         shortName: modelShortName(model, config),

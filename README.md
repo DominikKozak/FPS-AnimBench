@@ -64,7 +64,7 @@ Controls: `1` (Trigger Discipline), `2` / `LMB` (Fire & Recoil), `R` / `3` (Empt
 
 Links are shareable: `index.html?model=<id>&tier=<id>&frame=<n>` opens one run, `inspector.html?model=<a>&b=<b>&tier=<id>&mode=compare` opens an A/B comparison.
 
-**What to edit by hand:** `demo_viewer/data/report_config.json` holds display names, short chart names, notes, demo labels, family names, the featured run, the verdict wording thresholds and `api_prices` (USD per 1M tokens behind the API cost column; add a line there for each new model). Scores always come from `runs_manifest.json`, which the export CLI writes. Colors and layout live in `report.css` (CSS variables at the top). `default_case` picks the run that plays on its own when the page opens. `share.png` (1200×630) is the preview image for shared links; replace the file to change it.
+**What to edit by hand:** `demo_viewer/data/report_config.json` holds display names, short chart names, notes, demo labels, family names, the featured run, the verdict wording thresholds and `api_prices` (USD per 1M tokens behind the API cost column; add a line there for each new model). Scores always come from `runs_manifest.json`, which the export CLI writes. Colors and layout live in `report.css` (CSS variables at the top). `default_case` picks the run that plays on its own when the page opens. `share.png` (1200×630) is the preview image for shared links; replace the file to change it. `icons/` holds the site logo, favicon and company icons (`family_icons` in the config maps them to model families), `breakdown_tier` picks the task shown frame by frame, and `brand/` keeps the logo sources plus the X avatar and banner.
 
 ### Syncing Tasks & Exporting Verifier Runs
 
