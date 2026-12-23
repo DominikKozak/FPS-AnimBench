@@ -82,9 +82,9 @@ The cascading cap on `Contacts` closes a loophole where a hand buried inside the
 
 | System (`model` + `harness` + `effort`) | Tier | Time (Harbor) | Steps | Tokens (in / out) | M | C | Col | A | R | **Total** | **Reward** | Key metrics |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| **Claude Sonnet 5.5** (`claude-code`, standard) | T1 · Discipline | 147.3 s | 14 turns | 312.6k / 6.0k | 1 | 1 | 2 | 2 | 2 | **8/10** | 0.800 | `LH→Grip 106.7 → 78.2 mm` (limit `70.6 mm`) · `0/16` col |
-| **Claude Sonnet 5.5** (`claude-code`, standard) | T2 · Fire & Recoil | 102.2 s | 13 turns | 290.1k / 7.3k | 2 | 2 | 1 | 2 | 2 | **9/10** | 0.900 | `16/24` col (`20` poly, graze; frame hits at `trig=0°`) |
-| **Claude Sonnet 5.5** (`claude-code`, standard) | T3 · Empty Reload | 118.3 s | 6 turns | 120.5k / 6.7k | 1 | 0 | 0 | 2 | 0 | **3/10** | 0.300 | `56/60` col (`210` poly, **severe**) · `0` wrist overbend |
+| **Claude Sonnet 5.5** (`claude-code`, medium) | T1 · Discipline | 147.3 s | 14 turns | 312.6k / 6.0k | 1 | 1 | 2 | 2 | 2 | **8/10** | 0.800 | `LH→Grip 106.7 → 78.2 mm` (limit `70.6 mm`) · `0/16` col |
+| **Claude Sonnet 5.5** (`claude-code`, medium) | T2 · Fire & Recoil | 102.2 s | 13 turns | 290.1k / 7.3k | 2 | 2 | 1 | 2 | 2 | **9/10** | 0.900 | `16/24` col (`20` poly, graze; frame hits at `trig=0°`) |
+| **Claude Sonnet 5.5** (`claude-code`, medium) | T3 · Empty Reload | 118.3 s | 6 turns | 120.5k / 6.7k | 1 | 0 | 0 | 2 | 0 | **3/10** | 0.300 | `56/60` col (`210` poly, **severe**) · `0` wrist overbend |
 | **Sonnet 5.5 Total / Mean** | **3/3 tiers** | **367.8 s** | **33 turns** | **723k / 19.9k** | — | — | — | — | — | **20/30** | **0.667** | `ret=(4.1 mm, 2.00°)` on T2; `0.0` on T3 |
 | **Gemini 4 Neon (High)** (`antigravity-cli-oauth`, `-high`, `allowNonWorkspaceAccess=True`) | T1 · Discipline | 351.6 s | 25 steps | 1.34M / 32.4k | 2 | 2 | 2 | 2 | 2 | **10/10** | 1.000 | `LH→Grip 106.7 → 55.9 mm` (`0.3 mm` from ref `55.6 mm`) |
 | **Gemini 4 Neon (High)** (`antigravity-cli-oauth`, `-high`, `allowNonWorkspaceAccess=True`) | T2 · Fire & Recoil | 427.1 s | 24 steps | 1.30M / 36.3k | 2 | 2 | 1 | 2 | 2 | **9/10** | 0.900 | `14/24` col (`17` poly, graze; frame hits at `trig=0°`) |
@@ -97,6 +97,23 @@ The cascading cap on `Contacts` closes a loophole where a hand buried inside the
   - `pilot_tier1_claude_sonnet46` (`claude-sonnet-4-6`, `claude-code`, T1 only) — terminated with `AgentTimeoutError` at `605.5 s` before the Tier 1 agent timeout was raised to `900 s` and before `left_hand_to_grip_m` telemetry existed.
   - `smoke_tier1_gpt54mini` (`gpt-5.4-mini`, `terminus-2`, T1 only) — `75.4 s` infrastructure smoke test; rejected by `prefilter.py` (`reward = 0.0`).
 - **Synthetic calibration fixtures (`grader_revision = 3`):** `valid_action` scores **`6/10`** under the T2 rubric and **`1/10`** under T3 (parts move without a hand; it scored `7/10` on both before revision 3), `collision_test` scores **`0/10`** (`severe` + `mechanics == 0`), and `nop_idle` is rejected by `prefilter.py` (**`0/10`**).
+
+### 4.1 Repeated runs (`N=3`, 22-23 Dec 2026)
+
+Claude Sonnet 5.5, Claude Sonnet 5.6 and Claude Opus 5.6, each 3 attempts on all 3 tasks (27 runs), Claude Code 2.1.356, `--effort high`, Harbor 0.30.0, 2 CPUs / 4 GB per trial, 3 trials at a time, unchanged v0.1 tasks.
+
+| System | T1 | T2 | T3 | Mean | Mean time (3 tasks) | Mean tokens (in / out) | API cost |
+|---|---|---|---|---:|---:|---:|---:|
+| Claude Opus 5.6 | 10, 10, 10 | 9, 10, 10 | 0ᵗ, 0ᵗ, 9 | **7.6** | 1,903 s | 2.36M / 74.9k | ≈ $3.62 |
+| Claude Sonnet 5.5 | 10, 10, 10 | 9, 9, 9 | 3, 3, 0ʳ | **7.0** | 651 s | 1.14M / 39.1k | ≈ $0.83 |
+| Claude Sonnet 5.6 | 10, 10, 10 | 9, 9, 9 | 0ᵗ, 0ᵗ, 0ᵗ | **6.3** | 2,085 s | 2.14M / 64.6k | ≈ $1.48 |
+
+ᵗ agent timeout (1,200 s) with nothing saved, ʳ rejected by the pre-filter (left-hand fingers opened on Frame 1).
+
+- **What counts:** every attempt that ran to its own end or to the task timeout, in start order, without selection. Seven Opus trials that were cut off by the subscription's usage limit were discarded whatever their score and run again.
+- **Effort correction:** the pilot Sonnet 5.5 runs used Claude Code's `medium` effort. Earlier versions of this document called it "standard".
+- **Conflict of interest:** the matrix was launched and exported by Claude Opus 5.6 working in Claude Code, which is also one of the evaluated models. Scores come only from the offline grader, and every run can be replayed in the viewer.
+- **Reading the result:** T1 and T2 no longer separate systems. T3 does, but it is dominated by the time limit, which the task text never states. `nproc` also reports 12 cores although the container may use 2.
 
 ---
 
@@ -123,7 +140,7 @@ This contrast is strictly a **qualitative observation from a single `N=1` pilot 
 Pilot v0.1 is a small research preview with explicit limitations that must be resolved before making leaderboard-grade or statistical claims:
 
 1. **Public-only 3-task pilot (contamination risk):** All 3 tasks, rubrics, and `.blend` scenes are public in-repo. There is no private held-out evaluation split yet.
-2. **Single rollout (`N=1`) & unequal harnesses/compute:** No variance estimates, confidence intervals, or `pass@k` exist. Pilot runs paired different harnesses (`claude-code` vs. `antigravity-cli-oauth`), reasoning efforts (standard vs. `-high`), and compute budgets (`5.1×` time, `9.9×` input tokens).
+2. **Few rollouts (`N=1` to `3`) & unequal harnesses/compute:** Three attempts show the spread but are too few for confidence intervals or `pass@k`. Pilot runs paired different harnesses (`claude-code` vs. `antigravity-cli-oauth`), reasoning efforts (medium vs. `-high`), and compute budgets (`5.1×` time, `9.9×` input tokens).
 3. **No human-alignment study yet:** `geometry-grader-v1` has not yet been correlated against blinded professional 3D animator ratings of FPS quality / *gun feel*.
 4. **Limited external reproducibility of the local `agy` OAuth runner:** `agents/agy_oauth.py` relies on a local `agy` binary and Google AI Pro OAuth credentials (`~/.fps_bench/agy-home`) rather than a standard pinned API runner.
 5. **Mesh-density-dependent collision counts & deferred rig fixes:** Raw polygon thresholds (`30` / `80` polys) depend on the `398`-poly blockout pistol (`mesh_wpn_trigger` = `26` polys) and will not transfer unchanged to 10k+ poly production meshes. Hand self-overlap (`i == j`) is also skipped in `xray_render.py`. Three rig-level fixes were intentionally deferred from v0.1 so the 6 pilot `.blend` files remain offline-regradable: (a) curling Tier 1 Frame 1 `index.R` inside `< 30 mm` of the trigger, (b) parenting `socket_trigger` to `wpn_trigger` instead of `wpn_root`, and (c) decoupling `wpn_mag` from `wpn_root` to eliminate the `ChildOf_hand_ik_L` double-transform when `wpn_root` moves during reload.

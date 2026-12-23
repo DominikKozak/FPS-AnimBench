@@ -13,14 +13,19 @@ FPS-AnimBench is a headless Blender 4.5 LTS benchmark in **Harbor** format evalu
 2. **Official Offline Grader `geometry-grader-v1`** (`tests/vlm_judge.py`, default mode) — runs with `network_mode = "no-network"` and zero API keys. Scores 5 criteria × `0–2` (`0–10` → `reward` `0.0–1.0`) purely from `telemetry.json`: Mechanics (including causal phase order, signed `+recoil`, cross-tier checks, and Tier 1 `support_grip`), Contacts & Anti-Telekinesis (parts must move with the hand that holds them; no one-frame teleports), BVH Collisions, Anatomy (wrist bend `<= 85°`, finger limits), and Readability (canonical F1 position & rotation idle return). A hard `mechanics == 0` cap keeps no-op animations at `<= 1/10`. An optional VLM layer (`--vlm` / `VLM_ENABLED=1`, off by default) is deterministically capped across all 5 criteria and never ranked.
 3. **Static WebGL Playtest & Research Report Viewer** (`demo_viewer/`) — zero-build static Three.js (`three@0.170.0`) app for interactive inspection of exported `.glb` animations (`1` Discipline, `LMB` / `2` Fire, `R` / `3` Reload) and **Compare A vs B**.
 
-## Exploratory Pilot v0.1 System Results (`N=1`)
+## Exploratory Pilot v0.1 System Results
 
-> **Caveat:** These are **exploratory single-trial (`N=1`) `(model + harness + reasoning effort)` system runs**, **not** a controlled apples-to-apples model ranking. The two agents ran on different harnesses, step units, reasoning efforts, and compute budgets (`5.1×` wall-clock, `9.9×` input tokens). Both ran on user OAuth subscriptions (`$0` API cost) inside allowlisted Docker containers; all 6 saved `.blend` artifacts were uniformly re-evaluated offline with the hardened `geometry-grader-v1` (grader revision 3; no pilot score changed). See [docs/METHODOLOGY.md](docs/METHODOLOGY.md) for full details and excluded exploratory jobs.
+> **Caveat:** These are exploratory runs of whole systems (model + harness + reasoning effort), **not** a controlled model ranking. The high-effort Claude rows average 3 attempts per task; the first pilot pair (Sonnet 5.5 medium, Gemini 4 Neon) has a single attempt. All runs were scored offline by `geometry-grader-v1` (revision 3) and ran on user subscriptions; API cost is an estimate. See [docs/METHODOLOGY.md](docs/METHODOLOGY.md).
 
-| System (`model` + `harness` + `effort`) | T1 · Discipline | T2 · Fire & Recoil | T3 · Empty Reload | Mean | Total Time | Total Tokens (in / out) |
+| System | T1 · Discipline | T2 · Fire & Recoil | T3 · Empty Reload | Mean | Time (3 tasks) | API cost |
 |---|---:|---:|---:|---:|---:|---:|
-| **Claude Sonnet 5.5** (`claude-code`, standard, turns) | **8/10** (`147.3 s`, 14) | **9/10** (`102.2 s`, 13) | **3/10** (`118.3 s`, 6) | **0.667** | `367.8 s` | `723k / 19.9k` |
-| **Gemini 4 Neon (High)** (`antigravity-cli-oauth`, `-high`, steps) | **10/10** (`351.6 s`, 25) | **9/10** (`427.1 s`, 24) | **1/10** (`1,106.8 s`, 44) | **0.667** | `1,885.5 s` (`5.1×`) | `7.15M / 142.0k` |
+| **Claude Opus 5.6** (Claude Code, high, 3 attempts) | 10 (10, 10, 10) | 9.7 (9, 10, 10) | 3 (0, 0, 9) | **7.6** | 31 min 43 s | ≈ $3.62 |
+| **Claude Sonnet 5.5** (Claude Code, high, 3 attempts) | 10 (10, 10, 10) | 9 (9, 9, 9) | 2 (3, 3, 0) | **7.0** | 10 min 51 s | ≈ $0.83 |
+| **Claude Sonnet 5.5** (Claude Code, medium, 1 attempt) | 8 | 9 | 3 | **6.7** | 6 min 08 s | ≈ $0.50 |
+| **Gemini 4 Neon** (Antigravity CLI, high, 1 attempt) | 10 | 9 | 1 | **6.7** | 31 min 26 s | ≈ $4.39 |
+| **Claude Sonnet 5.6** (Claude Code, high, 3 attempts) | 10 (10, 10, 10) | 9 (9, 9, 9) | 0 (0, 0, 0) | **6.3** | 34 min 45 s | ≈ $1.48 |
+
+Five of the zeros on T3 are runs that hit the 20-minute limit with an untouched scene (3× Sonnet 5.6, 2× Opus 5.6); the sixth (Sonnet 5.5) was rejected by the pre-filter. The task text does not mention the limit, which v0.2 has to fix.
 
 ## Quickstart & Local Verification
 

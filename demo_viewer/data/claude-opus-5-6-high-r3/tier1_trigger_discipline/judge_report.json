@@ -1,0 +1,69 @@
+{
+  "schema": "fps_animbench_judge_report_v1",
+  "grader_revision": 3,
+  "mode": "deterministic",
+  "provider": "geometry",
+  "model": "geometry-grader-v1",
+  "latency_sec": 0.0003,
+  "total_score": 10,
+  "max_score": 10,
+  "reward": 1.0,
+  "reference_files": [],
+  "deterministic_telekinesis_flags": [],
+  "support_grip_check": {
+    "metric": "left_hand_to_grip_m",
+    "reference_seated_mm": 55.6,
+    "max_final_mm": 70.6,
+    "start_mm": 106.7,
+    "end_mm": 55.6,
+    "end_minus_reference_mm": 0.0,
+    "end_offset_mm": 0.0,
+    "end_offset_deg": 0.0,
+    "max_offset_mm": 25.0,
+    "max_offset_deg": 35.0,
+    "pose_ok": true,
+    "seated": true,
+    "moved_away": false
+  },
+  "collision_check": {
+    "max_col_polys": 0,
+    "collision_frames": 0,
+    "evaluated_frames": 16,
+    "frames_above_minor": 0,
+    "frames_above_minor_ratio": 0.0,
+    "minor_max_polys": 30,
+    "severe_max_polys": 80,
+    "severe_sustained_frame_ratio": 0.3,
+    "max_depth_mm": 0.0,
+    "max_sweep_depth_mm": 0.0,
+    "graze_max_depth_mm": 10.0,
+    "severe_depth_mm": 20.0,
+    "band": 2,
+    "severe": false,
+    "severe_reasons": []
+  },
+  "contact_integrity": {
+    "flags": [],
+    "severe": [],
+    "frames": {}
+  },
+  "model_attempts": [],
+  "judge_chain": [
+    "geometry-grader-v1"
+  ],
+  "judge_locked": true,
+  "evaluation": {
+    "mechanics": 2,
+    "mechanics_reason": "Safe trigger discipline held (trig=0.0deg, end Idx->Trig=44.9mm, LH->Grip 106.7->55.6mm).",
+    "contacts": 2,
+    "contacts_reason": "No telekinetic motion flags detected against telemetry thresholds.",
+    "collisions": 2,
+    "collisions_reason": "Zero BVH collisions across all evaluated frames.",
+    "anatomy": 2,
+    "anatomy_reason": "All finger limits respected and wrists stayed below 85 deg overbend threshold.",
+    "readability": 2,
+    "readability_reason": "Safe pose settles cleanly inside both camera views with no collisions.",
+    "telekinesis_flags": [],
+    "overall_summary": "[geometry-grader-v1] Total 10/10 (telekinesis_flags=0, max_col_polys=0)."
+  }
+}
