@@ -503,6 +503,21 @@ export function buildHumanVerdict({ verdict, telemetry, tierId, run, rules, judg
     if (findings.length === 0) {
       findings.push({ severity: "fail", title: "Rejected by the deterministic checks", short: "rejected", evidence: "prefilter.passed=false" });
     }
+    if (run?.stats?.timed_out) {
+      const unchanged = findings[0].short === "nothing was animated";
+      findings.unshift({
+        severity: "fail",
+        title: "The agent hit the task's time limit",
+        short: "ran out of time",
+        evidence: `AgentTimeoutError after ${Math.round(run.stats.duration_s || 0)} s`,
+      });
+      return {
+        headline: unchanged ? "Ran out of time before saving an animation." : "Ran out of time with an invalid scene.",
+        tone: "fail",
+        findings,
+        notes: ["Whatever is in the scene file at the time limit gets graded. This one fails the integrity checks, so the score is 0."],
+      };
+    }
     notes.push("Rejected by the integrity checks, so the score is fixed at 0 and the rubric is not scored.");
     return {
       headline: `Rejected: ${findings[0].short}.`,
@@ -545,6 +560,8 @@ export function buildHumanVerdict({ verdict, telemetry, tierId, run, rules, judg
       findings.push({ severity: "pass", title: "Joints stay within anatomical limits" });
     }
   }
+
+  if (run?.stats?.timed_out) notes.push("The agent hit the time limit; the scene saved by then was scored.");
 
   const order = { fail: 0, warn: 1, pass: 2 };
   findings.sort((a, b) => order[a.severity] - order[b.severity]);

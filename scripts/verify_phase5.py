@@ -237,6 +237,9 @@ def main() -> int:
         if m.get("id") == "nop_idle" or m.get("provider") == "baseline-nop":
             continue
         for tier_id, run in m.get("runs", {}).items():
+            # An agent that ran out of time without saving hands in the untouched start scene.
+            if (run.get("stats") or {}).get("timed_out") and run.get("visual_fallback") and not run["summary_cache"].get("reward"):
+                continue
             glb_path = VIEWER_DIR / run["paths"]["glb"]
             anim_cnt, dur_s, max_t, max_r = check_glb_motion(glb_path)
             if anim_cnt < 1 or dur_s <= 0.0 or max_t <= 0.005:

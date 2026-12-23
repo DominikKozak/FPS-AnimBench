@@ -269,6 +269,8 @@ def _harbor_stats(trial_dir: Path) -> dict[str, Any]:
             stats[dst] = int(usage[src])
     if isinstance(usage.get("cost_usd"), (int, float)):
         stats["cost_usd"] = round(float(usage["cost_usd"]), 4)
+    if (result.get("exception_info") or {}).get("exception_type") == "AgentTimeoutError":
+        stats["timed_out"] = True
     return stats
 
 

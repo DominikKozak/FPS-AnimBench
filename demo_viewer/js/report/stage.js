@@ -4,7 +4,7 @@
 import { PlaytestViewport } from "../viewport.js";
 import { extractVerdict, renderInspectorSingle, safeRelativeUrl } from "../inspector.js";
 import { badge, clear, el, fmtDuration, fmtReward, fmtTokens, fmtUsd, scoreTone } from "./dom.js";
-import { EVIDENCE, cellScore, isAiRow, loadRunDetails } from "./data.js";
+import { EVIDENCE, cellScore, isAiRow, loadRunDetails, unscoredReason } from "./data.js";
 import { RUBRIC_LABELS, buildHumanVerdict } from "./verdicts.js";
 import { ModelPicker } from "./picker.js";
 import { describeIssue, frameIssues, issueSummary, problemStarts } from "./issues.js";
@@ -471,7 +471,7 @@ export class ReportStage {
     const ev = cell?.evidence || row?.evidence;
     // "Verified" needs no label and demos say so in their name; a provisional score must be marked.
     if (ev === "provisional") this.dom.hudEvidence.appendChild(badge(EVIDENCE[ev]?.label || ev, EVIDENCE[ev]?.tone || "muted"));
-    this.dom.hudScore.textContent = !cell ? "Not run" : `${cellScore(cell)}/${cell.maxScore}${cell.stage === "prefilter" ? " · rejected" : ""}`;
+    this.dom.hudScore.textContent = !cell ? "Not run" : `${cellScore(cell)}/${cell.maxScore}${unscoredReason(cell) ? ` · ${unscoredReason(cell)}` : ""}`;
     this.dom.hudScore.dataset.tone = cell ? scoreTone(cell.reward, cell.stage) : "muted";
     const other = this.compareTarget(modelId, tierId);
     this.dom.inspectorLink.href = inspectorHref({ model: modelId, b: other, tier: tierId });
@@ -757,7 +757,7 @@ export class ReportStage {
     head.appendChild(el("h3", `verdict-headline tone-${human.tone}`, human.headline));
     const score = el("div", "verdict-score");
     score.appendChild(el("span", "verdict-reward num", `${cellScore(cell)}/${cell.maxScore}`));
-    score.appendChild(el("span", "verdict-score-sub", cell.stage === "prefilter" ? "rejected before scoring" : `reward ${fmtReward(cell.reward)}`));
+    score.appendChild(el("span", "verdict-score-sub", unscoredReason(cell) ? (cell.timedOut ? "ran out of time" : "rejected before scoring") : `reward ${fmtReward(cell.reward)}`));
     head.appendChild(score);
     panel.appendChild(head);
 

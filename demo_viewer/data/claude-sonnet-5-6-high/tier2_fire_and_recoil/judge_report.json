@@ -1,0 +1,55 @@
+{
+  "schema": "fps_animbench_judge_report_v1",
+  "grader_revision": 3,
+  "mode": "deterministic",
+  "provider": "geometry",
+  "model": "geometry-grader-v1",
+  "latency_sec": 0.0001,
+  "total_score": 9,
+  "max_score": 10,
+  "reward": 0.9,
+  "reference_files": [],
+  "deterministic_telekinesis_flags": [],
+  "support_grip_check": null,
+  "collision_check": {
+    "max_col_polys": 4,
+    "collision_frames": 10,
+    "evaluated_frames": 24,
+    "frames_above_minor": 0,
+    "frames_above_minor_ratio": 0.0,
+    "minor_max_polys": 30,
+    "severe_max_polys": 80,
+    "severe_sustained_frame_ratio": 0.3,
+    "max_depth_mm": 0.4,
+    "max_sweep_depth_mm": 0.3,
+    "graze_max_depth_mm": 10.0,
+    "severe_depth_mm": 20.0,
+    "band": 1,
+    "severe": false,
+    "severe_reasons": []
+  },
+  "contact_integrity": {
+    "flags": [],
+    "severe": [],
+    "frames": {}
+  },
+  "model_attempts": [],
+  "judge_chain": [
+    "geometry-grader-v1"
+  ],
+  "judge_locked": true,
+  "evaluation": {
+    "mechanics": 2,
+    "mechanics_reason": "Fire check: slide=44.0mm, trig=22.0deg, recoil=+11.0deg.",
+    "contacts": 2,
+    "contacts_reason": "No telekinetic motion flags detected against telemetry thresholds.",
+    "collisions": 1,
+    "collisions_reason": "Local graze only: at most 4 polys (<= 30) over 10 frame(s).",
+    "anatomy": 2,
+    "anatomy_reason": "All finger limits respected and wrists stayed below 85 deg overbend threshold.",
+    "readability": 2,
+    "readability_reason": "Returns cleanly to canonical idle (pos_err=0.0mm, rot_err=0.00deg).",
+    "telekinesis_flags": [],
+    "overall_summary": "[geometry-grader-v1] Total 9/10 (telekinesis_flags=0, max_col_polys=4)."
+  }
+}

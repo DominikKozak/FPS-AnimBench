@@ -293,6 +293,7 @@ const OUTCOMES = [
   { id: "incomplete", label: "Incomplete grip or mechanics", tone: "warn" },
   { id: "telekinesis", label: "Parts move without contact", tone: "contact" },
   { id: "collision", label: "Hand clips through the weapon", tone: "fail" },
+  { id: "timeout", label: "Ran out of time", tone: "critical" },
   { id: "prefilter", label: "Rejected before scoring", tone: "critical" },
 ];
 const OUTCOME_CHIP_LIMIT = 6;

@@ -1,6 +1,6 @@
 // Entry point of the research report (index.html).
 
-import { EVIDENCE, buildLeaderboard, cellScore, isAiRow, loadConfig, loadManifest } from "./data.js";
+import { EVIDENCE, buildLeaderboard, cellScore, isAiRow, loadConfig, loadManifest, unscoredReason } from "./data.js";
 import { badge, clear, el, fmtDuration, fmtReward, fmtScore, fmtTokens, fmtUsd, plural, scoreTone } from "./dom.js";
 import { chartIdentity, renderOutcomes, renderScoreChart, renderScoreLegend } from "./charts.js";
 import { readLink } from "./links.js";
@@ -90,7 +90,11 @@ function tierCell(row, tier) {
   const btn = scoreButton(text, score.mean / 10, cell.stage, label, () => selectRun(attempt.id, tier.id));
   btn.dataset.tone = scoreTone(score.mean / 10, cell.stage); // not for grader demos: there a low score is the right result
   if (score.n > 1) btn.appendChild(el("span", "lb-sub lb-attempts", `runs: ${score.values.map(fmtScore).join(", ")}`));
-  else if (cell.stage === "prefilter") btn.appendChild(el("span", "lb-sub tone-fail", "rejected"));
+  const reasons = row.attempts.map((r) => unscoredReason(r.cells[tier.id])).filter(Boolean);
+  for (const reason of new Set(reasons)) {
+    const count = reasons.filter((r) => r === reason).length;
+    btn.appendChild(el("span", "lb-sub lb-attempts tone-fail", score.n > 1 ? `${count}× ${reason}` : reason));
+  }
   if (usd) btn.appendChild(el("span", "lb-sub lb-usd num", usd));
   td.appendChild(btn);
   return td;

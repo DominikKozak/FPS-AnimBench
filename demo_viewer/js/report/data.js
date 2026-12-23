@@ -275,6 +275,7 @@ export async function buildLeaderboard(manifest, config) {
           mechanicsScore: typeof sc.mechanics_score === "number" ? sc.mechanics_score : null,
           telekinesisCount: Number(sc.telekinesis_count ?? 0),
           stats: run.stats || null,
+          timedOut: run.stats?.timed_out === true,
           costUsd: runCostUsd(run.stats, apiPrice(model.id, config)),
           judge,
           evidence: runEvidenceClass(providerClass, judge, config),
@@ -368,9 +369,15 @@ export async function buildLeaderboard(manifest, config) {
   return { rows, allRows, tiers, counts };
 }
 
+// Why a run got 0 without being scored, or null when it was scored.
+export function unscoredReason(cell) {
+  if (cell?.stage !== "prefilter") return null;
+  return cell.timedOut ? "out of time" : "rejected";
+}
+
 // Exclusive "where did this run end" category, aligned with geometry-grader-v1 bands.
 export function runOutcome(cell, config) {
-  if (cell.stage === "prefilter") return "prefilter";
+  if (cell.stage === "prefilter") return cell.timedOut ? "timeout" : "prefilter";
   const minor = Number(config?.verdict_rules?.collision_severity?.minor_max_polys ?? 30);
   const severe = cell.collisionSevere === true;
   const heavyCollision = cell.collisionBand !== null ? cell.collisionBand === 0 : cell.maxCollidingPolygons > minor;

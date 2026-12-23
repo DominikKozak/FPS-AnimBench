@@ -191,7 +191,7 @@ function updateSlotHud(slotKey) {
   const tone = toneForReward(verdict.reward, verdict.stage);
   d.score.className = `vp-pill ${tone}`;
   if (verdict.stage === "prefilter") {
-    d.score.textContent = `0/${verdict.maxScore} · rejected`;
+    d.score.textContent = `0/${verdict.maxScore} · ${s.run?.stats?.timed_out ? "out of time" : "rejected"}`;
   } else if (verdict.totalScore !== null && verdict.totalScore !== undefined) {
     d.score.textContent = `${verdict.totalScore}/${verdict.maxScore}`;
   } else {
