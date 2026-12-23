@@ -5,11 +5,12 @@
 import { buildDuels, standings } from "../../demo_viewer/js/report/duels.js";
 
 const SITE_DATA_TTL_MS = 5 * 60 * 1000;
+const RECHECK_MS = 15 * 1000; // an unknown pair may just be newer than our copy of the site
 let siteData = null; // { at, manifest, config, duels }, shared by requests of one running instance
 
 // Valid pairs come from the published site, so a new model needs no change here.
-async function loadSite(env) {
-  if (siteData && Date.now() - siteData.at < SITE_DATA_TTL_MS) return siteData;
+async function loadSite(env, maxAgeMs = SITE_DATA_TTL_MS) {
+  if (siteData && Date.now() - siteData.at < maxAgeMs) return siteData;
   const read = async (name) => {
     const resp = await fetch(`${env.SITE_URL}data/${name}`);
     if (!resp.ok) throw new Error(`${name}: HTTP ${resp.status}`);
@@ -35,10 +36,14 @@ async function voterId(request, env) {
 
 async function postVote(request, env) {
   const body = await request.json().catch(() => null);
-  const { config, duels } = await loadSite(env);
-  const duel = duels.get(body?.duel);
-  const clip = duel?.clips.find((c) => c.id === body.winner);
-  if (!clip || body.round !== config.arena?.round) return [400, { error: "Unknown pair" }];
+  const find = ({ config, duels }) => {
+    const duel = body?.round === config.arena?.round ? duels.get(body?.duel) : null;
+    const clip = duel?.clips.find((c) => c.id === body.winner);
+    return clip && { duel, clip };
+  };
+  const match = find(await loadSite(env)) || find(await loadSite(env, RECHECK_MS));
+  if (!match) return [400, { error: "Unknown pair" }];
+  const { duel, clip } = match;
   const loser = duel.clips.find((c) => c !== clip);
   const voter = await voterId(request, env);
 
