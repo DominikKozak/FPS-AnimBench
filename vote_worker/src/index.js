@@ -1,0 +1,96 @@
+// Vote server for the blind A/B duels. Cloudflare Worker + D1; setup steps are in README.md.
+//   POST /vote       { round, duel, winner }  -> { counted, tally: { clipId: votes } }
+//   GET  /standings?round=v0.1                -> { total, rows: [{ id, wins, duels }] }
+
+import { buildDuels, standings } from "../../demo_viewer/js/report/duels.js";
+
+const SITE_DATA_TTL_MS = 5 * 60 * 1000;
+let siteData = null; // { at, manifest, config, duels }, shared by requests of one running instance
+
+// Valid pairs come from the published site, so a new model needs no change here.
+async function loadSite(env) {
+  if (siteData && Date.now() - siteData.at < SITE_DATA_TTL_MS) return siteData;
+  const read = async (name) => {
+    const resp = await fetch(`${env.SITE_URL}data/${name}`);
+    if (!resp.ok) throw new Error(`${name}: HTTP ${resp.status}`);
+    return resp.json();
+  };
+  const [manifest, config] = await Promise.all([read("runs_manifest.json"), read("report_config.json")]);
+  siteData = { at: Date.now(), manifest, config, duels: buildDuels(manifest, config) };
+  return siteData;
+}
+
+// One visitor for one day. The address itself is never stored: only this keyed hash, which changes
+// every day and is erased by the nightly cleanup below. IPv6 users own a whole /64 block.
+async function voterId(request, env) {
+  if (!env.VOTER_SECRET) throw new Error("VOTER_SECRET is not set");
+  const ip = request.headers.get("cf-connecting-ip") || "unknown";
+  const network = ip.includes(":") ? ip.split(":").slice(0, 4).join(":") : ip;
+  const encoder = new TextEncoder();
+  const key = await crypto.subtle.importKey("raw", encoder.encode(env.VOTER_SECRET), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const day = new Date().toISOString().slice(0, 10);
+  const mac = await crypto.subtle.sign("HMAC", key, encoder.encode(`${day}|${network}`));
+  return [...new Uint8Array(mac)].slice(0, 16).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+async function postVote(request, env) {
+  const body = await request.json().catch(() => null);
+  const { config, duels } = await loadSite(env);
+  const duel = duels.get(body?.duel);
+  const clip = duel?.clips.find((c) => c.id === body.winner);
+  if (!clip || body.round !== config.arena?.round) return [400, { error: "Unknown pair" }];
+  const loser = duel.clips.find((c) => c !== clip);
+  const voter = await voterId(request, env);
+
+  // Both limits are checked in the same statement as the insert, so parallel requests cannot pass them.
+  // The tallies table is updated by a trigger (schema.sql).
+  const insert = await env.DB.prepare(
+    `INSERT INTO votes (round, duel, winner, loser, voter)
+     SELECT ?1, ?2, ?3, ?4, ?5
+     WHERE (SELECT COUNT(*) FROM votes WHERE voter = ?5) < ?6
+       AND (SELECT COUNT(*) FROM votes WHERE voter = ?5 AND round = ?1 AND duel = ?2) < ?7`
+  )
+    .bind(body.round, duel.key, clip.id, loser.id, voter, Number(env.MAX_VOTES_PER_DAY), Number(env.MAX_VOTES_PER_PAIR))
+    .run();
+  const { results } = await env.DB.prepare("SELECT winner, n FROM tallies WHERE round = ? AND duel = ?").bind(body.round, duel.key).all();
+  return [200, { counted: insert.meta.changes > 0, tally: Object.fromEntries(results.map((r) => [r.winner, r.n])) }];
+}
+
+async function getStandings(url, env) {
+  const { manifest } = await loadSite(env);
+  const { results } = await env.DB.prepare("SELECT winner, loser, n FROM tallies WHERE round = ?").bind(url.searchParams.get("round") || "").all();
+  return [200, { total: results.reduce((sum, r) => sum + r.n, 0), rows: standings(results, manifest) }];
+}
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    const origin = request.headers.get("origin");
+    const allowed = env.ALLOWED_ORIGINS.split(",").map((o) => o.trim()).includes(origin);
+    const headers = { "content-type": "application/json", vary: "origin" };
+    if (allowed) headers["access-control-allow-origin"] = origin;
+    const reply = ([status, data]) => new Response(status === 204 ? null : JSON.stringify(data), { status, headers });
+
+    if (request.method === "OPTIONS") {
+      headers["access-control-allow-methods"] = "GET, POST";
+      headers["access-control-allow-headers"] = "content-type";
+      headers["access-control-max-age"] = "86400";
+      return reply([204]);
+    }
+    try {
+      if (request.method === "POST" && url.pathname === "/vote") {
+        return reply(allowed ? await postVote(request, env) : [403, { error: "Votes are accepted from the site only" }]);
+      }
+      if (request.method === "GET" && url.pathname === "/standings") return reply(await getStandings(url, env));
+      return reply([404, { error: "Not found" }]);
+    } catch (err) {
+      console.error(err);
+      return reply([500, { error: "Vote server error" }]);
+    }
+  },
+
+  // Nightly: forget who voted, keep the votes. A hash is only needed on the day it was made.
+  async scheduled(event, env) {
+    await env.DB.prepare("UPDATE votes SET voter = NULL WHERE voter IS NOT NULL AND created_at < datetime('now', '-1 day')").run();
+  },
+};

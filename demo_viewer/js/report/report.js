@@ -6,6 +6,8 @@ import { renderBreakdown, renderRanking } from "./charts.js";
 import { raceHeadline, renderRace } from "./race.js";
 import { readLink } from "./links.js";
 import { ReportStage } from "./stage.js";
+import { HeroScene } from "./hero.js";
+import { Arena } from "./arena.js";
 
 const $ = (id) => document.getElementById(id);
 const state = {
@@ -14,6 +16,7 @@ const state = {
   config: null,
   leaderboard: null,
   stage: null,
+  arena: null,
   activeRowId: null,
   sort: { key: "rank", dir: 1 },
 };
@@ -23,12 +26,11 @@ function setText(id, text) {
   if (node) node.textContent = text;
 }
 
-// One line of numbers under the headline.
+// One line of numbers in the footer.
 function renderFacts({ manifest, leaderboard }) {
   const { counts, rows } = leaderboard;
   const aiCount = counts.verifiedRuns + counts.provisionalRuns;
   const aiRows = rows.filter(isAiRow);
-  setText("fact-tasks", plural(manifest.tiers.length, "task"));
   setText("fact-runs", plural(aiCount, "AI run"));
   setText("fact-configs", plural(aiRows.length, "configuration"));
   setText("results-count", plural(aiCount, "AI run"));
@@ -308,6 +310,14 @@ function onStageSelect(modelId) {
   renderLeaderboard();
 }
 
+// The header is see-through over the hero and solid below it; the phone vote bar follows the hero too.
+function wireChrome() {
+  new IntersectionObserver(
+    ([entry]) => document.body.classList.toggle("is-past-hero", !entry.isIntersecting),
+    { rootMargin: "-72px 0px 0px 0px" }
+  ).observe(document.querySelector(".hero"));
+}
+
 function fillTierBindings(manifest) {
   for (const node of document.querySelectorAll("[data-tier-frames]")) {
     const t = manifest.tiers.find((x) => x.id === node.dataset.tierFrames);
@@ -326,6 +336,7 @@ window.__FPS_BENCH_REPORT__ = {
     counts: state.leaderboard?.counts || null,
     rows: (state.leaderboard?.rows || []).map((r) => ({ id: r.id, evidence: r.evidence, rank: r.rank, mean: r.mean })),
     stage: state.stage?.getDebugState() || null,
+    arena: state.arena?.getDebugState() || null,
   }),
   select: (modelId, tierId) => state.stage?.select(modelId, tierId, { autoplay: false }),
   setTab: (tab) => state.stage?.setTab(tab),
@@ -351,6 +362,10 @@ async function init() {
     renderDemos();
     wireRace();
     renderCharts();
+    wireChrome();
+    state.arena = new Arena(state);
+    state.arena.init();
+    new HeroScene(state).init().catch((err) => console.warn("[report] Hero scene unavailable:", err));
     state.stage = new ReportStage({ manifest, config, leaderboard: state.leaderboard, onSelect: onStageSelect });
     await state.stage.init(readLink());
     state.ready = true;

@@ -63,26 +63,34 @@ export class PlaytestViewport {
     this.container = container;
     this.slotId = slotId;
     // Optional stage styling; defaults keep the technical inspector look unchanged
+    // `background: null` keeps the canvas transparent, so the page's own backdrop shows through.
+    const transparent = options.background === null;
     const background = Number.isFinite(options.background) ? options.background : 0x3b4454;
     const gridMajor = Number.isFinite(options.gridMajor) ? options.gridMajor : 0x64748b;
     const gridMinor = Number.isFinite(options.gridMinor) ? options.gridMinor : 0x475569;
     // Optional per-model zoom limits (factors of the rig's bounding radius / default orbit
     // distance). Without them the inspector keeps its fixed 0.14–2.8 m range.
     this.zoomLimits = options.zoomLimits || null;
+    // Optional framing of the FPS camera: `cover` lets a tall window crop the sides instead of
+    // shrinking the hands; `zoom` enlarges it; `shift` moves it by a fraction of the window ({x, y}).
+    this.cover = options.cover === true;
+    this.fpsZoom = Number(options.zoom) || 1;
+    this.shift = options.shift || null;
 
     this.renderer = new THREE.WebGLRenderer({
       canvas,
       antialias: true,
+      alpha: transparent,
       powerPreference: "high-performance",
       preserveDrawingBuffer: true,
     });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.NoToneMapping;
-    this.renderer.setClearColor(background, 1);
+    this.renderer.setClearColor(background, transparent ? 0 : 1);
 
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(background);
+    this.scene.background = transparent ? null : new THREE.Color(background);
 
     // Balanced studio lighting matching our matte Blender shading
     const hemi = new THREE.HemisphereLight(0xeef4ff, 0x2f3642, 1.35);
@@ -315,6 +323,18 @@ export class PlaytestViewport {
     });
   }
 
+  // Places the orbit camera close to the weapon, seen from the default direction.
+  frameWeapon(radiusFactor) {
+    const weapon = this.bonesByName.get("wpn_root");
+    if (!weapon) return;
+    const dir = this.defaultOrbitPos.clone().sub(this.defaultOrbitTarget).normalize();
+    weapon.getWorldPosition(this.controls.target);
+    this.orbitCamera.position.copy(this.controls.target).addScaledVector(dir, this.orbitSphereRadius * radiusFactor);
+    this.orbitUserMoved = true; // a resize must not undo this framing
+    this.controls.update();
+    this.render();
+  }
+
   // factor < 1 zooms in, > 1 zooms out; clamped to the controls' distance limits.
   zoomBy(factor, durationMs = 200) {
     if (this.cameraMode !== "orbit") return;
@@ -536,13 +556,26 @@ export class PlaytestViewport {
     const aspect = w / h;
 
     // Preserve exact native (74°) horizontal FOV AND never drop below native vertical FOV
-    const requiredVFovForH = hFovToVFov(this.nativeFpsHFov, aspect);
+    const requiredVFovForH = this.cover ? 0 : hFovToVFov(this.nativeFpsHFov, aspect);
     this.fpsCamera.fov = Math.min(110, Math.max(this.nativeFpsVFov, requiredVFovForH));
     this.fpsCamera.aspect = aspect;
+    this.fpsCamera.zoom = this.fpsZoom;
     this.fpsCamera.updateProjectionMatrix();
 
     this.orbitCamera.aspect = aspect;
     this.orbitCamera.updateProjectionMatrix();
+
+    if (this.shift) {
+      this.fpsCamera.setViewOffset(w, h, -this.shift.x * w, -this.shift.y * h, w, h);
+    }
+  }
+
+  // Changes the FPS framing; see `zoom` and `shift` above.
+  setFraming({ zoom, shift }) {
+    this.fpsZoom = Number(zoom) || 1;
+    this.shift = shift || null;
+    this.syncCameraProjection();
+    this.render();
   }
 
   resize() {

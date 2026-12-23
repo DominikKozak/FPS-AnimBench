@@ -1,0 +1,17 @@
+name = "fps-animbench-votes"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+SITE_URL = "https://dominikkozak.github.io/FPS-AnimBench/"
+ALLOWED_ORIGINS = "https://dominikkozak.github.io"
+MAX_VOTES_PER_DAY = "150"  # per internet connection; a family or an office shares one
+MAX_VOTES_PER_PAIR = "2"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "fps-animbench-votes"
+database_id = "00000000-0000-0000-0000-000000000000"  # printed by `wrangler d1 create`
+
+[triggers]
+crons = ["17 3 * * *"]

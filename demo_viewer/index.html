@@ -44,56 +44,126 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@112,700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..112,500..700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap"
     />
     <link rel="stylesheet" href="./report.css" />
   </head>
   <body>
-    <a class="skip-link" href="#playtest">Skip to the playtest</a>
+    <a class="skip-link" href="#vote">Skip to voting</a>
 
-    <header class="site-nav">
-      <div class="wrap nav-inner">
-        <a class="wordmark" href="#top"><img src="./icons/logo.svg" alt="" width="29" height="25" />FPS-AnimBench</a>
+    <header class="site-nav" id="site-nav">
+      <div class="nav-inner">
+        <a class="wordmark" href="#top"><img class="logo-on-light" src="./icons/logo.svg" alt="" width="29" height="25" /><img class="logo-on-dark" src="./icons/logo-light.svg" alt="" width="29" height="25" />FPS-AnimBench</a>
         <nav aria-label="Sections">
-          <a href="#playtest">Playtest</a>
-          <a href="#results">Results</a>
+          <a href="#race">Results</a>
+          <a href="#playtest">Play</a>
           <a href="#tasks">Tasks</a>
           <a href="#method">Method</a>
-          <a class="nav-inspector" href="./inspector.html">Full inspector →</a>
-          <a class="nav-github" href="https://github.com/DominikKozak/FPS-AnimBench">GitHub</a>
+          <a href="https://github.com/DominikKozak/FPS-AnimBench">GitHub</a>
         </nav>
-        <span class="pilot-pill">Pilot v0.1</span>
+        <a class="nav-vote" href="#vote">Vote</a>
       </div>
     </header>
 
     <main id="top">
-      <!-- ① Hero -->
-      <section class="hero wrap" aria-labelledby="hero-title">
-        <h1 id="hero-title">Can an AI agent animate a hand that actually holds the weapon?</h1>
-        <p class="lede">
-          AI agents get a rigged pistol scene in Blender and animate it with code. A geometry grader then checks every
-          frame: does each part move <em>because a hand touched it</em>?
+      <!-- ① Hero: the featured run (report_config.json -> default_case) plays behind the headline -->
+      <section class="hero" aria-labelledby="hero-title">
+        <div class="hero-stage" id="hero-stage">
+          <canvas id="hero-canvas" aria-hidden="true"></canvas>
+        </div>
+        <div class="hero-text">
+          <h1 id="hero-title">Can AI animate a hand that actually holds the weapon?</h1>
+          <p class="lede">AI agents animate a pistol in Blender, using only code. We measure every frame. You pick what looks right.</p>
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="#vote">Vote</a>
+            <a class="btn btn-quiet" href="#race">See results</a>
+          </div>
+        </div>
+        <a class="hero-caption" id="hero-caption" href="#playtest" hidden><span id="hero-caption-text"></span></a>
+      </section>
+      <p class="report-error wrap" id="report-error" role="alert" hidden></p>
+
+      <!-- ② Voting: pairs, hints and speed come from report_config.json -> arena -->
+      <section class="vote wrap" id="vote" aria-labelledby="vote-title">
+        <div class="vote-head">
+          <div>
+            <h2 id="vote-title">Which looks better?</h2>
+            <p><strong id="duel-task"></strong> <span id="duel-hint"></span></p>
+          </div>
+          <div class="view-toggle" role="group" aria-label="Camera">
+            <button type="button" data-duel-view="fps" aria-pressed="true">Player view</button>
+            <button type="button" data-duel-view="side" aria-pressed="false">Side view</button>
+          </div>
+        </div>
+
+        <div class="duel" id="duel" data-phase="loading">
+          <div class="duel-grid">
+            <div class="duel-card" id="duel-card-left">
+              <div class="duel-view" id="duel-view-left">
+                <canvas id="duel-canvas-left" aria-label="Animation A"></canvas>
+                <span class="duel-letter" aria-hidden="true">A</span>
+                <div class="duel-reveal" aria-live="polite">
+                  <div class="duel-name" id="duel-reveal-left"></div>
+                  <span class="duel-share num" id="duel-share-left" hidden></span>
+                </div>
+              </div>
+              <button class="duel-pick" id="duel-pick-left" type="button" disabled>A looks better</button>
+            </div>
+            <div class="duel-card" id="duel-card-right">
+              <div class="duel-view" id="duel-view-right">
+                <canvas id="duel-canvas-right" aria-label="Animation B"></canvas>
+                <span class="duel-letter" aria-hidden="true">B</span>
+                <div class="duel-reveal" aria-live="polite">
+                  <div class="duel-name" id="duel-reveal-right"></div>
+                  <span class="duel-share num" id="duel-share-right" hidden></span>
+                </div>
+              </div>
+              <button class="duel-pick" id="duel-pick-right" type="button" disabled>B looks better</button>
+            </div>
+          </div>
+          <div class="duel-foot">
+            <button class="duel-skip" id="duel-skip" type="button">Can't decide, skip</button>
+            <div class="duel-result">
+              <p class="duel-verdict" id="duel-verdict" role="status"></p>
+              <p class="duel-tally" id="duel-tally"></p>
+            </div>
+            <button class="btn btn-primary duel-next" id="duel-next" type="button">Next pair</button>
+          </div>
+          <div class="duel-done">
+            <p id="duel-done-text"></p>
+            <button class="btn btn-primary" id="duel-again" type="button">Start again</button>
+          </div>
+          <p class="duel-failed">This pair did not load. Check your connection and reload the page.</p>
+        </div>
+
+        <p class="vote-meta">
+          <span id="duel-progress"></span><span id="duel-agreement"></span>
+          <span id="vote-local-note" hidden>Preview: votes stay in this browser and are not counted yet.</span>
         </p>
-        <p class="hero-facts">
-          <span id="fact-tasks"></span><span id="fact-runs"></span><span id="fact-configs"></span><span id="fact-updated"></span><a href="#roadmap">Pilot v0.1: what comes next</a>
-        </p>
-        <p class="report-error" id="report-error" role="alert" hidden></p>
+
+        <div class="people" id="people-card" hidden>
+          <h3>What people prefer</h3>
+          <p id="people-total"></p>
+          <ol class="people-list" id="people-list"></ol>
+        </div>
       </section>
 
-      <!-- ② Who leads -->
+      <!-- ③ Who leads -->
       <section class="race wrap" id="race" aria-labelledby="race-title">
-        <figure class="race-card">
-          <figcaption>
-            <h2 class="race-title" id="race-title">Who leads</h2>
-            <p class="chart-sub">Every run goes through 15 checks, five per task. The line climbs when a check is passed and goes flat when it fails; it ends at the model's average score out of 10.</p>
-          </figcaption>
-          <div class="race-host" id="chart-race"></div>
-          <p class="chart-foot" id="race-foot"></p>
-        </figure>
+        <div class="section-head">
+          <h2 id="race-title">Who leads</h2>
+          <p>15 checks per model, five for each task. A line climbs when a check is passed and stays flat when it fails.</p>
+        </div>
+        <div class="race-host" id="chart-race"></div>
+        <p class="chart-foot" id="race-foot"></p>
       </section>
 
+      <!-- ④ Playtest -->
       <section class="playtest wrap" id="playtest" aria-labelledby="playtest-title">
-        <h2 class="visually-hidden" id="playtest-title">Playtest a graded run</h2>
+        <div class="section-head">
+          <h2 id="playtest-title">Play any run</h2>
+          <p>Pick a model and a task. Drag the picture to look from any side, and jump to the exact frame where the hand slips.</p>
+        </div>
         <div class="case-bar">
           <div class="picker" id="model-picker"></div>
           <div class="case-actions">
@@ -185,19 +255,18 @@
           </aside>
         </div>
         <p class="stage-note">
-          Pick a model above the 3D view and a task below it. On the timeline, red and amber mark where the hand clips the
-          weapon, purple where a part moves without a hand on it. <span class="kbd-only">Press <kbd>?</kbd> for all shortcuts.</span>
+          On the timeline, red and amber mark where the hand clips the weapon, purple where a part moves without a hand
+          on it. <span class="kbd-only">Press <kbd>?</kbd> for all shortcuts.</span>
         </p>
       </section>
 
-      <!-- ④ Results -->
+      <!-- ⑤ Results -->
       <section class="results wrap" id="results" aria-labelledby="results-title">
         <div class="section-head">
           <h2 id="results-title">Results</h2>
           <p>
-            Exploratory runs of whole systems (model + harness + effort), <span id="results-attempts">one attempt per task</span>,
-            not a controlled ranking. The same offline grader, <code>geometry-grader-v1</code>, scored all
-            <span id="results-count">—</span>.
+            <span id="results-count">—</span>, <span id="results-attempts">one attempt per task</span>, all scored by the
+            same offline grader. A pilot, not a final ranking.
           </p>
         </div>
 
@@ -249,217 +318,88 @@
         </p>
       </section>
 
-      <!-- ④ Tasks -->
+      <!-- ⑥ Tasks -->
       <section class="tasks wrap" id="tasks" aria-labelledby="tasks-title">
         <div class="section-head">
-          <h2 id="tasks-title">Tasks</h2>
-          <p>
-            Three pilot tasks on the same 40-bone first-person rig (38 deform bones + 2 static elbow tracking anchors).
-            The agent edits <code>scene.blend</code> and saves it back; no reference animation is provided.
-          </p>
+          <h2 id="tasks-title">Three tasks</h2>
+          <p>Every agent gets the same scene, a written brief and no example animation.</p>
         </div>
         <div class="task-grid">
           <article class="task-card">
-            <header>
-              <span class="task-tier">Tier 1</span>
-              <span class="task-frames num" data-tier-frames="tier1_trigger_discipline">16 frames @ 30 fps</span>
-            </header>
             <h3>Trigger Discipline</h3>
-            <p>
-              Start from a relaxed, unsafe pose. Bring the support hand into a two-handed grip and lay the index finger
-              straight along the frame, outside the trigger guard. This is a one-way transition: the run ends in the safe
-              grip, not back at the start.
-            </p>
-            <ul class="task-checks">
-              <li>Trigger does not move</li>
-              <li>Index finger straight, at least 30 mm off the trigger</li>
-              <li>Support hand seated in the two-handed grip</li>
-              <li>No hand–weapon intersections</li>
-            </ul>
+            <p>Move from an unsafe pose into a proper two-handed grip, with the index finger straight along the frame.</p>
+            <p class="task-frames num" data-tier-frames="tier1_trigger_discipline">16 frames @ 30 fps</p>
           </article>
           <article class="task-card">
-            <header>
-              <span class="task-tier">Tier 2</span>
-              <span class="task-frames num" data-tier-frames="tier2_fire_and_recoil">24 frames @ 30 fps</span>
-            </header>
             <h3>Fire &amp; Recoil</h3>
-            <p>
-              Put the finger on the trigger and pull it, cycle the slide as the shot breaks, ride the recoil with both
-              hands, then settle back to the idle pose.
-            </p>
-            <ul class="task-checks">
-              <li>Trigger pulled ~18–26° by the finger itself</li>
-              <li>Slide travels 35–45 mm</li>
-              <li>Recoil +6° to +12°, both hands together</li>
-              <li>Back at idle on the last frame</li>
-            </ul>
+            <p>Pull the trigger with the finger, cycle the slide, ride the recoil with both hands and settle back.</p>
+            <p class="task-frames num" data-tier-frames="tier2_fire_and_recoil">24 frames @ 30 fps</p>
           </article>
           <article class="task-card">
-            <header>
-              <span class="task-tier">Tier 3</span>
-              <span class="task-frames num" data-tier-frames="tier3_empty_reload">60 frames @ 30 fps</span>
-            </header>
             <h3>Empty Reload</h3>
-            <p>
-              Grab the magazine, pull it straight out along the magwell, reinsert it, rack the slide at the rear
-              serrations, and return to idle.
-            </p>
-            <ul class="task-checks">
-              <li>Magazine ≥ 95 mm along the 16° magwell axis, carried by the hand</li>
-              <li>Slide racked 35–45 mm by the hand</li>
-              <li>No parts or hands that jump between frames</li>
-              <li>Back at idle on the last frame</li>
-            </ul>
+            <p>Pull the magazine straight out, put it back in, rack the slide by hand and return to the start.</p>
+            <p class="task-frames num" data-tier-frames="tier3_empty_reload">60 frames @ 30 fps</p>
           </article>
         </div>
       </section>
 
-      <!-- ⑤ Method -->
+      <!-- ⑦ Method -->
       <section class="method wrap" id="method" aria-labelledby="method-title">
         <div class="section-head">
           <h2 id="method-title">How a run is graded</h2>
-          <p>
-            Every official verdict comes from measured geometry. Integrity checks run first, then a deterministic grader
-            scores the rubric from per-frame telemetry. A VLM layer is optional, and subjective game feel is left to a
-            planned blind human A/B arena.
-          </p>
+          <p>By measured geometry, not by another AI. The grader never sees the model's name.</p>
         </div>
         <ol class="pipeline">
           <li class="pipe-step">
-            <span class="pipe-num num">1</span>
-            <h3>Sandboxed agent</h3>
-            <p>Edits <code>scene.blend</code> in headless Blender 4.5 inside a Docker container restricted to allowlisted LLM API/OAuth endpoints ($0 API cost via user subscriptions); the verifier runs separately with <code>network_mode = "no-network"</code> and zero keys.</p>
+            <h3>The agent works alone</h3>
+            <p>It edits the scene in headless Blender, in a sandbox that can only reach its own model.</p>
           </li>
           <li class="pipe-step">
-            <span class="pipe-num num">2</span>
-            <h3>Deterministic pre-filter</h3>
-            <p>SHA-256 of vertices, skin weights and polygon connectivity, canonical Frame 1 pose, rig rest pose, frame range, minimum motion, and per-frame checks of constraints, modifiers, shaders, camera and drivers. Any violation sets the reward to 0.</p>
+            <h3>Cheating is ruled out</h3>
+            <p>Hashes prove that the meshes, skin weights and starting pose were not touched. Any change scores 0.</p>
           </li>
           <li class="pipe-step">
-            <span class="pipe-num num">3</span>
-            <h3>BVH X-Ray &amp; telemetry</h3>
-            <p>Overlap and penetration depth between hands and weapon on every frame and along the path between frames, plus contact distances, mechanics and joint angles. Intersections render red.</p>
+            <h3>Every frame is measured</h3>
+            <p>How deep a hand is inside the weapon, whether a hand moves each part, and whether joints bend as they should.</p>
           </li>
           <li class="pipe-step">
-            <span class="pipe-num num">4</span>
-            <h3>Geometry grader</h3>
-            <p>
-              <code>geometry-grader-v1</code> scores 5 criteria × 0–2 from telemetry: mechanics, contacts &amp;
-              anti-telekinesis, BVH collisions, anatomy, readability. A light graze costs one point; a hand passing
-              through the weapon also zeroes contacts and readability. Parts that move without a hand, hands that let go
-              and one-frame teleports lose points too. Offline, no API keys, $0.
-            </p>
-          </li>
-          <li class="pipe-step pipe-result">
-            <span class="pipe-num num">→</span>
-            <h3>Reward</h3>
-            <p>Rubric total / 10, from 0.0 to 1.0.</p>
+            <h3>Five criteria, ten points</h3>
+            <p>Mechanics, contacts, collisions, anatomy and readability, up to 2 points each. Same input, same score.</p>
           </li>
         </ol>
-        <dl class="pipeline-extras">
-          <div>
-            <dt>Optional · VLM layer</dt>
-            <dd>
-              With <code>VLM_ENABLED=1</code> a VLM also reads the X-Ray contact sheet. Its scores are capped by the same
-              geometric checks and are never ranked.
-            </dd>
-          </div>
-          <div>
-            <dt>Planned · human A/B arena</dt>
-            <dd>
-              Weight, snap and timing (<em>game feel</em>) can't be measured with geometry alone — e.g. on Tier 3 both
-              runs pass mechanical checks yet fail collisions with very different styles (upright vs. canted rack).
-              v1.0 adds blind side-by-side human ratings built on the inspector's
-              <a href="./inspector.html?mode=compare">Compare A/B</a> mode.
-            </dd>
-          </div>
-        </dl>
-
-        <div class="anticheat">
-          <h3>Why it's hard to game</h3>
-          <dl class="anticheat-grid">
-            <div>
-              <dt>Offline verifier &amp; isolated agent</dt>
-              <dd>The agent container permits only allowlisted LLM API/OAuth egress (user OAuth subscriptions, $0 API). The official verifier runs separately, 100% offline with <code>network_mode = "no-network"</code> and zero keys.</dd>
-            </div>
-            <div>
-              <dt>Integrity hashes</dt>
-              <dd>Fixing a pose by moving vertices or repainting weights changes a SHA-256 hash and fails immediately.</dd>
-            </div>
-            <div>
-              <dt>Geometry, not impressions</dt>
-              <dd>Collisions and contacts are measured on the real meshes, including the motion between frames, so a hand cannot tunnel through the gun in one step.</dd>
-            </div>
-            <div>
-              <dt>One judge for every model</dt>
-              <dd>
-                Every ranked run is scored by the same versioned grader, which sees only telemetry, never the model's name.
-                Scores stay comparable across models and reruns.
-              </dd>
-            </div>
-          </dl>
-        </div>
+        <p class="method-more">
+          Geometry cannot measure weight, snap and timing. That is what <a href="#vote">your votes</a> are for; they never
+          change the grader's score. <a href="https://github.com/DominikKozak/FPS-AnimBench/blob/main/docs/METHODOLOGY.md">Read the full method</a>
+        </p>
       </section>
 
-      <!-- ⑥ Roadmap -->
+      <!-- ⑧ Next -->
       <section class="roadmap wrap" id="roadmap" aria-labelledby="roadmap-title">
         <div class="section-head">
-          <h2 id="roadmap-title">Roadmap</h2>
-          <p>
-            This is <strong>Pilot v0.1 — Research Preview</strong>: 3 core tasks, a procedural CC0 blockout rig and a $0
-            deterministic geometry grader, built to prove the pipeline end to end before it scales.
-          </p>
+          <h2 id="roadmap-title">What comes in v0.2</h2>
+          <p>This is pilot v0.1. Two of its three tasks turned out to be too easy.</p>
         </div>
-        <div class="track-grid">
-          <article class="track-card">
-            <span class="badge badge-accent">Current pilot</span>
-            <h3>Zero-Ref track</h3>
-            <p>
-              Agents animate from a written spec only. <code>/workspace/reference/</code> is mounted empty, so the motion
-              has to come from the model's own understanding of hands and mechanisms.
-            </p>
-          </article>
-          <article class="track-card">
-            <span class="badge badge-muted">Planned</span>
-            <h3>Video-Ref track</h3>
-            <p>
-              A short home video of a real reload is mounted into the same folder. The agent must lift timing and poses from
-              it onto the rig. The verifier stays the same, so both tracks are directly comparable.
-            </p>
-          </article>
-          <article class="track-card">
-            <span class="badge badge-muted">Planned · v1.0</span>
-            <h3>Full benchmark</h3>
-            <p>
-              50+ tasks, production-quality rigs and weapons, and blind human A/B ratings of game feel on top of the
-              geometry grader. The <a href="./inspector.html?mode=compare">Compare A/B</a> mode in the inspector is
-              already built for it.
-            </p>
-          </article>
-        </div>
+        <ul class="next-list">
+          <li><strong>New hands</strong> A full forearm and natural skin instead of the blockout model.</li>
+          <li><strong>Harder tasks</strong> Aiming down sights and clearing a malfunction.</li>
+          <li><strong>Finer scoring</strong> Points for how deep and how long a hand clips, and more time to work.</li>
+        </ul>
       </section>
     </main>
 
     <footer class="site-footer">
       <div class="wrap footer-inner">
-        <div>
-          <h2 class="footer-title">Add a run</h2>
-          <pre class="code"><code>uv run python scripts/export_to_viewer.py \
-  --run-dir &lt;harbor_verifier_output&gt; \
-  --model-id claude-opus-5-6-high --model-name "Claude Opus 5.6" \
-  --provider anthropic --family Claude --harness "Claude Code" --effort high \
-  --tier tier1_trigger_discipline --harbor-trial &lt;harbor_trial_dir&gt;</code></pre>
-          <p class="footer-note">
-            Repeated attempt: use a new <code>--model-id</code> and add <code>--repeat-of claude-opus-5-6-high --attempt 2</code>.
-            Names, notes and featured runs live in <code>demo_viewer/data/report_config.json</code>.
-          </p>
-        </div>
-        <div class="footer-meta">
-          <p>All assets are procedurally generated or CC0.</p>
-          <p><a href="https://github.com/DominikKozak/FPS-AnimBench">Source on GitHub</a> · <a href="./inspector.html">Technical inspector</a> · <a href="./data/runs_manifest.json">runs_manifest.json</a></p>
-        </div>
+        <a class="wordmark" href="#top"><img src="./icons/logo.svg" alt="" width="29" height="25" />FPS-AnimBench</a>
+        <p>
+          <a href="https://github.com/DominikKozak/FPS-AnimBench">GitHub</a>
+          <a href="./inspector.html">Technical inspector</a>
+          <a href="./data/runs_manifest.json">Raw data</a>
+        </p>
+        <p class="hero-facts"><span id="fact-runs"></span><span id="fact-configs"></span><span id="fact-updated"></span></p>
       </div>
     </footer>
+
+    <a class="vote-bar" id="vote-bar" href="#vote">Vote: which looks better?</a>
 
     <dialog class="xray-dialog" id="xray-dialog" aria-labelledby="xray-dialog-title">
       <header class="xray-head">

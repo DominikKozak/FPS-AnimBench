@@ -101,6 +101,34 @@
     }
   ],
   "default_case": "opus56-empty-reload",
+  "_hero_comment": "The opening scene plays default_case. wide and narrow (phone) set the framing: shift moves the hands away from the headline, as a fraction of the window (x right, y down); speed 1 is real time.",
+  "hero": {
+    "speed": 0.8,
+    "wide": { "zoom": 1.0, "shift": { "x": 0.16, "y": 0.0 } },
+    "narrow": { "zoom": 0.8, "shift": { "x": -0.33, "y": -0.14 } }
+  },
+  "_arena_comment": "Blind voting. endpoint is the address of the vote server (see vote_worker/README.md); empty means votes stay in the visitor's browser. Change round whenever the animations change, so old and new votes are never mixed. framing: how close both pictures are. tier_weights: how often each task comes up. min_votes_for_ranking: the people's ranking stays hidden until then.",
+  "arena": {
+    "endpoint": "",
+    "round": "v0.1",
+    "min_votes_for_ranking": 100,
+    "framing": { "zoom": 1.12, "shift": { "x": -0.13, "y": -0.01 }, "side_distance": 1.7 },
+    "tier_weights": {
+      "tier1_trigger_discipline": 1,
+      "tier2_fire_and_recoil": 2,
+      "tier3_empty_reload": 4
+    },
+    "playback_speed": {
+      "tier1_trigger_discipline": 0.4,
+      "tier2_fire_and_recoil": 0.5,
+      "tier3_empty_reload": 0.9
+    },
+    "task_hints": {
+      "tier1_trigger_discipline": "The finger comes off the trigger and the hands settle into a safe grip.",
+      "tier2_fire_and_recoil": "One shot: trigger, slide, recoil and back.",
+      "tier3_empty_reload": "Magazine out, magazine in, rack the slide."
+    }
+  },
   "_family_icons_comment": "Company icon per model family, used in the charts and the table. A family without an icon shows only its name.",
   "family_icons": {
     "Claude": "icons/claude.svg",

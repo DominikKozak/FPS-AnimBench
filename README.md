@@ -69,7 +69,9 @@ Controls: `1` (Trigger Discipline), `2` / `LMB` (Fire & Recoil), `R` / `3` (Empt
 
 Links are shareable: `index.html?model=<id>&tier=<id>&frame=<n>` opens one run, `inspector.html?model=<a>&b=<b>&tier=<id>&mode=compare` opens an A/B comparison.
 
-**What to edit by hand:** `demo_viewer/data/report_config.json` holds display names, short chart names, notes, demo labels, family names, the featured run, the verdict wording thresholds and `api_prices` (USD per 1M tokens behind the API cost column; add a line there for each new model). Scores always come from `runs_manifest.json`, which the export CLI writes. Colors and layout live in `report.css` (CSS variables at the top). `default_case` picks the run that plays on its own when the page opens. `share.png` (1200×630) is the preview image for shared links; replace the file to change it. `icons/` holds the site logo, favicon and company icons (`family_icons` in the config maps them to model families), `breakdown_tier` picks the task shown frame by frame, and `brand/` keeps the logo sources plus the X avatar and banner.
+**Voting:** the "Which looks better?" section shows two anonymous animations of the same task and reveals the models after one click. Its settings (round, task weights, speed, framing, server address) are in `report_config.json` -> `arena`. Votes are a separate ranking and never change the grader's score. Until `arena.endpoint` points to the vote server in [`vote_worker/`](vote_worker/README.md), votes stay in the visitor's browser and are not counted.
+
+**What to edit by hand:** `demo_viewer/data/report_config.json` holds display names, short chart names, notes, demo labels, family names, the featured run, the verdict wording thresholds and `api_prices` (USD per 1M tokens behind the API cost column; add a line there for each new model). Scores always come from `runs_manifest.json`, which the export CLI writes. Colors and layout live in `report.css` (CSS variables at the top). `default_case` picks the run that plays behind the headline and first in the player; `hero` sets its speed and framing. `share.png` (1200×630) is the preview image for shared links; replace the file to change it. `icons/` holds the site logo, favicon and company icons (`family_icons` in the config maps them to model families), `breakdown_tier` picks the task shown frame by frame, and `brand/` keeps the logo sources plus the X avatar and banner.
 
 ### Syncing Tasks & Exporting Verifier Runs
 
@@ -110,6 +112,7 @@ Default VLM model is `gemini-4-helium` with fallbacks disabled (`VLM_MODEL_FALLB
 - `tests/` — canonical `prefilter.py`, `xray_render.py`, `vlm_judge.py`, and `test_judge_consistency.py`
 - `scripts/` — `build_base_scene.py`, `build_tasks.py`, `export_to_viewer.py`, `run_cheat_trials.py`, `verify_phase*.py`
 - `agents/` — local `antigravity-cli-oauth` Harbor agent adapter (`agy_oauth.py`)
+- `vote_worker/` — vote server for the blind A/B duels (Cloudflare Worker + D1, optional)
 - `demo_viewer/` — static Research Report (`index.html`) + Compare A/B Inspector (`inspector.html`)
 - `docs/METHODOLOGY.md` — full methodology, audit findings, limitations, and v1.0 roadmap
 
