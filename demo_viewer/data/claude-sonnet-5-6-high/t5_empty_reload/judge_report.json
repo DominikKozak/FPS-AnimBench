@@ -1,0 +1,123 @@
+{
+  "schema": "fps_animbench_judge_report_v2",
+  "grader_revision": 2,
+  "mode": "deterministic",
+  "provider": "geometry",
+  "model": "geometry-grader-v2",
+  "max_score": 10,
+  "max_points": {
+    "mechanics": 2.0,
+    "contacts": 2.5,
+    "collisions": 2.0,
+    "anatomy": 1.0,
+    "readability": 2.5
+  },
+  "judge_locked": true,
+  "total_score": 8.3,
+  "reward": 0.83,
+  "done": 1.0,
+  "carried": 1.0,
+  "steps": {
+    "Magazine out and away": 1.0,
+    "Fresh magazine seated": 1.0,
+    "Slide pulled back and released": 1.0,
+    "Back in the idle grip": 1.0
+  },
+  "quality": {
+    "contacts": 0.631,
+    "collisions": 0.812,
+    "anatomy": 1.0,
+    "readability": 0.84
+  },
+  "contact_parts": {
+    "Firing hand stays on the grip": 1.0,
+    "Magazine held in the palm": 0.768,
+    "Slide pulled with a full grip": 0.553,
+    "Slide released by the hand": 1.0,
+    "Trigger finger stays off the trigger": 1.0
+  },
+  "clipping": {
+    "deepest_mm": 5.5,
+    "deepest_frame": 72,
+    "where": "a hand passes through the pistol between frames",
+    "frames": [
+      72,
+      80,
+      84
+    ]
+  },
+  "anatomy": {
+    "max_wrist_bend_deg": 45.8,
+    "max_wrist_twist_deg": 14.5,
+    "frames": []
+  },
+  "motion": {
+    "end": 1.0,
+    "settle": 1.0,
+    "smooth": 0.84,
+    "frames": [
+      71,
+      74,
+      75
+    ]
+  },
+  "notes": [
+    {
+      "kind": "contact",
+      "text": "The slide moves back without the whole hand pulling it (frames 80-83).",
+      "frames": [
+        80,
+        81,
+        82,
+        83
+      ],
+      "loss": 0.45
+    },
+    {
+      "kind": "contact",
+      "text": "The magazine is not held in the palm with the fingers around it (frames 23-63).",
+      "frames": [
+        23,
+        62,
+        63
+      ],
+      "loss": 0.23
+    },
+    {
+      "kind": "clipping",
+      "text": "Clipping up to 6 mm at frame 72 (a hand passes through the pistol between frames), 3 frame(s) in total.",
+      "frames": [
+        72,
+        80,
+        84
+      ],
+      "loss": 0.19
+    },
+    {
+      "kind": "jerk",
+      "text": "A hand jumps or stops dead instead of easing (frames 71-75).",
+      "frames": [
+        71,
+        74,
+        75
+      ],
+      "loss": 0.16
+    }
+  ],
+  "evaluation": {
+    "mechanics": 2.0,
+    "contacts": 1.58,
+    "collisions": 1.62,
+    "anatomy": 1.0,
+    "readability": 2.1,
+    "mechanics_reason": "100% of the task done. Every step is there.",
+    "contacts_reason": "The slide moves back without the whole hand pulling it (frames 80-83). The magazine is not held in the palm with the fingers around it (frames 23-63).",
+    "collisions_reason": "Clipping up to 6 mm at frame 72 (a hand passes through the pistol between frames), 3 frame(s) in total.",
+    "anatomy_reason": "Wrists and fingers stay in human range.",
+    "readability_reason": "A hand jumps or stops dead instead of easing (frames 71-75).",
+    "telekinesis_flags": [
+      "The slide moves back without the whole hand pulling it (frames 80-83)."
+    ],
+    "overall_summary": "[geometry-grader-v2] 8.3/10, 100% of the task done."
+  }
+}

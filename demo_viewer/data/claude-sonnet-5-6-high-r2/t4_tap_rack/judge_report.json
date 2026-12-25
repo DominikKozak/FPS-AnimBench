@@ -1,0 +1,180 @@
+{
+  "schema": "fps_animbench_judge_report_v2",
+  "grader_revision": 2,
+  "mode": "deterministic",
+  "provider": "geometry",
+  "model": "geometry-grader-v2",
+  "max_score": 10,
+  "max_points": {
+    "mechanics": 2.0,
+    "contacts": 2.5,
+    "collisions": 2.0,
+    "anatomy": 1.0,
+    "readability": 2.5
+  },
+  "judge_locked": true,
+  "total_score": 8.3,
+  "reward": 0.83,
+  "done": 1.0,
+  "carried": 1.0,
+  "steps": {
+    "Tap: palm drives the magazine in": 1.0,
+    "Rack: slide pulled fully back": 1.0,
+    "Slide closed again": 1.0,
+    "Back in the idle grip": 1.0
+  },
+  "quality": {
+    "contacts": 0.672,
+    "collisions": 0.623,
+    "anatomy": 1.0,
+    "readability": 0.937
+  },
+  "contact_parts": {
+    "Firing hand stays on the grip": 0.605,
+    "Magazine stays in the pistol": 1.0,
+    "Slide pulled with a full grip": 0.883,
+    "Trigger finger stays off the trigger": 1.0
+  },
+  "clipping": {
+    "deepest_mm": 5.4,
+    "deepest_frame": 36,
+    "where": "grip, right hand",
+    "frames": [
+      30,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42,
+      43,
+      44,
+      45,
+      46,
+      47,
+      48,
+      49,
+      50,
+      51,
+      52,
+      53,
+      54,
+      55,
+      56,
+      57
+    ]
+  },
+  "anatomy": {
+    "max_wrist_bend_deg": 56.4,
+    "max_wrist_twist_deg": 11.3,
+    "frames": []
+  },
+  "motion": {
+    "end": 1.0,
+    "settle": 1.0,
+    "smooth": 0.937,
+    "frames": [
+      25
+    ]
+  },
+  "notes": [
+    {
+      "kind": "contact",
+      "text": "The firing hand slides on the grip or opens (frames 33-58).",
+      "frames": [
+        33,
+        34,
+        35,
+        36,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47,
+        48,
+        49,
+        50,
+        51,
+        52,
+        53,
+        54,
+        55,
+        56,
+        57,
+        58
+      ],
+      "loss": 0.39
+    },
+    {
+      "kind": "clipping",
+      "text": "Clipping up to 5 mm at frame 36 (grip, right hand), 25 frame(s) in total.",
+      "frames": [
+        30,
+        34,
+        35,
+        36,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47,
+        48,
+        49,
+        50,
+        51,
+        52,
+        53,
+        54,
+        55,
+        56,
+        57
+      ],
+      "loss": 0.38
+    },
+    {
+      "kind": "contact",
+      "text": "The slide moves back without the whole hand pulling it.",
+      "frames": [],
+      "loss": 0.12
+    },
+    {
+      "kind": "jerk",
+      "text": "A hand jumps or stops dead instead of easing (frame 25).",
+      "frames": [
+        25
+      ],
+      "loss": 0.06
+    }
+  ],
+  "evaluation": {
+    "mechanics": 2.0,
+    "contacts": 1.68,
+    "collisions": 1.25,
+    "anatomy": 1.0,
+    "readability": 2.34,
+    "mechanics_reason": "100% of the task done. Every step is there.",
+    "contacts_reason": "The firing hand slides on the grip or opens (frames 33-58). The slide moves back without the whole hand pulling it.",
+    "collisions_reason": "Clipping up to 5 mm at frame 36 (grip, right hand), 25 frame(s) in total.",
+    "anatomy_reason": "Wrists and fingers stay in human range.",
+    "readability_reason": "A hand jumps or stops dead instead of easing (frame 25).",
+    "telekinesis_flags": [
+      "The firing hand slides on the grip or opens (frames 33-58)."
+    ],
+    "overall_summary": "[geometry-grader-v2] 8.3/10, 100% of the task done."
+  }
+}

@@ -73,8 +73,9 @@ TOL_LOCKED_TRANS = 1e-3
 TOL_LOCKED_ROT = 1e-3
 ALLOWED_RIG_FCURVE_RE = re.compile(
     r'^pose\.bones\["[^"]+"\]\.(location|rotation_euler)$'
-    r'|^pose\.bones\["wpn_mag"\]\.constraints\["ChildOf_hand_ik_L"\]\.influence$'
+    r'|^pose\.bones\["wpn_mag"\]\.constraints\["ChildOf_(hand_ik_L|wpn_root)"\]\.influence$'
 )
+UNIT_SCALE_RE = re.compile(r'^pose\.bones\["[^"]+"\]\.scale$')
 FINGER_PREFIXES = ("thumb_", "index_", "middle_", "ring_", "pinky_")
 STATIC_ANCHOR_BONES = ("elbow_anchor.L", "elbow_anchor.R")
 MAX_BONE_DISTANCE_M = 10.0
@@ -356,6 +357,8 @@ def _check_fcurves_and_drivers(scene: Any, rig: Any) -> list[str]:
                 dp = str(fc.data_path)
                 if is_rig_obj and ALLOWED_RIG_FCURVE_RE.match(dp):
                     continue
+                if is_rig_obj and UNIT_SCALE_RE.match(dp) and _is_flat_unit(fc):
+                    continue  # writing out scale 1 changes nothing
                 if len(issues) < 12:
                     issues.append(f"Unauthorized F-curve on {label} ({src_tag}): {dp}")
 
@@ -376,6 +379,13 @@ def _check_fcurves_and_drivers(scene: Any, rig: Any) -> list[str]:
         if nt is not None:
             _inspect_ad(f"world_nt:{world.name}", getattr(nt, "animation_data", None), False)
     return issues
+
+
+def _is_flat_unit(fc: Any) -> bool:
+    """True for a curve whose keys and handles all stay at 1. Real scaling is also caught frame by frame."""
+    points = fc.keyframe_points
+    values = [co[1] for k in points for co in (k.co, k.handle_left, k.handle_right)]
+    return bool(values) and not fc.modifiers and not fc.sampled_points and all(abs(v - 1.0) < 1e-5 for v in values)
 
 
 def _bbone_scale_ok(val: Any) -> bool:

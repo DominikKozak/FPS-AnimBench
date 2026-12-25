@@ -58,7 +58,7 @@ RUN pip3 install --no-cache-dir --break-system-packages -r /tmp/requirements.txt
     && (/opt/blender/${BLENDER_MAJOR_MINOR}/python/bin/python3.11 -m pip --version || /opt/blender/${BLENDER_MAJOR_MINOR}/python/bin/python3.11 -m ensurepip --upgrade) \
     && /opt/blender/${BLENDER_MAJOR_MINOR}/python/bin/python3.11 -m pip install --no-cache-dir "pillow>=10.4.0" \
     && rm -f /tmp/requirements.txt \
-    && python3 -c "import PIL, numpy, httpx, pydantic; print('Evaluation Python deps OK')" \
+    && python3 -c "import PIL, numpy; print('Evaluation Python deps OK')" \
     && /opt/blender/${BLENDER_MAJOR_MINOR}/python/bin/python3.11 -c "import PIL; print('Blender Python Pillow OK')"
 
 RUN mkdir -p /workspace /logs/verifier

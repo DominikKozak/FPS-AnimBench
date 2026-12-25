@@ -1,0 +1,42 @@
+{
+  "_comment": "Film about how a run is measured: one reload at full speed, then the same reload under the x-ray. All times are seconds; the music runs at 120 beats a minute, so cuts belong on 0.5 s steps. frames: pairs [second, frame of the run]; in the slow part one frame lasts 0.25 s, so every tick you hear is one frame. views: [second, camera]. All numbers on screen come from the grader's telemetry of this run.",
+  "fps": 60,
+  "crf": 18,
+  "model": "claude-sonnet-5-5-high",
+  "task": "t5_empty_reload",
+  "at": { "play": 1.5, "again": 5, "rewind": 6, "grip": 7, "wrist": 10, "slide": 12.5, "hush": 15.75, "found": 16.5, "grid": 20, "vote": 24, "logo": 27, "stop": 31 },
+  "frames": [[0, 1], [1.5, 1], [4.8, 100], [6, 100], [7, 24], [10, 36], [12.5, 46], [13, 58], [15.75, 69], [16.42, 69.35], [16.58, 71.5], [16.8, 72]],
+  "tick": [7, 15.76],
+  "wipe": [6.6, 0.5],
+  "_views": "follow: the camera is counted from the left hand (at = offset from the hand, from = offset from at).",
+  "views": [
+    [6, { "from": [0.85, 0.08, 0.3], "at": [0, -0.09, 0.02], "fov": 30, "zoom": 1.0, "shift": [0.12, 0.0] }],
+    [7.4, { "follow": true, "from": [0.55, 0.05, 0.2], "at": [0, 0.03, -0.05], "fov": 30, "zoom": 1.7, "shift": [0.14, 0.02] }],
+    [9.8, { "follow": true, "from": [0.5, -0.06, 0.02], "at": [0, 0.02, -0.05], "fov": 30, "zoom": 1.95, "shift": [0.14, 0.02] }],
+    [10.7, { "follow": true, "from": [0.28, -0.48, 0.18], "at": [0, 0.0, -0.03], "fov": 30, "zoom": 1.6, "shift": [0.13, 0.0] }],
+    [12.4, { "follow": true, "from": [0.2, -0.52, 0.12], "at": [0, 0.0, -0.03], "fov": 30, "zoom": 1.7, "shift": [0.13, 0.0] }],
+    [13.4, { "from": [0.7, 0.2, 0.22], "at": [0, 0.02, 0.02], "fov": 30, "zoom": 1.4, "shift": [0.13, 0.02] }],
+    [16.5, { "from": [0.54, 0.26, 0.1], "at": [0, 0.03, 0.02], "fov": 30, "zoom": 2.1, "shift": [0.15, 0.06] }],
+    [19.6, { "from": [0.25, 0.45, -0.2], "at": [0, 0.03, 0.02], "fov": 30, "zoom": 2.5, "shift": [0.14, 0.06] }]
+  ],
+  "text": {
+    "open": "Spot the mistake.",
+    "again": "Look again.",
+    "grip": { "ask": "Is the hand holding it?", "label": "fingers on the magazine" },
+    "wrist": { "ask": "Can a wrist bend like that?", "label": "wrist bend, up to {limit}° is fine", "limit": 75 },
+    "slide": { "ask": "Does it go through the gun?", "label": "inside the slide", "late": "inside the slide, for {time} seconds" },
+    "found": "Easy to miss.",
+    "grid": ["100 frames.", "Every one is measured."],
+    "red": "Red: hand and gun overlap by more than {limit} mm",
+    "vote": "Then people vote, without names.",
+    "logo": { "name": "FPS-AnimBench", "line": "Two clips. You pick.", "footer": "dominikkozak.github.io/FPS-AnimBench" }
+  },
+  "_vote": "Two attempts of the same model stand in for a voting pair.",
+  "vote": { "pair": ["claude-sonnet-5-5-high-r3", "claude-sonnet-5-5-high-r2"], "frames": [[0, 14], [3, 104]], "view": { "from": [0.8, 0.14, 0.3], "at": [0, -0.05, 0.0], "fov": 30, "zoom": 0.92, "shift": [0.03, 0.0] } },
+  "grid": { "view": { "from": [0.7, 0.12, 0.2], "at": [0, -0.05, 0.0], "fov": 30, "zoom": 1.25, "shift": [0.03, 0.0] }, "columns": 10, "thumb": [576, 324], "out": 0.9, "sweep": [0.9, 1.1], "limitMm": 3 },
+  "fade": { "left": 520, "bottom": 200 },
+  "xray": { "touch": 4, "deep": [2.7, 3.3], "solids": "../../environment/scene_manifest.json", "weapon": { "Mat_Wpn_Slide": "#4b525d", "Mat_Wpn_Frame": "#343a43", "Mat_Wpn_Mag": "#6d7684", "Mat_Wpn_Barrel": "#6d7580", "Mat_Wpn_Trigger": "#6d7580", "Mat_Wpn_Sight": "#6d7580" } },
+  "colors": { "paper": "#0a0b0e", "glow": "#1c2129", "ink": "#ffffff", "soft": "#9aa1ac", "dim": "#4d5561", "accent": "#f0682a", "touch": "#ff8a3d", "bad": "#ff1f4b", "line": "#2a2f38", "skin": "#7f93ad", "logo": "logo-light" },
+  "look": { "ambient": 0.45, "keyStrength": 2.6, "keyFrom": [0.7, 1.2, 0.3], "rim": "#a9c4ea", "rimStrength": 2.6, "rimFrom": [-0.7, 0.6, -1], "materials": { "Mat_Skin": "#d39c82", "Mat_Wpn_Slide": "#5a616c", "Mat_Wpn_Frame": "#333841", "Mat_Wpn_Mag": "#f0682a", "Mat_Wpn_Barrel": "#8b929c", "Mat_Wpn_Trigger": "#8b929c", "Mat_Wpn_Sight": "#c9ced6" } },
+  "sound": { "bed": "inspect", "music": 0.8, "foley": 1.0, "duck": 0.25 }
+}

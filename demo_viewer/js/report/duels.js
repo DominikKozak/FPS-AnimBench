@@ -9,6 +9,7 @@ export function duelClips(manifest, config) {
     if (config.provider_classes?.[model.provider]) continue; // synthetic grader demos
     const group = model.repeat_of || model.id;
     for (const [tier, run] of Object.entries(model.runs || {})) {
+      if (!run.paths?.glb) continue; // private tasks have scores only
       const summary = run.summary_cache || {};
       if (summary.stage === "prefilter" || summary.prefilter_passed === false) continue;
       const key = `${tier}|${group}`;
@@ -39,12 +40,15 @@ export function buildDuels(manifest, config) {
   return duels;
 }
 
-// A random pair the visitor has not judged yet; tasks with a higher weight come up more often.
-export function pickDuel(duels, judged, weights = {}, random = Math.random) {
+// A random pair the visitor has not judged yet. Tasks with a higher weight come up more often, and
+// within a task the pairs with the fewest votes so far (`votes`: { key: n }), so that every model
+// collects votes even when most visitors judge only a few pairs.
+export function pickDuel(duels, judged, weights = {}, votes = {}, random = Math.random) {
   const open = [...duels.values()].filter((d) => !judged.has(d.key));
+  const need = (d) => 1 / (1 + (Number(votes[d.key]) || 0)) ** 2;
   const perTier = {};
-  for (const d of open) perTier[d.tier] = (perTier[d.tier] || 0) + 1;
-  const weight = (d) => Math.max(0.01, Number(weights[d.tier] ?? 1)) / perTier[d.tier];
+  for (const d of open) perTier[d.tier] = (perTier[d.tier] || 0) + need(d);
+  const weight = (d) => (Math.max(0.01, Number(weights[d.tier] ?? 1)) * need(d)) / perTier[d.tier];
   let left = random() * open.reduce((sum, d) => sum + weight(d), 0);
   for (const d of open) {
     left -= weight(d);

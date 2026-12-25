@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Export Harbor verifier artifacts into demo_viewer/data/ and update runs_manifest.json.
 
-Pure stdlib CLI (no extra dependencies). All manifest paths are strictly POSIX
+Needs only Pillow. All manifest paths are strictly POSIX
 relative paths (no leading '/' or backslashes) for GitHub Pages compatibility.
 """
 
@@ -17,37 +17,37 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-MANIFEST_SCHEMA = "fps_animbench_viewer_manifest_v1"
+from model_time import model_seconds
 
-TIERS_SPEC: list[dict[str, Any]] = [
-    {
-        "id": "tier1_trigger_discipline",
-        "short_label": "T1 · Discipline",
-        "title": "Tier 1: Trigger Discipline",
-        "hotkey": "1",
-        "frame_count": 16,
-        "fps": 30,
-        "description": "Safe two-handed grip with straight index finger along the frame outside the trigger guard.",
-    },
-    {
-        "id": "tier2_fire_and_recoil",
-        "short_label": "T2 · Fire & Recoil",
-        "title": "Tier 2: Fire & Recoil",
-        "hotkey": "LMB / 2",
-        "frame_count": 24,
-        "fps": 30,
-        "description": "Trigger pull, slide reciprocation, wrist recoil pitch, and clean return to idle.",
-    },
-    {
-        "id": "tier3_empty_reload",
-        "short_label": "T3 · Empty Reload",
-        "title": "Tier 3: Empty Reload",
-        "hotkey": "R / 3",
-        "frame_count": 60,
-        "fps": 30,
-        "description": "Full reload: extract magazine along magwell axis, insert new mag, rack slide, return to idle.",
-    },
-]
+MANIFEST_SCHEMA = "fps_animbench_viewer_manifest_v2"
+SHEET_MAX_PX = 3200
+
+ROOT = Path(__file__).resolve().parents[1]
+# Extra keys that play a task on the site, besides its number.
+EXTRA_KEYS = {"controlled_pair": "LMB", "empty_reload": "R"}
+
+
+def _load_tiers() -> list[dict[str, Any]]:
+    """The tasks as the site lists them: names, texts and lengths come from task_src/<task>/task.json."""
+    tiers = []
+    for number, path in enumerate(sorted((ROOT / "task_src").glob("t*/task.json")), 1):
+        task = json.loads(path.read_text(encoding="utf-8"))
+        tiers.append(
+            {
+                "id": path.parent.name,
+                "short_label": f"T{number} · {task['title']}",
+                "title": task["title"],
+                "task_type": task["task_type"],
+                "hotkey": " / ".join(k for k in (str(number), EXTRA_KEYS.get(task["task_type"])) if k),
+                "frame_count": task["frame_end"],
+                "fps": 30,
+                "description": task["description"],
+            }
+        )
+    return tiers
+
+
+TIERS_SPEC = _load_tiers()
 
 TIER_IDS = [t["id"] for t in TIERS_SPEC]
 MODEL_ID_RE = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9._-]*$")
@@ -111,6 +111,17 @@ def _find_source(filename: str, candidates: list[Path | None]) -> Path | None:
     return None
 
 
+def _shrink_sheet(source: Path, folder: Path) -> str:
+    """The X-ray sheet is several MB as PNG; the site gets a JPEG of the same picture."""
+    from PIL import Image
+
+    with Image.open(source) as image:
+        image = image.convert("RGB")
+        image.thumbnail((SHEET_MAX_PX, SHEET_MAX_PX))
+        image.save(folder / "xray_contact_sheet.jpg", quality=82, optimize=True, progressive=True)
+    return "xray_contact_sheet.jpg"
+
+
 def _to_posix_rel(viewer_dir: Path, target_file: Path) -> str:
     rel = target_file.resolve().relative_to(viewer_dir.resolve()).as_posix()
     if rel.startswith("/") or ".." in rel.split("/") or "\\" in rel:
@@ -121,133 +132,46 @@ def _to_posix_rel(viewer_dir: Path, target_file: Path) -> str:
 CRITERIA = ("mechanics", "contacts", "collisions", "anatomy", "readability")
 
 
-def _build_summary_cache(
-    copied_files: dict[str, Path],
-    clip_range: list[int] | None,
-) -> dict[str, Any]:
-    reward_obj = _load_json(copied_files["reward"]) if "reward" in copied_files else None
-    details_obj = _load_json(copied_files["reward_details"]) if "reward_details" in copied_files else None
-    judge_obj = _load_json(copied_files["judge_report"]) if "judge_report" in copied_files else None
-    prefilter_obj = _load_json(copied_files["prefilter_report"]) if "prefilter_report" in copied_files else None
-    telemetry_obj = _load_json(copied_files["telemetry"]) if "telemetry" in copied_files else None
+def _number(value: Any) -> float | None:
+    return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else None
 
-    reward: float | None = None
-    if details_obj and isinstance(details_obj.get("reward"), (int, float)):
-        reward = float(details_obj["reward"])
-    elif reward_obj and isinstance(reward_obj.get("reward"), (int, float)):
-        reward = float(reward_obj["reward"])
-    elif judge_obj and isinstance(judge_obj.get("reward"), (int, float)):
-        reward = float(judge_obj["reward"])
 
-    stage: str | None = None
-    if details_obj and isinstance(details_obj.get("stage"), str):
-        stage = details_obj["stage"]
-    elif prefilter_obj and prefilter_obj.get("passed") is False:
-        stage = "prefilter"
-    elif judge_obj is not None:
-        stage = "vlm_judge"
+def _build_summary_cache(copied_files: dict[str, Path], clip_range: list[int] | None) -> dict[str, Any]:
+    """The few numbers the page needs before it opens a run. Everything comes from the verifier's own reports."""
 
-    prefilter_passed: bool | None = None
-    if prefilter_obj is not None and isinstance(prefilter_obj.get("passed"), bool):
-        prefilter_passed = prefilter_obj["passed"]
-    elif details_obj is not None and isinstance(details_obj.get("passed"), bool):
-        prefilter_passed = details_obj["passed"]
-    elif reward_obj is not None and isinstance(reward_obj.get("prefilter_passed"), (int, float)):
-        prefilter_passed = float(reward_obj["prefilter_passed"]) >= 0.5
-    elif stage == "prefilter":
-        prefilter_passed = False
-    elif stage == "vlm_judge":
-        prefilter_passed = True
+    def read(key: str) -> dict[str, Any]:
+        return (_load_json(copied_files[key]) if key in copied_files else None) or {}
 
-    total_score: int | None = None
-    max_score = 10
-    if details_obj and isinstance(details_obj.get("total_score"), (int, float)):
-        total_score = int(round(float(details_obj["total_score"])))
-    elif judge_obj and isinstance(judge_obj.get("total_score"), (int, float)):
-        total_score = int(round(float(judge_obj["total_score"])))
-    elif reward is not None and stage == "prefilter":
-        total_score = 0
-    if judge_obj and isinstance(judge_obj.get("max_score"), (int, float)):
-        max_score = int(round(float(judge_obj["max_score"])))
+    reward_obj, details, judge = read("reward"), read("reward_details"), read("judge_report")
+    prefilter, telemetry = read("prefilter_report"), read("telemetry")
 
-    tele_flags: list[str] = []
-    if details_obj and isinstance(details_obj.get("telekinesis_flags"), list):
-        tele_flags = [str(f) for f in details_obj["telekinesis_flags"]]
-    elif judge_obj and isinstance(judge_obj.get("deterministic_telekinesis_flags"), list):
-        tele_flags = [str(f) for f in judge_obj["deterministic_telekinesis_flags"]]
+    passed = prefilter.get("passed")
+    if not isinstance(passed, bool):
+        passed = bool(judge) or float(reward_obj.get("prefilter_passed", 0)) >= 0.5
+    stage = "grade" if passed and judge else "prefilter"
+    reward = next((v for v in (_number(o.get("reward")) for o in (details, reward_obj, judge)) if v is not None), None)
+    total = _number(judge.get("total_score")) if stage == "grade" else 0.0
 
-    telem_summary = (telemetry_obj or {}).get("summary", {})
-    telem_scene = (telemetry_obj or {}).get("scene", {})
-
-    frame_count = telem_scene.get("frame_count")
-    if isinstance(frame_count, (int, float)):
-        frame_count = int(frame_count)
-    else:
-        frame_count = None
-
-    fps = telem_scene.get("fps")
-    if isinstance(fps, (int, float)):
-        fps = float(fps)
-    else:
-        fps = 30.0
-
-    # If a clip_range slice is specified, clamp summary playback info clearly
-    playback_frame_count = (clip_range[1] - clip_range[0] + 1) if clip_range else frame_count
-
-    # Judge provenance lets the research report separate Verified runs (official deterministic
-    # geometry-grader-v1, or prefilter rejection) from Provisional ones (legacy heuristic dry-run,
-    # optional VLM layer). Prefilter rejections are deterministic with no scoring model.
-    judge_mode: str | None = None
-    judge_model: str | None = None
-    judge_locked: bool | None = None
-    if judge_obj and isinstance(judge_obj.get("judge_locked"), bool):
-        judge_locked = judge_obj["judge_locked"]
-    for src in (details_obj, judge_obj):
-        if src and judge_mode is None and isinstance(src.get("mode"), str):
-            judge_mode = src["mode"]
-        if src and judge_model is None and isinstance(src.get("model"), str):
-            judge_model = src["model"]
-    if judge_mode is None and stage == "prefilter":
-        judge_mode = "deterministic"
-
-    col_obj = (judge_obj or {}).get("collision_check") if isinstance((judge_obj or {}).get("collision_check"), dict) else {}
-    grip_obj = (judge_obj or {}).get("support_grip_check") if isinstance((judge_obj or {}).get("support_grip_check"), dict) else {}
-    eval_obj = (judge_obj or {}).get("evaluation") if isinstance((judge_obj or {}).get("evaluation"), dict) else {}
-
-    collision_band = int(col_obj["band"]) if isinstance(col_obj.get("band"), (int, float)) else None
-    collision_severe = col_obj["severe"] if isinstance(col_obj.get("severe"), bool) else None
-    support_grip_seated = grip_obj["seated"] if isinstance(grip_obj.get("seated"), bool) else None
-    mechanics_score = int(eval_obj["mechanics"]) if isinstance(eval_obj.get("mechanics"), (int, float)) else None
-
-    # Points (0-2) per grader criterion, for the "how the score builds up" chart. None when unscored.
-    criteria = {k: int(eval_obj[k]) for k in CRITERIA if isinstance(eval_obj.get(k), (int, float))}
-
+    points = judge.get("evaluation") or {}
+    criteria = {k: _number(points.get(k)) for k in CRITERIA}
+    frame_count = telemetry.get("scene", {}).get("frame_count")
     return {
         "reward": round(reward, 4) if reward is not None else None,
-        "total_score": total_score,
-        "max_score": max_score,
+        "total_score": round(total, 1) if total is not None else None,
+        "max_score": judge.get("max_score", 10),
+        "max_points": judge.get("max_points"),
         "stage": stage,
-        "prefilter_passed": prefilter_passed,
-        "frames_with_collisions": int(telem_summary["frames_with_collisions"])
-        if telemetry_obj is not None and isinstance(telem_summary.get("frames_with_collisions"), (int, float))
-        else None,
-        "max_colliding_polygons": int(telem_summary["max_colliding_polygons"])
-        if telemetry_obj is not None and isinstance(telem_summary.get("max_colliding_polygons"), (int, float))
-        else None,
-        "collision_band": collision_band,
-        "collision_severe": collision_severe,
-        "support_grip_seated": support_grip_seated,
-        "mechanics_score": mechanics_score,
-        "criteria": criteria if len(criteria) == len(CRITERIA) else None,
+        "prefilter_passed": passed,
+        "done": judge.get("done"),
+        "criteria": criteria if None not in criteria.values() else None,
+        "deepest_clip_mm": (judge.get("clipping") or {}).get("deepest_mm"),
         "frame_count": frame_count,
-        "playback_frame_count": playback_frame_count,
-        "fps": fps,
-        "telekinesis_count": len(tele_flags),
-        "contact_flags": sorted({f.split(":", 1)[0] for f in tele_flags}),
-        "grader_revision": (judge_obj or {}).get("grader_revision"),
-        "judge_mode": judge_mode,
-        "judge_model": judge_model,
-        "judge_locked": judge_locked,
+        "playback_frame_count": (clip_range[1] - clip_range[0] + 1) if clip_range else frame_count,
+        "fps": float(telemetry.get("scene", {}).get("fps", 30.0)),
+        "grader_revision": judge.get("grader_revision"),
+        "judge_mode": judge.get("mode") or "deterministic",
+        "judge_model": judge.get("model"),
+        "judge_locked": judge.get("judge_locked"),
     }
 
 
@@ -270,6 +194,9 @@ def _harbor_stats(trial_dir: Path) -> dict[str, Any]:
     start, end = _parse_iso(phase.get("started_at")), _parse_iso(phase.get("finished_at"))
     if start and end:
         stats["duration_s"] = round((end - start).total_seconds(), 1)
+    seconds = model_seconds(trial_dir)
+    if seconds is not None:
+        stats["model_s"] = round(seconds, 1)  # the site shows this one, it does not depend on the test computer
     usage = result.get("agent_result") or {}
     for src, dst in (("n_input_tokens", "tokens_in"), ("n_cache_tokens", "tokens_cached"), ("n_output_tokens", "tokens_out")):
         if isinstance(usage.get(src), (int, float)):
@@ -371,8 +298,10 @@ def export_run(args: argparse.Namespace) -> Path:
         for key, filename, _group in ARTIFACT_SPECS:
             if key not in resolved_sources:
                 continue
-            staged_dst = stage_dir / filename
-            shutil.copy2(resolved_sources[key], staged_dst)
+            if key == "xray_contact_sheet":
+                filename = _shrink_sheet(resolved_sources[key], stage_dir)
+            else:
+                shutil.copy2(resolved_sources[key], stage_dir / filename)
             copied_files[key] = dest_dir / filename
             manifest_paths[key] = _to_posix_rel(viewer_dir, dest_dir / filename)
 

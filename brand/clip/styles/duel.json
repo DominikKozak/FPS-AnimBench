@@ -1,0 +1,21 @@
+{
+  "_comment": "Film Duel (for the thread): two models side by side, first as skin, then as x-ray, in slow motion while the slide is pulled. All numbers are the grader's own. pace: [seconds, frame] pairs. pan: how far left and right the two models are heard (0 to 1). clipMm: depth that counts as clipping, the same 3 mm as in task_src/common/limits.json.",
+  "fps": 60,
+  "pair": ["gemini-4-neon-high", "claude-sonnet-5-5-high"],
+  "heading": "Empty reload",
+  "pace": [[0, 44], [1.6, 70], [3.4, 72], [4.8, 84], [5.4, 88], [6.6, 100]],
+  "wipe": [0.75, 0.6],
+  "endAt": 5.4,
+  "hold": 2.4,
+  "pan": 0.7,
+  "clipMm": 3,
+  "depthLabel": "inside the weapon",
+  "endLabel": "frames clip deeper than 3 mm",
+  "legend": ["Skin on the weapon", "Skin inside it"],
+  "views": [{ "from": [0.62, 0.2, 0.2], "at": [0, 0.012, 0.0], "fov": 30, "zoom": 1.08, "shift": [0.04, 0.03] }, { "from": [0.62, 0.24, 0.06], "at": [0, 0.014, -0.01], "fov": 30, "zoom": 1.16, "shift": [0.02, 0.03] }],
+  "fade": { "left": 260, "bottom": 160 },
+  "xray": { "touch": 4, "deep": [0.7, 1.4], "weapon": { "Mat_Wpn_Slide": "#4b525d", "Mat_Wpn_Frame": "#343a43", "Mat_Wpn_Mag": "#6d7684", "Mat_Wpn_Barrel": "#6d7580", "Mat_Wpn_Trigger": "#6d7580", "Mat_Wpn_Sight": "#6d7580" } },
+  "colors": { "paper": "#0a0b0e", "glow": "#1c2129", "ink": "#ffffff", "soft": "#9aa1ac", "accent": "#f0682a", "touch": "#ff8a3d", "bad": "#ff1f4b", "line": "#2a2f38", "skin": "#7f93ad", "logo": "logo-light" },
+  "look": { "ambient": 0.45, "keyStrength": 2.6, "keyFrom": [0.7, 1.2, 0.3], "rim": "#a9c4ea", "rimStrength": 2.6, "rimFrom": [-0.7, 0.6, -1], "materials": { "Mat_Skin": "#d39c82", "Mat_Wpn_Slide": "#5a616c", "Mat_Wpn_Frame": "#333841", "Mat_Wpn_Mag": "#f0682a", "Mat_Wpn_Barrel": "#8b929c", "Mat_Wpn_Trigger": "#8b929c", "Mat_Wpn_Sight": "#c9ced6" } },
+  "sound": { "bed": "drone", "music": 0.5, "foley": 1.0 }
+}

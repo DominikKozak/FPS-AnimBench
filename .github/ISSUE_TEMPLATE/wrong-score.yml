@@ -1,0 +1,15 @@
+name: Wrong score or bug
+description: The grader missed something, or the site does not work
+labels: ["bug"]
+body:
+  - type: input
+    id: link
+    attributes:
+      label: Link to the exact frame
+      description: In the player, press C to copy it.
+  - type: textarea
+    id: what
+    attributes:
+      label: What is wrong?
+    validations:
+      required: true

@@ -1,0 +1,70 @@
+def eval_hand_L_world(f, wr_mat, slide_y):
+    # Phase 1: Idle -> Mag Seated Grasp (1..16)
+    if f <= 16:
+        keys = [
+            (1,  wr_mat @ f1_hL_rel, 'smoother'),
+            (5,  wr_mat @ PEEL_WP_IN_WPN, 'sine'),
+            (11, wr_mat @ PRE_MAG_IN_WPN, 'sine'),
+            (16, wr_mat @ hand_in_wpn_on_mag(0.0), 'smoother'),
+        ]
+        return eval_keyed_mats(keys, f)
+    # Phase 2: Firm hold on seated mag (16..18)
+    elif f <= 18:
+        return wr_mat @ hand_in_wpn_on_mag(0.0)
+    # Phase 3: Pull magazine STRAIGHT OUT along mag axis (18..27)
+    elif f <= 27:
+        t = smootherstep((f - 18.0) / 9.0)
+        depth = 0.118 * t  # 118 mm strictly straight along grip axis!
+        return wr_mat @ hand_in_wpn_on_mag(depth)
+    # Phase 4: Carry mag down-left to pouch (>= 250 mm away) & swap beat (27..49)
+    elif f <= 49:
+        # Compute exit & re-entry world mats dynamically with current wr_mat
+        m_exit = wr_mat @ hand_in_wpn_on_mag(0.118)
+        # Mid swing waypoint slightly below-left of exit for clean arc
+        p_ex, q_ex, _ = m_exit.decompose()
+        p_po, q_po, _ = POUCH_MAT_A.decompose()
+        m_mid_out = Matrix.Translation(p_ex.lerp(p_po, 0.5) + Vector((-0.03, -0.02, -0.02))) @ q_ex.slerp(q_po, 0.5).to_matrix().to_4x4()
+        m_mid_in  = Matrix.Translation(p_po.lerp(p_ex, 0.5) + Vector((-0.02,  0.01, -0.02))) @ q_po.slerp(q_ex, 0.5).to_matrix().to_4x4()
+        keys = [
+            (27, m_exit, 'smoother'),
+            (32, m_mid_out, 'sine'),
+            (37, POUCH_MAT_A, 'smoother'),
+            (39, POUCH_MAT_B, 'sine'),
+            (41, POUCH_MAT_A, 'sine'),
+            (45, m_mid_in, 'sine'),
+            (49, m_exit, 'smoother'),
+        ]
+        return eval_keyed_mats(keys, f)
+    # Phase 5: Push fresh mag STRAIGHT IN along mag axis (49..57)
+    elif f <= 57:
+        t = smootherstep((f - 49.0) / 8.0)
+        depth = 0.118 * (1.0 - t)
+        return wr_mat @ hand_in_wpn_on_mag(depth)
+    # Phase 6: Mag seated press & handoff back to wpn_root (57..59)
+    elif f <= 59:
+        return wr_mat @ hand_in_wpn_on_mag(0.0)
+    # Phase 7: Drop off mag & wide arc over top of slide (59..70)
+    elif f <= 70:
+        keys = [
+            (59, wr_mat @ hand_in_wpn_on_mag(0.0), 'smoother'),
+            (62, wr_mat @ POST_MAG_IN_WPN, 'sine'),
+            (65, wr_mat @ ARC_TO_SLIDE_IN_WPN, 'sine'),
+            (68, wr_mat @ PRE_SLIDE_IN_WPN, 'sine'),
+            (70, wr_mat @ hand_in_wpn_on_slide(-0.038), 'smoother'),
+        ]
+        return eval_keyed_mats(keys, f)
+    # Phase 8: Hold & pull rear slide back past lock (-0.038 -> -0.0445) (70..78)
+    elif f <= 78:
+        return wr_mat @ hand_in_wpn_on_slide(slide_y)
+    # Phase 9: Let go (slingshot pull-off) & return to two-handed idle grip (78..100)
+    else:
+        keys = [
+            (78,  wr_mat @ hand_in_wpn_on_slide(-0.0445), 'smoother'),
+            (79,  wr_mat @ SLIDE_REL_79_IN_WPN, 'out'),
+            (82,  wr_mat @ SLIDE_REL_82_IN_WPN, 'smoother'),
+            (87,  wr_mat @ RET_ARC_87_IN_WPN, 'sine'),
+            (92,  wr_mat @ RET_PRE_92_IN_WPN, 'sine'),
+            (96,  wr_mat @ f1_hL_rel, 'smoother'),
+            (100, wr_mat @ f1_hL_rel, 'smoother'),
+        ]
+        return eval_keyed_mats(keys, f)

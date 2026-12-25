@@ -1,64 +1,56 @@
 // Per-frame problems of one run, for the timeline lanes, the HUD chip and "next problem".
-// Collisions come from telemetry.json, contact problems from judge_report.contact_integrity.frames.
+// Everything comes from judge_report.json -> notes: the grader lists the frames of each problem.
 
-import { CONTACT_KINDS } from "./verdicts.js";
+import { NOTE_KINDS } from "./verdicts.js";
 
-export function frameIssues(telemetry, judgeReport, rules) {
-  const cfg = rules?.collision_severity || {};
-  const minor = Number(cfg.minor_max_polys ?? 30);
-  const depthMax = Number(cfg.graze_max_depth_mm ?? 10);
-  const contactAt = new Map();
-  for (const [kind, frames] of Object.entries(judgeReport?.contact_integrity?.frames || {})) {
-    for (const n of frames) {
-      if (!contactAt.has(Number(n))) contactAt.set(Number(n), []);
-      contactAt.get(Number(n)).push(kind);
-    }
-  }
+const MIN_LOSS = 0.03; // the Summary panel leaves out the same tiny losses
+
+export function frameIssues(telemetry, judgeReport) {
+  const depth = new Map((telemetry?.frames || []).map((f) => [Number(f.frame), clipDepthMm(f)]));
   const out = new Map();
-  for (const f of telemetry?.frames || []) {
-    const n = Number(f.frame);
-    const polys = Number(f.collisions?.total_colliding_polygons ?? 0);
-    const depth = Math.max(Number(f.collisions?.hand_weapon_depth_m ?? 0), Number(f.collisions?.sweep_depth_m ?? 0)) * 1000;
-    const clip = polys > minor || depth > depthMax ? "fail" : polys > 0 ? "graze" : null;
-    const contacts = contactAt.get(n) || [];
-    if (clip || contacts.length) out.set(n, { frame: n, polys, depth, clip, contacts });
+  for (const note of judgeReport?.notes || []) {
+    if (note.loss < MIN_LOSS) continue;
+    for (const n of note.frames || []) {
+      if (!out.has(n)) out.set(n, { frame: n, depth: depth.get(n) || 0, clip: false, contacts: [] });
+      if (note.kind === "clipping") out.get(n).clip = true;
+      else if (!out.get(n).contacts.includes(note.kind)) out.get(n).contacts.push(note.kind);
+    }
   }
   return out;
 }
 
-export function describeIssue(issue) {
-  const parts = [];
-  if (issue.clip === "fail") parts.push(issue.polys ? `Hand clips weapon · ${issue.polys} polygons` : `Hand passes through · ${issue.depth.toFixed(0)} mm deep`);
-  for (const kind of issue.contacts) parts.push(CONTACT_KINDS[kind]?.hud || "Contact problem");
-  if (!parts.length && issue.clip === "graze") parts.push(`Light graze · ${issue.polys} polygons`);
-  return parts.join(" + ");
+// Same rule as clip_depth_mm in tests/grade.py: skin of two hands may press 2 mm into each other.
+export function clipDepthMm(frame) {
+  const c = frame?.collisions || {};
+  const mm = (key) => Number(c[key] || 0) * 1000;
+  return Math.max(0, mm("hand_weapon_depth_m"), mm("sweep_depth_m"), mm("hands_depth_m") - 2, mm("mag_depth_m"));
 }
 
-// First frame of every stretch of real problems (a light graze is not one).
+const hud = (kind) => NOTE_KINDS[kind]?.hud || "Problem";
+
+export function describeIssue(issue) {
+  return [issue.clip ? `Hand clips · ${Math.max(1, Math.round(issue.depth))} mm deep` : null, ...issue.contacts.map(hud)].filter(Boolean).join(" + ");
+}
+
+// First frame of every stretch of problems.
 export function problemStarts(issues, firstFrame, lastFrame) {
-  const isBad = (n) => {
-    const it = issues.get(n);
-    return Boolean(it && (it.clip === "fail" || it.contacts.length));
-  };
   const starts = [];
-  for (let n = firstFrame; n <= lastFrame; n += 1) if (isBad(n) && (n === firstFrame || !isBad(n - 1))) starts.push(n);
+  for (let n = firstFrame; n <= lastFrame; n += 1) if (issues.has(n) && (n === firstFrame || !issues.has(n - 1))) starts.push(n);
   return starts;
 }
 
-// Compact legend rows: [{ tone, text, frame }], worst first. `frame` is where a click should jump.
+// Compact legend rows: [{ tone, text, frame }]. `frame` is where a click should jump.
 export function issueSummary(issues, firstFrame, lastFrame) {
-  const list = [...issues.values()].filter((i) => i.frame >= firstFrame && i.frame <= lastFrame);
-  const rows = [];
-  const clips = list.filter((i) => i.clip === "fail");
-  const grazes = list.filter((i) => i.clip === "graze");
-  const worst = (arr) => arr.reduce((a, b) => (b.polys > a.polys || (b.polys === a.polys && b.depth > a.depth) ? b : a));
+  const list = [...issues.values()].filter((i) => i.frame >= firstFrame && i.frame <= lastFrame).sort((a, b) => a.frame - b.frame);
   const count = (n) => `${n} frame${n === 1 ? "" : "s"}`;
-  if (clips.length) rows.push({ tone: "clip", text: `Hand clips weapon: ${count(clips.length)}, worst F${worst(clips).frame}`, frame: worst(clips).frame });
+  const rows = [];
+  const clips = list.filter((i) => i.clip);
+  if (clips.length) {
+    const worst = clips.reduce((a, b) => (b.depth > a.depth ? b : a));
+    rows.push({ tone: "clip", text: `Hand clips: ${count(clips.length)}, worst F${worst.frame}`, frame: worst.frame });
+  }
   const kinds = new Map();
   for (const i of list) for (const k of i.contacts) kinds.set(k, [...(kinds.get(k) || []), i.frame]);
-  for (const [kind, frames] of kinds) {
-    rows.push({ tone: "contact", text: `${CONTACT_KINDS[kind]?.hud || "Contact problem"}: ${count(frames.length)}`, frame: frames[0] });
-  }
-  if (grazes.length) rows.push({ tone: "graze", text: `Light graze: ${count(grazes.length)}`, frame: worst(grazes).frame });
+  for (const [kind, frames] of kinds) rows.push({ tone: "contact", text: `${hud(kind)}: ${count(frames.length)}`, frame: frames[0] });
   return rows;
 }

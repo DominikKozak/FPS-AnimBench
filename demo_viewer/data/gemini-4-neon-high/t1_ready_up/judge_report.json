@@ -1,0 +1,69 @@
+{
+  "schema": "fps_animbench_judge_report_v2",
+  "grader_revision": 2,
+  "mode": "deterministic",
+  "provider": "geometry",
+  "model": "geometry-grader-v2",
+  "max_score": 10,
+  "max_points": {
+    "mechanics": 2.0,
+    "contacts": 2.5,
+    "collisions": 2.0,
+    "anatomy": 1.0,
+    "readability": 2.5
+  },
+  "judge_locked": true,
+  "total_score": 10.0,
+  "reward": 1.0,
+  "done": 1.0,
+  "carried": 1.0,
+  "steps": {
+    "Trigger finger straight before the pistol comes up": 1.0,
+    "Trigger never pulled": 1.0,
+    "Pistol up in the idle pose": 1.0,
+    "Support hand closed in the two-handed grip": 1.0
+  },
+  "quality": {
+    "contacts": 1.0,
+    "collisions": 1.0,
+    "anatomy": 1.0,
+    "readability": 1.0
+  },
+  "contact_parts": {
+    "Firing hand stays on the grip": 1.0,
+    "Magazine stays in the pistol": 1.0,
+    "Slide moves only when fired": 1.0
+  },
+  "clipping": {
+    "deepest_mm": 0.5,
+    "deepest_frame": 5,
+    "where": "grip, right hand",
+    "frames": []
+  },
+  "anatomy": {
+    "max_wrist_bend_deg": 61.5,
+    "max_wrist_twist_deg": 8.1,
+    "frames": []
+  },
+  "motion": {
+    "end": 1.0,
+    "settle": 1.0,
+    "smooth": 1.0,
+    "frames": []
+  },
+  "notes": [],
+  "evaluation": {
+    "mechanics": 2.0,
+    "contacts": 2.5,
+    "collisions": 2.0,
+    "anatomy": 1.0,
+    "readability": 2.5,
+    "mechanics_reason": "100% of the task done. Every step is there.",
+    "contacts_reason": "Every part is moved by a hand that holds it.",
+    "collisions_reason": "Nothing clips.",
+    "anatomy_reason": "Wrists and fingers stay in human range.",
+    "readability_reason": "Smooth and settled.",
+    "telekinesis_flags": [],
+    "overall_summary": "[geometry-grader-v2] 10.0/10, 100% of the task done."
+  }
+}

@@ -1,0 +1,144 @@
+{
+  "schema": "fps_animbench_judge_report_v2",
+  "grader_revision": 2,
+  "mode": "deterministic",
+  "provider": "geometry",
+  "model": "geometry-grader-v2",
+  "max_score": 10,
+  "max_points": {
+    "mechanics": 2.0,
+    "contacts": 2.5,
+    "collisions": 2.0,
+    "anatomy": 1.0,
+    "readability": 2.5
+  },
+  "judge_locked": true,
+  "total_score": 7.9,
+  "reward": 0.79,
+  "done": 1.0,
+  "carried": 1.0,
+  "steps": {
+    "Tap: palm drives the magazine in": 1.0,
+    "Rack: slide pulled fully back": 1.0,
+    "Slide closed again": 1.0,
+    "Back in the idle grip": 1.0
+  },
+  "quality": {
+    "contacts": 0.417,
+    "collisions": 0.839,
+    "anatomy": 1.0,
+    "readability": 0.853
+  },
+  "contact_parts": {
+    "Firing hand stays on the grip": 1.0,
+    "Magazine stays in the pistol": 1.0,
+    "Slide pulled with a full grip": 0.283,
+    "Trigger finger stays off the trigger": 1.0
+  },
+  "clipping": {
+    "deepest_mm": 4.6,
+    "deepest_frame": 39,
+    "where": "one hand in the other",
+    "frames": [
+      15,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      56,
+      66,
+      67,
+      68
+    ]
+  },
+  "anatomy": {
+    "max_wrist_bend_deg": 58.3,
+    "max_wrist_twist_deg": 15.7,
+    "frames": []
+  },
+  "motion": {
+    "end": 1.0,
+    "settle": 1.0,
+    "smooth": 0.853,
+    "frames": [
+      23,
+      24,
+      26,
+      30,
+      60,
+      61,
+      62,
+      63
+    ]
+  },
+  "notes": [
+    {
+      "kind": "contact",
+      "text": "The slide moves back without the whole hand pulling it (frames 36-45).",
+      "frames": [
+        36,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        44,
+        45
+      ],
+      "loss": 0.72
+    },
+    {
+      "kind": "clipping",
+      "text": "Clipping up to 5 mm at frame 39 (one hand in the other), 11 frame(s) in total.",
+      "frames": [
+        15,
+        35,
+        36,
+        37,
+        38,
+        39,
+        40,
+        56,
+        66,
+        67,
+        68
+      ],
+      "loss": 0.16
+    },
+    {
+      "kind": "jerk",
+      "text": "A hand jumps or stops dead instead of easing (frames 23-63).",
+      "frames": [
+        23,
+        24,
+        26,
+        30,
+        60,
+        61,
+        62,
+        63
+      ],
+      "loss": 0.15
+    }
+  ],
+  "evaluation": {
+    "mechanics": 2.0,
+    "contacts": 1.04,
+    "collisions": 1.68,
+    "anatomy": 1.0,
+    "readability": 2.13,
+    "mechanics_reason": "100% of the task done. Every step is there.",
+    "contacts_reason": "The slide moves back without the whole hand pulling it (frames 36-45).",
+    "collisions_reason": "Clipping up to 5 mm at frame 39 (one hand in the other), 11 frame(s) in total.",
+    "anatomy_reason": "Wrists and fingers stay in human range.",
+    "readability_reason": "A hand jumps or stops dead instead of easing (frames 23-63).",
+    "telekinesis_flags": [
+      "The slide moves back without the whole hand pulling it (frames 36-45)."
+    ],
+    "overall_summary": "[geometry-grader-v2] 7.9/10, 100% of the task done."
+  }
+}

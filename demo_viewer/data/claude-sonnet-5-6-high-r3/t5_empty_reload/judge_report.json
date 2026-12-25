@@ -1,0 +1,98 @@
+{
+  "schema": "fps_animbench_judge_report_v2",
+  "grader_revision": 2,
+  "mode": "deterministic",
+  "provider": "geometry",
+  "model": "geometry-grader-v2",
+  "max_score": 10,
+  "max_points": {
+    "mechanics": 2.0,
+    "contacts": 2.5,
+    "collisions": 2.0,
+    "anatomy": 1.0,
+    "readability": 2.5
+  },
+  "judge_locked": true,
+  "total_score": 9.5,
+  "reward": 0.95,
+  "done": 1.0,
+  "carried": 1.0,
+  "steps": {
+    "Magazine out and away": 1.0,
+    "Fresh magazine seated": 1.0,
+    "Slide pulled back and released": 1.0,
+    "Back in the idle grip": 1.0
+  },
+  "quality": {
+    "contacts": 0.889,
+    "collisions": 0.907,
+    "anatomy": 1.0,
+    "readability": 1.0
+  },
+  "contact_parts": {
+    "Firing hand stays on the grip": 1.0,
+    "Magazine held in the palm": 1.0,
+    "Slide pulled with a full grip": 0.862,
+    "Slide released by the hand": 1.0,
+    "Trigger finger stays off the trigger": 1.0
+  },
+  "clipping": {
+    "deepest_mm": 4.0,
+    "deepest_frame": 77,
+    "where": "slide, left hand",
+    "frames": [
+      77,
+      78,
+      79,
+      80,
+      81,
+      82
+    ]
+  },
+  "anatomy": {
+    "max_wrist_bend_deg": 53.6,
+    "max_wrist_twist_deg": 13.7,
+    "frames": []
+  },
+  "motion": {
+    "end": 1.0,
+    "settle": 1.0,
+    "smooth": 1.0,
+    "frames": []
+  },
+  "notes": [
+    {
+      "kind": "contact",
+      "text": "The slide moves back without the whole hand pulling it.",
+      "frames": [],
+      "loss": 0.14
+    },
+    {
+      "kind": "clipping",
+      "text": "Clipping up to 4 mm at frame 77 (slide, left hand), 6 frame(s) in total.",
+      "frames": [
+        77,
+        78,
+        79,
+        80,
+        81,
+        82
+      ],
+      "loss": 0.09
+    }
+  ],
+  "evaluation": {
+    "mechanics": 2.0,
+    "contacts": 2.22,
+    "collisions": 1.81,
+    "anatomy": 1.0,
+    "readability": 2.5,
+    "mechanics_reason": "100% of the task done. Every step is there.",
+    "contacts_reason": "The slide moves back without the whole hand pulling it.",
+    "collisions_reason": "Clipping up to 4 mm at frame 77 (slide, left hand), 6 frame(s) in total.",
+    "anatomy_reason": "Wrists and fingers stay in human range.",
+    "readability_reason": "Smooth and settled.",
+    "telekinesis_flags": [],
+    "overall_summary": "[geometry-grader-v2] 9.5/10, 100% of the task done."
+  }
+}

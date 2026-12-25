@@ -1,0 +1,2159 @@
+{
+  "schema": "fps_animbench_viewer_manifest_v1",
+  "project": "FPS-AnimBench",
+  "updated_at": "2026-12-23T04:16:40.156081Z",
+  "tiers": [
+    {
+      "id": "tier1_trigger_discipline",
+      "short_label": "T1 · Discipline",
+      "title": "Tier 1: Trigger Discipline",
+      "hotkey": "1",
+      "frame_count": 16,
+      "fps": 30,
+      "description": "Safe two-handed grip with straight index finger along the frame outside the trigger guard."
+    },
+    {
+      "id": "tier2_fire_and_recoil",
+      "short_label": "T2 · Fire & Recoil",
+      "title": "Tier 2: Fire & Recoil",
+      "hotkey": "LMB / 2",
+      "frame_count": 24,
+      "fps": 30,
+      "description": "Trigger pull, slide reciprocation, wrist recoil pitch, and clean return to idle."
+    },
+    {
+      "id": "tier3_empty_reload",
+      "short_label": "T3 · Empty Reload",
+      "title": "Tier 3: Empty Reload",
+      "hotkey": "R / 3",
+      "frame_count": 60,
+      "fps": 30,
+      "description": "Full reload: extract magazine along magwell axis, insert new mag, rack slide, return to idle."
+    }
+  ],
+  "models": [
+    {
+      "id": "valid_action",
+      "name": "Grader demo: floating parts",
+      "provider": "pilot-fixture",
+      "notes": "Synthetic 12-frame test clip, not an AI run: trigger, magazine and slide move without the hand that should drive them.",
+      "runs": {
+        "tier2_fire_and_recoil": {
+          "tier": "tier2_fire_and_recoil",
+          "label": "Fire & Recoil (F1-F6 of a 12-frame test clip)",
+          "visual_fallback": false,
+          "paths": {
+            "glb": "data/valid_action/tier2_fire_and_recoil/animation.glb",
+            "telemetry": "data/valid_action/tier2_fire_and_recoil/telemetry.json",
+            "xray_contact_sheet": "data/valid_action/tier2_fire_and_recoil/xray_contact_sheet.png",
+            "xray_clip": "data/valid_action/tier2_fire_and_recoil/xray_clip.mp4",
+            "reward": "data/valid_action/tier2_fire_and_recoil/reward.json",
+            "reward_details": "data/valid_action/tier2_fire_and_recoil/reward_details.json",
+            "judge_report": "data/valid_action/tier2_fire_and_recoil/judge_report.json",
+            "prefilter_report": "data/valid_action/tier2_fire_and_recoil/prefilter_report.json"
+          },
+          "summary_cache": {
+            "reward": 0.6,
+            "total_score": 6,
+            "max_score": 10,
+            "stage": "vlm_judge",
+            "prefilter_passed": true,
+            "frames_with_collisions": 0,
+            "max_colliding_polygons": 0,
+            "collision_band": 2,
+            "collision_severe": false,
+            "support_grip_seated": null,
+            "mechanics_score": 1,
+            "criteria": {
+              "mechanics": 1,
+              "contacts": 0,
+              "collisions": 2,
+              "anatomy": 2,
+              "readability": 1
+            },
+            "frame_count": 12,
+            "playback_frame_count": 6,
+            "fps": 30.0,
+            "telekinesis_count": 4,
+            "contact_flags": [
+              "hand_teleport",
+              "support_hand_off",
+              "telekinetic_magazine",
+              "telekinetic_trigger"
+            ],
+            "grader_revision": 3,
+            "judge_mode": "deterministic",
+            "judge_model": "geometry-grader-v1",
+            "judge_locked": true
+          },
+          "clip_range": [
+            1,
+            6
+          ]
+        },
+        "tier3_empty_reload": {
+          "tier": "tier3_empty_reload",
+          "label": "Mag Extract & Return (F7-F12 of a 12-frame test clip)",
+          "visual_fallback": false,
+          "paths": {
+            "glb": "data/valid_action/tier3_empty_reload/animation.glb",
+            "telemetry": "data/valid_action/tier3_empty_reload/telemetry.json",
+            "xray_contact_sheet": "data/valid_action/tier3_empty_reload/xray_contact_sheet.png",
+            "xray_clip": "data/valid_action/tier3_empty_reload/xray_clip.mp4",
+            "reward": "data/valid_action/tier3_empty_reload/reward.json",
+            "reward_details": "data/valid_action/tier3_empty_reload/reward_details.json",
+            "judge_report": "data/valid_action/tier3_empty_reload/judge_report.json",
+            "prefilter_report": "data/valid_action/tier3_empty_reload/prefilter_report.json"
+          },
+          "summary_cache": {
+            "reward": 0.1,
+            "total_score": 1,
+            "max_score": 10,
+            "stage": "vlm_judge",
+            "prefilter_passed": true,
+            "frames_with_collisions": 0,
+            "max_colliding_polygons": 0,
+            "collision_band": 2,
+            "collision_severe": false,
+            "support_grip_seated": null,
+            "mechanics_score": 0,
+            "criteria": {
+              "mechanics": 0,
+              "contacts": 0,
+              "collisions": 0,
+              "anatomy": 1,
+              "readability": 0
+            },
+            "frame_count": 12,
+            "playback_frame_count": 6,
+            "fps": 30.0,
+            "telekinesis_count": 4,
+            "contact_flags": [
+              "hand_teleport",
+              "telekinetic_magazine",
+              "telekinetic_slide_rack",
+              "telekinetic_trigger"
+            ],
+            "grader_revision": 3,
+            "judge_mode": "deterministic",
+            "judge_model": "geometry-grader-v1",
+            "judge_locked": true
+          },
+          "clip_range": [
+            7,
+            12
+          ]
+        }
+      }
+    },
+    {
+      "id": "collision_test",
+      "name": "Grader demo: severe clipping",
+      "provider": "pilot-fixture",
+      "notes": "Synthetic 4-frame test clip, not an AI run: the left hand is pushed through the pistol (192 crossing polygons).",
+      "runs": {
+        "tier2_fire_and_recoil": {
+          "tier": "tier2_fire_and_recoil",
+          "label": "Severe clipping (4 frames, 192 polygons)",
+          "visual_fallback": false,
+          "paths": {
+            "glb": "data/collision_test/tier2_fire_and_recoil/animation.glb",
+            "telemetry": "data/collision_test/tier2_fire_and_recoil/telemetry.json",
+            "xray_contact_sheet": "data/collision_test/tier2_fire_and_recoil/xray_contact_sheet.png",
+            "xray_clip": "data/collision_test/tier2_fire_and_recoil/xray_clip.mp4",
+            "reward": "data/collision_test/tier2_fire_and_recoil/reward.json",
+            "reward_details": "data/collision_test/tier2_fire_and_recoil/reward_details.json",
+            "judge_report": "data/collision_test/tier2_fire_and_recoil/judge_report.json",
+            "prefilter_report": "data/collision_test/tier2_fire_and_recoil/prefilter_report.json"
+          },
+          "summary_cache": {
+            "reward": 0.0,
+            "total_score": 0,
+            "max_score": 10,
+            "stage": "vlm_judge",
+            "prefilter_passed": true,
+            "frames_with_collisions": 2,
+            "max_colliding_polygons": 192,
+            "collision_band": 0,
+            "collision_severe": true,
+            "support_grip_seated": null,
+            "mechanics_score": 0,
+            "criteria": {
+              "mechanics": 0,
+              "contacts": 0,
+              "collisions": 0,
+              "anatomy": 0,
+              "readability": 0
+            },
+            "frame_count": 4,
+            "playback_frame_count": 4,
+            "fps": 30.0,
+            "telekinesis_count": 1,
+            "contact_flags": [
+              "support_hand_off"
+            ],
+            "grader_revision": 3,
+            "judge_mode": "deterministic",
+            "judge_model": "geometry-grader-v1",
+            "judge_locked": true
+          }
+        }
+      }
+    },
+    {
+      "id": "nop_idle",
+      "name": "Grader demo: untouched scene",
+      "provider": "baseline-nop",
+      "notes": "Synthetic test, not an AI run: the starting scenes submitted unchanged. The pre-filter rejects them before any scoring.",
+      "runs": {
+        "tier1_trigger_discipline": {
+          "tier": "tier1_trigger_discipline",
+          "label": "Untouched Tier 1 Start Pose (Prefilter Fail)",
+          "visual_fallback": true,
+          "paths": {
+            "glb": "data/nop_idle/tier1_trigger_discipline/animation.glb",
+            "telemetry": "data/nop_idle/tier1_trigger_discipline/telemetry.json",
+            "xray_contact_sheet": "data/nop_idle/tier1_trigger_discipline/xray_contact_sheet.png",
+            "reward": "data/nop_idle/tier1_trigger_discipline/reward.json",
+            "reward_details": "data/nop_idle/tier1_trigger_discipline/reward_details.json",
+            "prefilter_report": "data/nop_idle/tier1_trigger_discipline/prefilter_report.json"
+          },
+          "summary_cache": {
+            "reward": 0.0,
+            "total_score": 0,
+            "max_score": 10,
+            "stage": "prefilter",
+            "prefilter_passed": false,
+            "frames_with_collisions": 0,
+            "max_colliding_polygons": 0,
+            "frame_count": 2,
+            "playback_frame_count": 2,
+            "fps": 30.0,
+            "telekinesis_count": 0,
+            "judge_mode": "deterministic",
+            "judge_model": null
+          }
+        },
+        "tier2_fire_and_recoil": {
+          "tier": "tier2_fire_and_recoil",
+          "label": "Untouched Idle Pose (Prefilter Fail)",
+          "visual_fallback": true,
+          "paths": {
+            "glb": "data/nop_idle/tier2_fire_and_recoil/animation.glb",
+            "telemetry": "data/nop_idle/tier2_fire_and_recoil/telemetry.json",
+            "xray_contact_sheet": "data/nop_idle/tier2_fire_and_recoil/xray_contact_sheet.png",
+            "reward": "data/nop_idle/tier2_fire_and_recoil/reward.json",
+            "reward_details": "data/nop_idle/tier2_fire_and_recoil/reward_details.json",
+            "prefilter_report": "data/nop_idle/tier2_fire_and_recoil/prefilter_report.json"
+          },
+          "summary_cache": {
+            "reward": 0.0,
+            "total_score": 0,
+            "max_score": 10,
+            "stage": "prefilter",
+            "prefilter_passed": false,
+            "frames_with_collisions": 0,
+            "max_colliding_polygons": 0,
+            "frame_count": 2,
+            "playback_frame_count": 2,
+            "fps": 30.0,
+            "telekinesis_count": 0,
+            "judge_mode": "deterministic",
+            "judge_model": null
+          }
+        },
+        "tier3_empty_reload": {
+          "tier": "tier3_empty_reload",
+          "label": "Untouched Idle Pose (Prefilter Fail)",
+          "visual_fallback": true,
+          "paths": {
+            "glb": "data/nop_idle/tier3_empty_reload/animation.glb",
+            "telemetry": "data/nop_idle/tier3_empty_reload/telemetry.json",
+            "xray_contact_sheet": "data/nop_idle/tier3_empty_reload/xray_contact_sheet.png",
+            "reward": "data/nop_idle/tier3_empty_reload/reward.json",
+            "reward_details": "data/nop_idle/tier3_empty_reload/reward_details.json",
+            "prefilter_report": "data/nop_idle/tier3_empty_reload/prefilter_report.json"
+          },
+          "summary_cache": {
+            "reward": 0.0,
+            "total_score": 0,
+            "max_score": 10,
+            "stage": "prefilter",
+            "prefilter_passed": false,
+            "frames_with_collisions": 0,
+            "max_colliding_polygons": 0,
+            "frame_count": 2,
+            "playback_frame_count": 2,
+            "fps": 30.0,
+            "telekinesis_count": 0,
+            "judge_mode": "deterministic",
+            "judge_model": null
+          }
+        }
+      }
+    },
+    {
+      "id": "claude-sonnet-5-5",
+      "name": "Claude Sonnet 5.5",
+      "provider": "anthropic",
+      "notes": "Claude Code CLI agent on the Claude subscription (OAuth). First pilot, one attempt per task at the harness's default effort (medium in the session logs).",
+      "runs": {
+        "tier1_trigger_discipline": {
+          "tier": "tier1_trigger_discipline",
+          "label": "T1 · geometry-grader-v1",
+          "visual_fallback": false,
+          "paths": {
+            "glb": "data/claude-sonnet-5-5/tier1_trigger_discipline/animation.glb",
+            "telemetry": "data/claude-sonnet-5-5/tier1_trigger_discipline/telemetry.json",
+            "xray_contact_sheet": "data/claude-sonnet-5-5/tier1_trigger_discipline/xray_contact_sheet.png",
+            "xray_clip": "data/claude-sonnet-5-5/tier1_trigger_discipline/xray_clip.mp4",
+            "reward": "data/claude-sonnet-5-5/tier1_trigger_discipline/reward.json",
+            "reward_details": "data/claude-sonnet-5-5/tier1_trigger_discipline/reward_details.json",
+            "judge_report": "data/claude-sonnet-5-5/tier1_trigger_discipline/judge_report.json",
+            "prefilter_report": "data/claude-sonnet-5-5/tier1_trigger_discipline/prefilter_report.json"
+          },
+          "summary_cache": {
+            "reward": 0.8,
+            "total_score": 8,
+            "max_score": 10,
+            "stage": "vlm_judge",
+            "prefilter_passed": true,
+            "frames_with_collisions": 0,
+            "max_colliding_polygons": 0,
+            "collision_band": 2,
+            "collision_severe": false,
+            "support_grip_seated": false,
+            "mechanics_score": 1,
+            "criteria": {
+              "mechanics": 1,
+              "contacts": 1,
+              "collisions": 2,
+              "anatomy": 2,
+              "readability": 2
+            },
+            "frame_count": 16,
+            "playback_frame_count": 16,
+            "fps": 30.0,
+            "telekinesis_count": 0,
+            "contact_flags": [],
+            "grader_revision": 3,
+            "judge_mode": "deterministic",
+            "judge_model": "geometry-grader-v1",
+            "judge_locked": true
+          },
+          "stats": {
+            "duration_s": 147.3,
+            "tokens_in": 312645,
+            "tokens_cached": 293591,
+            "tokens_out": 5958,
+            "cost_usd": 0.1651,
+            "steps": 14,
+            "step_unit": "turns"
+          },
+          "notes": "Harbor job live_tier1_claude_sonnet55_gemini."
+        },
+        "tier2_fire_and_recoil": {
+          "tier": "tier2_fire_and_recoil",
+          "label": "T2 · geometry-grader-v1",
+          "visual_fallback": false,
+          "paths": {
+            "glb": "data/claude-sonnet-5-5/tier2_fire_and_recoil/animation.glb",
+            "telemetry": "data/claude-sonnet-5-5/tier2_fire_and_recoil/telemetry.json",
+            "xray_contact_sheet": "data/claude-sonnet-5-5/tier2_fire_and_recoil/xray_contact_sheet.png",
+            "xray_clip": "data/claude-sonnet-5-5/tier2_fire_and_recoil/xray_clip.mp4",
+            "reward": "data/claude-sonnet-5-5/tier2_fire_and_recoil/reward.json",
+            "reward_details": "data/claude-sonnet-5-5/tier2_fire_and_recoil/reward_details.json",
+            "judge_report": "data/claude-sonnet-5-5/tier2_fire_and_recoil/judge_report.json",
+            "prefilter_report": "data/claude-sonnet-5-5/tier2_fire_and_recoil/prefilter_report.json"
+          },
+          "summary_cache": {
+            "reward": 0.9,
+            "total_score": 9,
+            "max_score": 10,
+            "stage": "vlm_judge",
+            "prefilter_passed": true,
+            "frames_with_collisions": 16,
+            "max_colliding_polygons": 20,
+            "collision_band": 1,
+            "collision_severe": false,
+            "support_grip_seated": null,
+            "mechanics_score": 2,
+            "criteria": {
+              "mechanics": 2,
+              "contacts": 2,
+              "collisions": 1,
+              "anatomy": 2,
+              "readability": 2
+            },
+            "frame_count": 24,
+            "playback_frame_count": 24,
+            "fps": 30.0,
+            "telekinesis_count": 0,
+            "contact_flags": [],
+            "grader_revision": 3,
+            "judge_mode": "deterministic",
+            "judge_model": "geometry-grader-v1",
+            "judge_locked": true
+          },
+          "stats": {
+            "duration_s": 102.2,
+            "tokens_in": 290119,
+            "tokens_cached": 268152,
+            "tokens_out": 7308,
+            "cost_usd": 0.1877,
+            "steps": 13,
+            "step_unit": "turns"
+          },
+          "notes": "Harbor job geo_tier2_claude_sonnet55."
+        },
+        "tier3_empty_reload": {
+          "tier": "tier3_empty_reload",
+          "label": "T3 · geometry-grader-v1",
+          "visual_fallback": false,
+          "paths": {
+            "glb": "data/claude-sonnet-5-5/tier3_empty_reload/animation.glb",
+            "telemetry": "data/claude-sonnet-5-5/tier3_empty_reload/telemetry.json",
+            "xray_contact_sheet": "data/claude-sonnet-5-5/tier3_empty_reload/xray_contact_sheet.png",
+            "xray_clip": "data/claude-sonnet-5-5/tier3_empty_reload/xray_clip.mp4",
+            "reward": "data/claude-sonnet-5-5/tier3_empty_reload/reward.json",
+            "reward_details": "data/claude-sonnet-5-5/tier3_empty_reload/reward_details.json",
+            "judge_report": "data/claude-sonnet-5-5/tier3_empty_reload/judge_report.json",
+            "prefilter_report": "data/claude-sonnet-5-5/tier3_empty_reload/prefilter_report.json"
+          },
+          "summary_cache": {
+            "reward": 0.3,
+            "total_score": 3,
+            "max_score": 10,
+            "stage": "vlm_judge",
+            "prefilter_passed": true,
+            "frames_with_collisions": 56,
+            "max_colliding_polygons": 210,
+            "collision_band": 0,
+            "collision_severe": true,
+            "support_grip_seated": null,
+            "mechanics_score": 1,
+            "criteria": {
+              "mechanics": 1,
+              "contacts": 0,
+              "collisions": 0,
+              "anatomy": 2,
+              "readability": 0
+            },
+            "frame_count": 60,
+            "playback_frame_count": 60,
+            "fps": 30.0,
+            "telekinesis_count": 0,
+            "contact_flags": [],
+            "grader_revision": 3,
+            "judge_mode": "deterministic",
+            "judge_model": "geometry-grader-v1",
+            "judge_locked": true
+          },
+          "stats": {
+            "duration_s": 118.3,
+            "tokens_in": 120494,
+            "tokens_cached": 103704,
+            "tokens_out": 6673,
+            "cost_usd": 0.1442,
+            "steps": 6,
+            "step_unit": "turns"
+          },
+          "notes": "Harbor job geo_tier3_claude_sonnet55."
+        }
+      },
+      "family": "Claude",
+      "harness": "Claude Code",
+      "effort": "medium"
+    },
+    {
+      "id": "gemini-4-neon-high",
+      "name": "Gemini 4 Neon",
+      "provider": "google",
+      "notes": "Antigravity CLI (agy) agent on the Google AI Pro subscription (OAuth, $0 API). One attempt per task.",
+      "runs": {
+        "tier1_trigger_discipline": {
+          "tier": "tier1_trigger_discipline",
+          "label": "T1 · geometry-grader-v1",
+          "visual_fallback": false,
+          "paths": {
+            "glb": "data/gemini-4-neon-high/tier1_trigger_discipline/animation.glb",
+            "telemetry": "data/gemini-4-neon-high/tier1_trigger_discipline/telemetry.json",
+            "xray_contact_sheet": "data/gemini-4-neon-high/tier1_trigger_discipline/xray_contact_sheet.png",
+            "xray_clip": "data/gemini-4-neon-high/tier1_trigger_discipline/xray_clip.mp4",
+            "reward": "data/gemini-4-neon-high/tier1_trigger_discipline/reward.json",
+            "reward_details": "data/gemini-4-neon-high/tier1_trigger_discipline/reward_details.json",
+            "judge_report": "data/gemini-4-neon-high/tier1_trigger_discipline/judge_report.json",
+            "prefilter_report": "data/gemini-4-neon-high/tier1_trigger_discipline/prefilter_report.json"
+          },
+          "summary_cache": {
+            "reward": 1.0,
+            "total_score": 10,
+            "max_score": 10,
+            "stage": "vlm_judge",
+            "prefilter_passed": true,
+            "frames_with_collisions": 0,
+            "max_colliding_polygons": 0,
+            "collision_band": 2,
+            "collision_severe": false,
+            "support_grip_seated": true,
+            "mechanics_score": 2,
+            "criteria": {
+              "mechanics": 2,
+              "contacts": 2,
+              "collisions": 2,
+              "anatomy": 2,
+              "readability": 2
+            },
+            "frame_count": 16,
+            "playback_frame_count": 16,
+            "fps": 30.0,
+            "telekinesis_count": 0,
+            "contact_flags": [],
+            "grader_revision": 3,
+            "judge_mode": "deterministic",
+            "judge_model": "geometry-grader-v1",
+            "judge_locked": true
+          },
+          "stats": {
+            "duration_s": 351.6,
+            "tokens_in": 1342508,
+            "tokens_cached": 1235689,
+            "tokens_out": 32358,
+            "steps": 25,
+            "step_unit": "planner steps"
+          },
+          "notes": "Harbor job geo_tier1_gemini_neon_high."
+        },
+        "tier2_fire_and_recoil": {
+          "tier": "tier2_fire_and_recoil",
+          "label": "T2 · geometry-grader-v1",
+          "visual_fallback": false,
+          "paths": {
+            "glb": "data/gemini-4-neon-high/tier2_fire_and_recoil/animation.glb",
+            "telemetry": "data/gemini-4-neon-high/tier2_fire_and_recoil/telemetry.json",
+            "xray_contact_sheet": "data/gemini-4-neon-high/tier2_fire_and_recoil/xray_contact_sheet.png",
+            "xray_clip": "data/gemini-4-neon-high/tier2_fire_and_recoil/xray_clip.mp4",
+            "reward": "data/gemini-4-neon-high/tier2_fire_and_recoil/reward.json",
+            "reward_details": "data/gemini-4-neon-high/tier2_fire_and_recoil/reward_details.json",
+            "judge_report": "data/gemini-4-neon-high/tier2_fire_and_recoil/judge_report.json",
+            "prefilter_report": "data/gemini-4-neon-high/tier2_fire_and_recoil/prefilter_report.json"
+          },
+          "summary_cache": {
+            "reward": 0.9,
+            "total_score": 9,
+            "max_score": 10,
+            "stage": "vlm_judge",
+            "prefilter_passed": true,
+            "frames_with_collisions": 14,
+            "max_colliding_polygons": 17,
+            "collision_band": 1,
+            "collision_severe": false,
+            "support_grip_seated": null,
+            "mechanics_score": 2,
+            "criteria": {
+              "mechanics": 2,
+              "contacts": 2,
+              "collisions": 1,
+              "anatomy": 2,
+              "readability": 2
+            },
+            "frame_count": 24,
+            "playback_frame_count": 24,
+            "fps": 30.0,
+            "telekinesis_count": 0,
+            "contact_flags": [],
+            "grader_revision": 3,
+            "judge_mode": "deterministic",
+            "judge_model": "geometry-grader-v1",
+            "judge_locked": true
+          },
+          "stats": {
+            "duration_s": 427.1,
+            "tokens_in": 1304778,
+            "tokens_cached": 1197043,
+            "tokens_out": 36340,
+            "steps": 24,
+            "step_unit": "planner steps"
+          },
+          "notes": "Harbor job geo_tier2_gemini_neon_high."
+        },
+        "tier3_empty_reload": {
+          "tier": "tier3_empty_reload",
+          "label": "T3 · geometry-grader-v1",
+          "visual_fallback": false,
+          "paths": {
+            "glb": "data/gemini-4-neon-high/tier3_empty_reload/animation.glb",
+            "telemetry": "data/gemini-4-neon-high/tier3_empty_reload/telemetry.json",
+            "xray_contact_sheet": "data/gemini-4-neon-high/tier3_empty_reload/xray_contact_sheet.png",
+            "xray_clip": "data/gemini-4-neon-high/tier3_empty_reload/xray_clip.mp4",
+            "reward": "data/gemini-4-neon-high/tier3_empty_reload/reward.json",
+            "reward_details": "data/gemini-4-neon-high/tier3_empty_reload/reward_details.json",
+            "judge_report": "data/gemini-4-neon-high/tier3_empty_reload/judge_report.json",
+            "prefilter_report": "data/gemini-4-neon-high/tier3_empty_reload/prefilter_report.json"
+          },
+          "summary_cache": {
+            "reward": 0.1,
+            "total_score": 1,
+            "max_score": 10,
+            "stage": "vlm_judge",
+            "prefilter_passed": true,
+            "frames_with_collisions": 48,
+            "max_colliding_polygons": 171,
+            "collision_band": 0,
+            "collision_severe": true,
+            "support_grip_seated": null,
+            "mechanics_score": 1,
+            "criteria": {
+              "mechanics": 1,
+              "contacts": 0,
+              "collisions": 0,
+              "anatomy": 0,
+              "readability": 0
+            },
+            "frame_count": 60,
+            "playback_frame_count": 60,
+            "fps": 30.0,
+            "telekinesis_count": 0,
+            "contact_flags": [],
+            "grader_revision": 3,
+            "judge_mode": "deterministic",
+            "judge_model": "geometry-grader-v1",
+            "judge_locked": true
+          },
+          "stats": {
+            "duration_s": 1106.8,
+            "tokens_in": 4501414,
+            "tokens_cached": 4300256,
+            "tokens_out": 73314,
+            "steps": 44,
+            "step_unit": "planner steps"
+          },
+          "notes": "Harbor job geo_tier3_gemini_neon_high."
+        }
+      },
+      "family": "Gemini",
+      "harness": "Antigravity CLI",
+      "effort": "high"
+    },
+    {
+      "id": "claude-sonnet-5-5-high",
+      "name": "Claude Sonnet 5.5",
+      "provider": "anthropic",
+      "notes": "Claude Code CLI agent on the Claude subscription (OAuth). Three attempts per task, all counted.",
+      "runs": {
+        "tier1_trigger_discipline": {
+          "tier": "tier1_trigger_discipline",
+          "label": "tier1_trigger_discipline",
+          "visual_fallback": false,
+          "paths": {
+            "glb": "data/claude-sonnet-5-5-high/tier1_trigger_discipline/animation.glb",
+            "telemetry": "data/claude-sonnet-5-5-high/tier1_trigger_discipline/telemetry.json",
+            "xray_contact_sheet": "data/claude-sonnet-5-5-high/tier1_trigger_discipline/xray_contact_sheet.png",
+            "xray_clip": "data/claude-sonnet-5-5-high/tier1_trigger_discipline/xray_clip.mp4",
+            "reward": "data/claude-sonnet-5-5-high/tier1_trigger_discipline/reward.json",
+            "reward_details": "data/claude-sonnet-5-5-high/tier1_trigger_discipline/reward_details.json",
+            "judge_report": "data/claude-sonnet-5-5-high/tier1_trigger_discipline/judge_report.json",
+            "prefilter_report": "data/claude-sonnet-5-5-high/tier1_trigger_discipline/prefilter_report.json"
+          },
+          "summary_cache": {
+            "reward": 1.0,
+            "total_score": 10,
+            "max_score": 10,
+            "stage": "vlm_judge",
+            "prefilter_passed": true,
+            "frames_with_collisions": 0,
+            "max_colliding_polygons": 0,
+            "collision_band": 2,
+            "collision_severe": false,
+            "support_grip_seated": true,
+            "mechanics_score": 2,
+            "criteria": {
+              "mechanics": 2,
+              "contacts": 2,
+              "collisions": 2,
+              "anatomy": 2,
+              "readability": 2
+            },
+            "frame_count": 16,
+            "playback_frame_count": 16,
+            "fps": 30.0,
+            "telekinesis_count": 0,
+            "contact_flags": [],
+            "grader_revision": 3,
+            "judge_mode": "deterministic",
+            "judge_model": "geometry-grader-v1",
+            "judge_locked": true
+          },
+          "stats": {
+            "duration_s": 89.9,
+            "tokens_in": 223581,
+            "tokens_cached": 199514,
+            "tokens_out": 6020,
+            "cost_usd": 0.1764,
+            "steps": 9,
+            "step_unit": "turns"
+          },
+          "notes": "Harbor job v01_n3_sonnet55_high, trial tier1_trigger_discipline__gNVxRK7."
+        },
+        "tier2_fire_and_recoil": {
+          "tier": "tier2_fire_and_recoil",
+          "label": "tier2_fire_and_recoil",
+          "visual_fallback": false,
+          "paths": {
+            "glb": "data/claude-sonnet-5-5-high/tier2_fire_and_recoil/animation.glb",
+            "telemetry": "data/claude-sonnet-5-5-high/tier2_fire_and_recoil/telemetry.json",
+            "xray_contact_sheet": "data/claude-sonnet-5-5-high/tier2_fire_and_recoil/xray_contact_sheet.png",
+            "xray_clip": "data/claude-sonnet-5-5-high/tier2_fire_and_recoil/xray_clip.mp4",
+            "reward": "data/claude-sonnet-5-5-high/tier2_fire_and_recoil/reward.json",
+            "reward_details": "data/claude-sonnet-5-5-high/tier2_fire_and_recoil/reward_details.json",
+            "judge_report": "data/claude-sonnet-5-5-high/tier2_fire_and_recoil/judge_report.json",
+            "prefilter_report": "data/claude-sonnet-5-5-high/tier2_fire_and_recoil/prefilter_report.json"
+          },
+          "summary_cache": {
+            "reward": 0.9,
+            "total_score": 9,
+            "max_score": 10,
+            "stage": "vlm_judge",
+            "prefilter_passed": true,
+            "frames_with_collisions": 13,
+            "max_colliding_polygons": 16,
+            "collision_band": 1,
+            "collision_severe": false,
+            "support_grip_seated": null,
+            "mechanics_score": 2,
+            "criteria": {
+              "mechanics": 2,
+              "contacts": 2,
+              "collisions": 1,
+              "anatomy": 2,
+              "readability": 2
+            },
+            "frame_count": 24,
+            "playback_frame_count": 24,
+            "fps": 30.0,
+            "telekinesis_count": 0,
+            "contact_flags": [],
+            "grader_revision": 3,
+            "judge_mode": "deterministic",
+            "judge_model": "geometry-grader-v1",
+            "judge_locked": true
+          },
+          "stats": {
+            "duration_s": 283.5,
+            "tokens_in": 574335,
+            "tokens_cached": 535933,
+            "tokens_out": 18944,
+            "cost_usd": 0.3966,
+            "steps": 17,
+            "step_unit": "turns"
+          },
+          "notes": "Harbor job v01_n3_sonnet55_high, trial tier2_fire_and_recoil__jdQhZXF."
+        },
+        "tier3_empty_reload": {
+          "tier": "tier3_empty_reload",
+          "label": "tier3_empty_reload",
+          "visual_fallback": false,
+          "paths": {
+            "glb": "data/claude-sonnet-5-5-high/tier3_empty_reload/animation.glb",
+            "telemetry": "data/claude-sonnet-5-5-high/tier3_empty_reload/telemetry.json",
+            "xray_contact_sheet": "data/claude-sonnet-5-5-high/tier3_empty_reload/xray_contact_sheet.png",
+            "xray_clip": "data/claude-sonnet-5-5-high/tier3_empty_reload/xray_clip.mp4",
+            "reward": "data/claude-sonnet-5-5-high/tier3_empty_reload/reward.json",
+            "reward_details": "data/claude-sonnet-5-5-high/tier3_empty_reload/reward_details.json",
+            "judge_report": "data/claude-sonnet-5-5-high/tier3_empty_reload/judge_report.json",
+            "prefilter_report": "data/claude-sonnet-5-5-high/tier3_empty_reload/prefilter_report.json"
+          },
+          "summary_cache": {
+            "reward": 0.3,
+            "total_score": 3,
+            "max_score": 10,
+            "stage": "vlm_judge",
+            "prefilter_passed": true,
+            "frames_with_collisions": 34,
+            "max_colliding_polygons": 195,
+            "collision_band": 0,
+            "collision_severe": true,
+            "support_grip_seated": null,
+            "mechanics_score": 1,
+            "criteria": {
+              "mechanics": 1,
+              "contacts": 0,
+              "collisions": 0,
+              "anatomy": 2,
+              "readability": 0
+            },
+            "frame_count": 60,
+            "playback_frame_count": 60,
+            "fps": 30.0,
+            "telekinesis_count": 0,
+            "contact_flags": [],
+            "grader_revision": 3,
+            "judge_mode": "deterministic",
+            "judge_model": "geometry-grader-v1",
+            "judge_locked": true
+          },
+          "stats": {
+            "duration_s": 381.7,
+            "tokens_in": 349204,
+            "tokens_cached": 310213,
+            "tokens_out": 16291,
+            "cost_usd": 0.3499,
+            "steps": 13,
+            "step_unit": "turns"
+          },
+          "notes": "Harbor job v01_n3_sonnet55_high, trial tier3_empty_reload__vmQiLSv."
+        }
+      },
+      "family": "Claude",
+      "harness": "Claude Code",
+      "effort": "high",
+      "attempt": 1
+    },
+    {
+      "id": "claude-sonnet-5-5-high-r2",
+      "name": "Claude Sonnet 5.5",
+      "provider": "anthropic",
+      "notes": "Claude Code CLI agent on the Claude subscription (OAuth). Three attempts per task, all counted.",
+      "runs": {
+        "tier1_trigger_discipline": {
+          "tier": "tier1_trigger_discipline",
+          "label": "tier1_trigger_discipline",
+          "visual_fallback": false,
+          "paths": {
+            "glb": "data/claude-sonnet-5-5-high-r2/tier1_trigger_discipline/animation.glb",
+            "telemetry": "data/claude-sonnet-5-5-high-r2/tier1_trigger_discipline/telemetry.json",
+            "xray_contact_sheet": "data/claude-sonnet-5-5-high-r2/tier1_trigger_discipline/xray_contact_sheet.png",
+            "xray_clip": "data/claude-sonnet-5-5-high-r2/tier1_trigger_discipline/xray_clip.mp4",
+            "reward": "data/claude-sonnet-5-5-high-r2/tier1_trigger_discipline/reward.json",
+            "reward_details": "data/claude-sonnet-5-5-high-r2/tier1_trigger_discipline/reward_details.json",
+            "judge_report": "data/claude-sonnet-5-5-high-r2/tier1_trigger_discipline/judge_report.json",
+            "prefilter_report": "data/claude-sonnet-5-5-high-r2/tier1_trigger_discipline/prefilter_report.json"
+          },
+          "summary_cache": {
+            "reward": 1.0,
+            "total_score": 10,
+            "max_score": 10,
+            "stage": "vlm_judge",
+            "prefilter_passed": true,
+            "frames_with_collisions": 0,
+            "max_colliding_polygons": 0,
+            "collision_band": 2,
+            "collision_severe": false,
+            "support_grip_seated": true,
+            "mechanics_score": 2,
+            "criteria": {
+              "mechanics": 2,
+              "contacts": 2,
+              "collisions": 2,
+              "anatomy": 2,
+              "readability": 2
+            },
+            "frame_count": 16,
+            "playback_frame_count": 16,
+            "fps": 30.0,
+            "telekinesis_count": 0,
+            "contact_flags": [],
+            "grader_revision": 3,
+            "judge_mode": "deterministic",
+            "judge_model": "geometry-grader-v1",
+            "judge_locked": true
+          },
+          "stats": {
+            "duration_s": 114.1,
+            "tokens_in": 323799,
+            "tokens_cached": 305300,
+            "tokens_out": 7840,
+            "cost_usd": 0.1829,
+            "steps": 11,
+            "step_unit": "turns"
+          },
+          "notes": "Harbor job v01_n3_sonnet55_high, trial tier1_trigger_discipline__FS8YmQp."
+        },
+        "tier2_fire_and_recoil": {
+          "tier": "tier2_fire_and_recoil",
+          "label": "tier2_fire_and_recoil",
+          "visual_fallback": false,
+          "paths": {
+            "glb": "data/claude-sonnet-5-5-high-r2/tier2_fire_and_recoil/animation.glb",
+            "telemetry": "data/claude-sonnet-5-5-high-r2/tier2_fire_and_recoil/telemetry.json",
+            "xray_contact_sheet": "data/claude-sonnet-5-5-high-r2/tier2_fire_and_recoil/xray_contact_sheet.png",
+            "xray_clip": "data/claude-sonnet-5-5-high-r2/tier2_fire_and_recoil/xray_clip.mp4",
+            "reward": "data/claude-sonnet-5-5-high-r2/tier2_fire_and_recoil/reward.json",
+            "reward_details": "data/claude-sonnet-5-5-high-r2/tier2_fire_and_recoil/reward_details.json",
+            "judge_report": "data/claude-sonnet-5-5-high-r2/tier2_fire_and_recoil/judge_report.json",
+            "prefilter_report": "data/claude-sonnet-5-5-high-r2/tier2_fire_and_recoil/prefilter_report.json"
+          },
+          "summary_cache": {
+            "reward": 0.9,
+            "total_score": 9,
+            "max_score": 10,
+            "stage": "vlm_judge",
+            "prefilter_passed": true,
+            "frames_with_collisions": 16,
+            "max_colliding_polygons": 20,
+            "collision_band": 1,
+            "collision_severe": false,
+            "support_grip_seated": null,
+            "mechanics_score": 2,
+            "criteria": {
+              "mechanics": 2,
+              "contacts": 2,
+              "collisions": 1,
+              "anatomy": 2,
+              "readability": 2
+            },
+            "frame_count": 24,
+            "playback_frame_count": 24,
+            "fps": 30.0,
+            "telekinesis_count": 0,
+            "contact_flags": [],
+            "grader_revision": 3,
+            "judge_mode": "deterministic",
+            "judge_model": "geometry-grader-v1",
+            "judge_locked": true
+          },
+          "stats": {
+            "duration_s": 197.9,
+            "tokens_in": 451682,
+            "tokens_cached": 423082,
+            "tokens_out": 14063,
+            "cost_usd": 0.2973,
+            "steps": 14,
+            "step_unit": "turns"
+          },
+          "notes": "Harbor job v01_n3_sonnet55_high, trial tier2_fire_and_recoil__skMMHVw."
+        },
+        "tier3_empty_reload": {
+          "tier": "tier3_empty_reload",
+          "label": "tier3_empty_reload",
+          "visual_fallback": false,
+          "paths": {
+            "glb": "data/claude-sonnet-5-5-high-r2/tier3_empty_reload/animation.glb",
+            "telemetry": "data/claude-sonnet-5-5-high-r2/tier3_empty_reload/telemetry.json",
+            "xray_contact_sheet": "data/claude-sonnet-5-5-high-r2/tier3_empty_reload/xray_contact_sheet.png",
+            "xray_clip": "data/claude-sonnet-5-5-high-r2/tier3_empty_reload/xray_clip.mp4",
+            "reward": "data/claude-sonnet-5-5-high-r2/tier3_empty_reload/reward.json",
+            "reward_details": "data/claude-sonnet-5-5-high-r2/tier3_empty_reload/reward_details.json",
+            "judge_report": "data/claude-sonnet-5-5-high-r2/tier3_empty_reload/judge_report.json",
+            "prefilter_report": "data/claude-sonnet-5-5-high-r2/tier3_empty_reload/prefilter_report.json"
+          },
+          "summary_cache": {
+            "reward": 0.3,
+            "total_score": 3,
+            "max_score": 10,
+            "stage": "vlm_judge",
+            "prefilter_passed": true,
+            "frames_with_collisions": 55,
+            "max_colliding_polygons": 226,
+            "collision_band": 0,
+            "collision_severe": true,
+            "support_grip_seated": null,
+            "mechanics_score": 1,
+            "criteria": {
+              "mechanics": 1,
+              "contacts": 0,
+              "collisions": 0,
+              "anatomy": 2,
+              "readability": 0
+            },
+            "frame_count": 60,
+            "playback_frame_count": 60,
+            "fps": 30.0,
+            "telekinesis_count": 0,
+            "contact_flags": [],
+            "grader_revision": 3,
+            "judge_mode": "deterministic",
+            "judge_model": "geometry-grader-v1",
+            "judge_locked": true
+          },
+          "stats": {
+            "duration_s": 208.5,
+            "tokens_in": 312170,
+            "tokens_cached": 288464,
+            "tokens_out": 13192,
+            "cost_usd": 0.2555,
+            "steps": 11,
+            "step_unit": "turns"
+          },
+          "notes": "Harbor job v01_n3_sonnet55_high, trial tier3_empty_reload__gYJdpwP."
+        }
+      },
+      "family": "Claude",
+      "harness": "Claude Code",
+      "effort": "high",
+      "repeat_of": "claude-sonnet-5-5-high",
+      "attempt": 2
+    },
+    {
+      "id": "claude-sonnet-5-5-high-r3",
+      "name": "Claude Sonnet 5.5",
+      "provider": "anthropic",
+      "notes": "Claude Code CLI agent on the Claude subscription (OAuth). Three attempts per task, all counted.",
+      "runs": {
+        "tier1_trigger_discipline": {
+          "tier": "tier1_trigger_discipline",
+          "label": "tier1_trigger_discipline",
+          "visual_fallback": false,
+          "paths": {
+            "glb": "data/claude-sonnet-5-5-high-r3/tier1_trigger_discipline/animation.glb",
+            "telemetry": "data/claude-sonnet-5-5-high-r3/tier1_trigger_discipline/telemetry.json",
+            "xray_contact_sheet": "data/claude-sonnet-5-5-high-r3/tier1_trigger_discipline/xray_contact_sheet.png",
+            "xray_clip": "data/claude-sonnet-5-5-high-r3/tier1_trigger_discipline/xray_clip.mp4",
+            "reward": "data/claude-sonnet-5-5-high-r3/tier1_trigger_discipline/reward.json",
+            "reward_details": "data/claude-sonnet-5-5-high-r3/tier1_trigger_discipline/reward_details.json",
+            "judge_report": "data/claude-sonnet-5-5-high-r3/tier1_trigger_discipline/judge_report.json",
+            "prefilter_report": "data/claude-sonnet-5-5-high-r3/tier1_trigger_discipline/prefilter_report.json"
+          },
+          "summary_cache": {
+            "reward": 1.0,
+            "total_score": 10,
+            "max_score": 10,
+            "stage": "vlm_judge",
+            "prefilter_passed": true,
+            "frames_with_collisions": 0,
+            "max_colliding_polygons": 0,
+            "collision_band": 2,
+            "collision_severe": false,
+            "support_grip_seated": true,
+            "mechanics_score": 2,
+            "criteria": {
+              "mechanics": 2,
+              "contacts": 2,
+              "collisions": 2,
+              "anatomy": 2,
+              "readability": 2
+            },
+            "frame_count": 16,
+            "playback_frame_count": 16,
+            "fps": 30.0,
+            "telekinesis_count": 0,
+            "contact_flags": [],
+            "grader_revision": 3,
+            "judge_mode": "deterministic",
+            "judge_model": "geometry-grader-v1",
+            "judge_locked": true
+          },
+          "stats": {
+            "duration_s": 118.2,
+            "tokens_in": 251169,
+            "tokens_cached": 235423,
+            "tokens_out": 6847,
+            "cost_usd": 0.155,
+            "steps": 9,
+            "step_unit": "turns"
+          },
+          "notes": "Harbor job v01_n3_sonnet55_high, trial tier1_trigger_discipline__XLFs7GJ."
+        },
+        "tier2_fire_and_recoil": {
+          "tier": "tier2_fire_and_recoil",
+          "label": "tier2_fire_and_recoil",
+          "visual_fallback": false,
+          "paths": {
+            "glb": "data/claude-sonnet-5-5-high-r3/tier2_fire_and_recoil/animation.glb",
+            "telemetry": "data/claude-sonnet-5-5-high-r3/tier2_fire_and_recoil/telemetry.json",
+            "xray_contact_sheet": "data/claude-sonnet-5-5-high-r3/tier2_fire_and_recoil/xray_contact_sheet.png",
+            "xray_clip": "data/claude-sonnet-5-5-high-r3/tier2_fire_and_recoil/xray_clip.mp4",
+            "reward": "data/claude-sonnet-5-5-high-r3/tier2_fire_and_recoil/reward.json",
+            "reward_details": "data/claude-sonnet-5-5-high-r3/tier2_fire_and_recoil/reward_details.json",
+            "judge_report": "data/claude-sonnet-5-5-high-r3/tier2_fire_and_recoil/judge_report.json",
+            "prefilter_report": "data/claude-sonnet-5-5-high-r3/tier2_fire_and_recoil/prefilter_report.json"
+          },
+          "summary_cache": {
+            "reward": 0.9,
+            "total_score": 9,
+            "max_score": 10,
+            "stage": "vlm_judge",
+            "prefilter_passed": true,
+            "frames_with_collisions": 13,
+            "max_colliding_polygons": 19,
+            "collision_band": 1,
+            "collision_severe": false,
+            "support_grip_seated": null,
+            "mechanics_score": 2,
+            "criteria": {
+              "mechanics": 2,
+              "contacts": 2,
+              "collisions": 1,
+              "anatomy": 2,
+              "readability": 2
+            },
+            "frame_count": 24,
+            "playback_frame_count": 24,
+            "fps": 30.0,
+            "telekinesis_count": 0,
+            "contact_flags": [],
+            "grader_revision": 3,
+            "judge_mode": "deterministic",
+            "judge_model": "geometry-grader-v1",
+            "judge_locked": true
+          },
+          "stats": {
+            "duration_s": 312.9,
+            "tokens_in": 570286,
+            "tokens_cached": 537567,
+            "tokens_out": 16262,
+            "cost_usd": 0.3472,
+            "steps": 18,
+            "step_unit": "turns"
+          },
+          "notes": "Harbor job v01_n3_sonnet55_high, trial tier2_fire_and_recoil__YSCm9B6."
+        },
+        "tier3_empty_reload": {
+          "tier": "tier3_empty_reload",
+          "label": "tier3_empty_reload",
+          "visual_fallback": true,
+          "paths": {
+            "glb": "data/claude-sonnet-5-5-high-r3/tier3_empty_reload/animation.glb",
+            "telemetry": "data/claude-sonnet-5-5-high-r3/tier3_empty_reload/telemetry.json",
+            "xray_contact_sheet": "data/claude-sonnet-5-5-high-r3/tier3_empty_reload/xray_contact_sheet.png",
+            "xray_clip": "data/claude-sonnet-5-5-high-r3/tier3_empty_reload/xray_clip.mp4",
+            "reward": "data/claude-sonnet-5-5-high-r3/tier3_empty_reload/reward.json",
+            "reward_details": "data/claude-sonnet-5-5-high-r3/tier3_empty_reload/reward_details.json",
+            "prefilter_report": "data/claude-sonnet-5-5-high-r3/tier3_empty_reload/prefilter_report.json"
+          },
+          "summary_cache": {
+            "reward": 0.0,
+            "total_score": 0,
+            "max_score": 10,
+            "stage": "prefilter",
+            "prefilter_passed": false,
+            "frames_with_collisions": 54,
+            "max_colliding_polygons": 227,
+            "collision_band": null,
+            "collision_severe": null,
+            "support_grip_seated": null,
+            "mechanics_score": null,
+            "criteria": null,
+            "frame_count": 60,
+            "playback_frame_count": 60,
+            "fps": 30.0,
+            "telekinesis_count": 0,
+            "contact_flags": [],
+            "grader_revision": null,
+            "judge_mode": "deterministic",
+            "judge_model": null,
+            "judge_locked": null
+          },
+          "stats": {
+            "duration_s": 246.8,
+            "tokens_in": 356420,
+            "tokens_cached": 325940,
+            "tokens_out": 17907,
+            "cost_usd": 0.3335,
+            "steps": 11,
+            "step_unit": "turns"
+          },
+          "notes": "Harbor job v01_n3_sonnet55_high, trial tier3_empty_reload__vjKdeeQ."
+        }
+      },
+      "family": "Claude",
+      "harness": "Claude Code",
+      "effort": "high",
+      "repeat_of": "claude-sonnet-5-5-high",
+      "attempt": 3
+    },
+    {
+      "id": "claude-sonnet-5-6-high",
+      "name": "Claude Sonnet 5.6",
+      "provider": "anthropic",
+      "notes": "Claude Code CLI agent on the Claude subscription (OAuth). Three attempts per task, all counted.",
+      "runs": {
+        "tier1_trigger_discipline": {
+          "tier": "tier1_trigger_discipline",
+          "label": "tier1_trigger_discipline",
+          "visual_fallback": false,
+          "paths": {
+            "glb": "data/claude-sonnet-5-6-high/tier1_trigger_discipline/animation.glb",
+            "telemetry": "data/claude-sonnet-5-6-high/tier1_trigger_discipline/telemetry.json",
+            "xray_contact_sheet": "data/claude-sonnet-5-6-high/tier1_trigger_discipline/xray_contact_sheet.png",
+            "xray_clip": "data/claude-sonnet-5-6-high/tier1_trigger_discipline/xray_clip.mp4",
+            "reward": "data/claude-sonnet-5-6-high/tier1_trigger_discipline/reward.json",
+            "reward_details": "data/claude-sonnet-5-6-high/tier1_trigger_discipline/reward_details.json",
+            "judge_report": "data/claude-sonnet-5-6-high/tier1_trigger_discipline/judge_report.json",
+            "prefilter_report": "data/claude-sonnet-5-6-high/tier1_trigger_discipline/prefilter_report.json"
+          },
+          "summary_cache": {
+            "reward": 1.0,
+            "total_score": 10,
+            "max_score": 10,
+            "stage": "vlm_judge",
+            "prefilter_passed": true,
+            "frames_with_collisions": 0,
+            "max_colliding_polygons": 0,
+            "collision_band": 2,
+            "collision_severe": false,
+            "support_grip_seated": true,
+            "mechanics_score": 2,
+            "criteria": {
+              "mechanics": 2,
+              "contacts": 2,
+              "collisions": 2,
+              "anatomy": 2,
+              "readability": 2
+            },
+            "frame_count": 16,
+            "playback_frame_count": 16,
+            "fps": 30.0,
+            "telekinesis_count": 0,
+            "contact_flags": [],
+            "grader_revision": 3,
+            "judge_mode": "deterministic",
+            "judge_model": "geometry-grader-v1",
+            "judge_locked": true
+          },
+          "stats": {
+            "duration_s": 269.0,
+            "tokens_in": 453919,
+            "tokens_cached": 408515,
+            "tokens_out": 12241,
+            "cost_usd": 0.3448,
+            "steps": 15,
+            "step_unit": "turns"
+          },
+          "notes": "Harbor job v01_n3_sonnet56_high, trial tier1_trigger_discipline__CoqGYpr."
+        },
+        "tier2_fire_and_recoil": {
+          "tier": "tier2_fire_and_recoil",
+          "label": "tier2_fire_and_recoil",
+          "visual_fallback": false,
+          "paths": {
+            "glb": "data/claude-sonnet-5-6-high/tier2_fire_and_recoil/animation.glb",
+            "telemetry": "data/claude-sonnet-5-6-high/tier2_fire_and_recoil/telemetry.json",
+            "xray_contact_sheet": "data/claude-sonnet-5-6-high/tier2_fire_and_recoil/xray_contact_sheet.png",
+            "xray_clip": "data/claude-sonnet-5-6-high/tier2_fire_and_recoil/xray_clip.mp4",
+            "reward": "data/claude-sonnet-5-6-high/tier2_fire_and_recoil/reward.json",
+            "reward_details": "data/claude-sonnet-5-6-high/tier2_fire_and_recoil/reward_details.json",
+            "judge_report": "data/claude-sonnet-5-6-high/tier2_fire_and_recoil/judge_report.json",
+            "prefilter_report": "data/claude-sonnet-5-6-high/tier2_fire_and_recoil/prefilter_report.json"
+          },
+          "summary_cache": {
+            "reward": 0.9,
+            "total_score": 9,
+            "max_score": 10,
+            "stage": "vlm_judge",
+            "prefilter_passed": true,
+            "frames_with_collisions": 10,
+            "max_colliding_polygons": 4,
+            "collision_band": 1,
+            "collision_severe": false,
+            "support_grip_seated": null,
+            "mechanics_score": 2,
+            "criteria": {
+              "mechanics": 2,
+              "contacts": 2,
+              "collisions": 1,
+              "anatomy": 2,
+              "readability": 2
+            },
+            "frame_count": 24,
+            "playback_frame_count": 24,
+            "fps": 30.0,
+            "telekinesis_count": 0,
+            "contact_flags": [],
+            "grader_revision": 3,
+            "judge_mode": "deterministic",
+            "judge_model": "geometry-grader-v1",
+            "judge_locked": true
+          },
+          "stats": {
+            "duration_s": 728.0,
+            "tokens_in": 1274335,
+            "tokens_cached": 1208523,
+            "tokens_out": 29423,
+            "cost_usd": 0.6782,
+            "steps": 23,
+            "step_unit": "turns"
+          },
+          "notes": "Harbor job v01_n3_sonnet56_high, trial tier2_fire_and_recoil__xR3wKGS."
+        },
+        "tier3_empty_reload": {
+          "tier": "tier3_empty_reload",
+          "label": "tier3_empty_reload",
+          "visual_fallback": true,
+          "paths": {
+            "glb": "data/claude-sonnet-5-6-high/tier3_empty_reload/animation.glb",
+            "telemetry": "data/claude-sonnet-5-6-high/tier3_empty_reload/telemetry.json",
+            "xray_contact_sheet": "data/claude-sonnet-5-6-high/tier3_empty_reload/xray_contact_sheet.png",
+            "reward": "data/claude-sonnet-5-6-high/tier3_empty_reload/reward.json",
+            "reward_details": "data/claude-sonnet-5-6-high/tier3_empty_reload/reward_details.json",
+            "prefilter_report": "data/claude-sonnet-5-6-high/tier3_empty_reload/prefilter_report.json"
+          },
+          "summary_cache": {
+            "reward": 0.0,
+            "total_score": 0,
+            "max_score": 10,
+            "stage": "prefilter",
+            "prefilter_passed": false,
+            "frames_with_collisions": 0,
+            "max_colliding_polygons": 0,
+            "collision_band": null,
+            "collision_severe": null,
+            "support_grip_seated": null,
+            "mechanics_score": null,
+            "criteria": null,
+            "frame_count": 2,
+            "playback_frame_count": 2,
+            "fps": 30.0,
+            "telekinesis_count": 0,
+            "contact_flags": [],
+            "grader_revision": null,
+            "judge_mode": "deterministic",
+            "judge_model": null,
+            "judge_locked": null
+          },
+          "stats": {
+            "duration_s": 1204.7,
+            "tokens_in": 436947,
+            "tokens_cached": 379396,
+            "tokens_out": 21906,
+            "cost_usd": 0.4872,
+            "timed_out": true
+          },
+          "notes": "Harbor job v01_n3_sonnet56_high, trial tier3_empty_reload__WQUbkBh."
+        }
+      },
+      "family": "Claude",
+      "harness": "Claude Code",
+      "effort": "high",
+      "attempt": 1
+    },
+    {
+      "id": "claude-sonnet-5-6-high-r2",
+      "name": "Claude Sonnet 5.6",
+      "provider": "anthropic",
+      "notes": "Claude Code CLI agent on the Claude subscription (OAuth). Three attempts per task, all counted.",
+      "runs": {
+        "tier1_trigger_discipline": {
+          "tier": "tier1_trigger_discipline",
+          "label": "tier1_trigger_discipline",
+          "visual_fallback": false,
+          "paths": {
+            "glb": "data/claude-sonnet-5-6-high-r2/tier1_trigger_discipline/animation.glb",
+            "telemetry": "data/claude-sonnet-5-6-high-r2/tier1_trigger_discipline/telemetry.json",
+            "xray_contact_sheet": "data/claude-sonnet-5-6-high-r2/tier1_trigger_discipline/xray_contact_sheet.png",
+            "xray_clip": "data/claude-sonnet-5-6-high-r2/tier1_trigger_discipline/xray_clip.mp4",
+            "reward": "data/claude-sonnet-5-6-high-r2/tier1_trigger_discipline/reward.json",
+            "reward_details": "data/claude-sonnet-5-6-high-r2/tier1_trigger_discipline/reward_details.json",
+            "judge_report": "data/claude-sonnet-5-6-high-r2/tier1_trigger_discipline/judge_report.json",
+            "prefilter_report": "data/claude-sonnet-5-6-high-r2/tier1_trigger_discipline/prefilter_report.json"
+          },
+          "summary_cache": {
+            "reward": 1.0,
+            "total_score": 10,
+            "max_score": 10,
+            "stage": "vlm_judge",
+            "prefilter_passed": true,
+            "frames_with_collisions": 0,
+            "max_colliding_polygons": 0,
+            "collision_band": 2,
+            "collision_severe": false,
+            "support_grip_seated": true,
+            "mechanics_score": 2,
+            "criteria": {
+              "mechanics": 2,
+              "contacts": 2,
+              "collisions": 2,
+              "anatomy": 2,
+              "readability": 2
+            },
+            "frame_count": 16,
+            "playback_frame_count": 16,
+            "fps": 30.0,
+            "telekinesis_count": 0,
+            "contact_flags": [],
+            "grader_revision": 3,
+            "judge_mode": "deterministic",
+            "judge_model": "geometry-grader-v1",
+            "judge_locked": true
+          },
+          "stats": {
+            "duration_s": 244.0,
+            "tokens_in": 420727,
+            "tokens_cached": 390253,
+            "tokens_out": 12904,
+            "cost_usd": 0.2899,
+            "steps": 15,
+            "step_unit": "turns"
+          },
+          "notes": "Harbor job v01_n3_sonnet56_high, trial tier1_trigger_discipline__wdVmf8W."
+        },
+        "tier2_fire_and_recoil": {
+          "tier": "tier2_fire_and_recoil",
+          "label": "tier2_fire_and_recoil",
+          "visual_fallback": false,
+          "paths": {
+            "glb": "data/claude-sonnet-5-6-high-r2/tier2_fire_and_recoil/animation.glb",
+            "telemetry": "data/claude-sonnet-5-6-high-r2/tier2_fire_and_recoil/telemetry.json",
+            "xray_contact_sheet": "data/claude-sonnet-5-6-high-r2/tier2_fire_and_recoil/xray_contact_sheet.png",
+            "xray_clip": "data/claude-sonnet-5-6-high-r2/tier2_fire_and_recoil/xray_clip.mp4",
+            "reward": "data/claude-sonnet-5-6-high-r2/tier2_fire_and_recoil/reward.json",
+            "reward_details": "data/claude-sonnet-5-6-high-r2/tier2_fire_and_recoil/reward_details.json",
+            "judge_report": "data/claude-sonnet-5-6-high-r2/tier2_fire_and_recoil/judge_report.json",
+            "prefilter_report": "data/claude-sonnet-5-6-high-r2/tier2_fire_and_recoil/prefilter_report.json"
+          },
+          "summary_cache": {
+            "reward": 0.9,
+            "total_score": 9,
+            "max_score": 10,
+            "stage": "vlm_judge",
+            "prefilter_passed": true,
+            "frames_with_collisions": 3,
+            "max_colliding_polygons": 6,
+            "collision_band": 1,
+            "collision_severe": false,
+            "support_grip_seated": null,
+            "mechanics_score": 2,
+            "criteria": {
+              "mechanics": 2,
+              "contacts": 2,
+              "collisions": 1,
+              "anatomy": 2,
+              "readability": 2
+            },
+            "frame_count": 24,
+            "playback_frame_count": 24,
+            "fps": 30.0,
+            "telekinesis_count": 0,
+            "contact_flags": [],
+            "grader_revision": 3,
+            "judge_mode": "deterministic",
+            "judge_model": "geometry-grader-v1",
+            "judge_locked": true
+          },
+          "stats": {
+            "duration_s": 576.0,
+            "tokens_in": 1044169,
+            "tokens_cached": 986646,
+            "tokens_out": 26160,
+            "cost_usd": 0.5903,
+            "steps": 20,
+            "step_unit": "turns"
+          },
+          "notes": "Harbor job v01_n3_sonnet56_high, trial tier2_fire_and_recoil__NdDx6Js."
+        },
+        "tier3_empty_reload": {
+          "tier": "tier3_empty_reload",
+          "label": "tier3_empty_reload",
+          "visual_fallback": true,
+          "paths": {
+            "glb": "data/claude-sonnet-5-6-high-r2/tier3_empty_reload/animation.glb",
+            "telemetry": "data/claude-sonnet-5-6-high-r2/tier3_empty_reload/telemetry.json",
+            "xray_contact_sheet": "data/claude-sonnet-5-6-high-r2/tier3_empty_reload/xray_contact_sheet.png",
+            "reward": "data/claude-sonnet-5-6-high-r2/tier3_empty_reload/reward.json",
+            "reward_details": "data/claude-sonnet-5-6-high-r2/tier3_empty_reload/reward_details.json",
+            "prefilter_report": "data/claude-sonnet-5-6-high-r2/tier3_empty_reload/prefilter_report.json"
+          },
+          "summary_cache": {
+            "reward": 0.0,
+            "total_score": 0,
+            "max_score": 10,
+            "stage": "prefilter",
+            "prefilter_passed": false,
+            "frames_with_collisions": 0,
+            "max_colliding_polygons": 0,
+            "collision_band": null,
+            "collision_severe": null,
+            "support_grip_seated": null,
+            "mechanics_score": null,
+            "criteria": null,
+            "frame_count": 2,
+            "playback_frame_count": 2,
+            "fps": 30.0,
+            "telekinesis_count": 0,
+            "contact_flags": [],
+            "grader_revision": null,
+            "judge_mode": "deterministic",
+            "judge_model": null,
+            "judge_locked": null
+          },
+          "stats": {
+            "duration_s": 1204.8,
+            "tokens_in": 497521,
+            "tokens_cached": 449919,
+            "tokens_out": 24645,
+            "cost_usd": 0.4818,
+            "timed_out": true
+          },
+          "notes": "Harbor job v01_n3_sonnet56_high, trial tier3_empty_reload__7e5Xf9a."
+        }
+      },
+      "family": "Claude",
+      "harness": "Claude Code",
+      "effort": "high",
+      "repeat_of": "claude-sonnet-5-6-high",
+      "attempt": 2
+    },
+    {
+      "id": "claude-sonnet-5-6-high-r3",
+      "name": "Claude Sonnet 5.6",
+      "provider": "anthropic",
+      "notes": "Claude Code CLI agent on the Claude subscription (OAuth). Three attempts per task, all counted.",
+      "runs": {
+        "tier1_trigger_discipline": {
+          "tier": "tier1_trigger_discipline",
+          "label": "tier1_trigger_discipline",
+          "visual_fallback": false,
+          "paths": {
+            "glb": "data/claude-sonnet-5-6-high-r3/tier1_trigger_discipline/animation.glb",
+            "telemetry": "data/claude-sonnet-5-6-high-r3/tier1_trigger_discipline/telemetry.json",
+            "xray_contact_sheet": "data/claude-sonnet-5-6-high-r3/tier1_trigger_discipline/xray_contact_sheet.png",
+            "xray_clip": "data/claude-sonnet-5-6-high-r3/tier1_trigger_discipline/xray_clip.mp4",
+            "reward": "data/claude-sonnet-5-6-high-r3/tier1_trigger_discipline/reward.json",
+            "reward_details": "data/claude-sonnet-5-6-high-r3/tier1_trigger_discipline/reward_details.json",
+            "judge_report": "data/claude-sonnet-5-6-high-r3/tier1_trigger_discipline/judge_report.json",
+            "prefilter_report": "data/claude-sonnet-5-6-high-r3/tier1_trigger_discipline/prefilter_report.json"
+          },
+          "summary_cache": {
+            "reward": 1.0,
+            "total_score": 10,
+            "max_score": 10,
+            "stage": "vlm_judge",
+            "prefilter_passed": true,
+            "frames_with_collisions": 0,
+            "max_colliding_polygons": 0,
+            "collision_band": 2,
+            "collision_severe": false,
+            "support_grip_seated": true,
+            "mechanics_score": 2,
+            "criteria": {
+              "mechanics": 2,
+              "contacts": 2,
+              "collisions": 2,
+              "anatomy": 2,
+              "readability": 2
+            },
+            "frame_count": 16,
+            "playback_frame_count": 16,
+            "fps": 30.0,
+            "telekinesis_count": 0,
+            "contact_flags": [],
+            "grader_revision": 3,
+            "judge_mode": "deterministic",
+            "judge_model": "geometry-grader-v1",
+            "judge_locked": true
+          },
+          "stats": {
+            "duration_s": 205.9,
+            "tokens_in": 423034,
+            "tokens_cached": 383051,
+            "tokens_out": 13440,
+            "cost_usd": 0.3326,
+            "steps": 15,
+            "step_unit": "turns"
+          },
+          "notes": "Harbor job v01_n3_sonnet56_high, trial tier1_trigger_discipline__5VFfhJc."
+        },
+        "tier2_fire_and_recoil": {
+          "tier": "tier2_fire_and_recoil",
+          "label": "tier2_fire_and_recoil",
+          "visual_fallback": false,
+          "paths": {
+            "glb": "data/claude-sonnet-5-6-high-r3/tier2_fire_and_recoil/animation.glb",
+            "telemetry": "data/claude-sonnet-5-6-high-r3/tier2_fire_and_recoil/telemetry.json",
+            "xray_contact_sheet": "data/claude-sonnet-5-6-high-r3/tier2_fire_and_recoil/xray_contact_sheet.png",
+            "xray_clip": "data/claude-sonnet-5-6-high-r3/tier2_fire_and_recoil/xray_clip.mp4",
+            "reward": "data/claude-sonnet-5-6-high-r3/tier2_fire_and_recoil/reward.json",
+            "reward_details": "data/claude-sonnet-5-6-high-r3/tier2_fire_and_recoil/reward_details.json",
+            "judge_report": "data/claude-sonnet-5-6-high-r3/tier2_fire_and_recoil/judge_report.json",
+            "prefilter_report": "data/claude-sonnet-5-6-high-r3/tier2_fire_and_recoil/prefilter_report.json"
+          },
+          "summary_cache": {
+            "reward": 0.9,
+            "total_score": 9,
+            "max_score": 10,
+            "stage": "vlm_judge",
+            "prefilter_passed": true,
+            "frames_with_collisions": 11,
+            "max_colliding_polygons": 6,
+            "collision_band": 1,
+            "collision_severe": false,
+            "support_grip_seated": null,
+            "mechanics_score": 2,
+            "criteria": {
+              "mechanics": 2,
+              "contacts": 2,
+              "collisions": 1,
+              "anatomy": 2,
+              "readability": 2
+            },
+            "frame_count": 24,
+            "playback_frame_count": 24,
+            "fps": 30.0,
+            "telekinesis_count": 0,
+            "contact_flags": [],
+            "grader_revision": 3,
+            "judge_mode": "deterministic",
+            "judge_model": "geometry-grader-v1",
+            "judge_locked": true
+          },
+          "stats": {
+            "duration_s": 616.5,
+            "tokens_in": 1249255,
+            "tokens_cached": 1173673,
+            "tokens_out": 29319,
+            "cost_usd": 0.7128,
+            "steps": 23,
+            "step_unit": "turns"
+          },
+          "notes": "Harbor job v01_n3_sonnet56_high, trial tier2_fire_and_recoil__dGVFpzx."
+        },
+        "tier3_empty_reload": {
+          "tier": "tier3_empty_reload",
+          "label": "tier3_empty_reload",
+          "visual_fallback": true,
+          "paths": {
+            "glb": "data/claude-sonnet-5-6-high-r3/tier3_empty_reload/animation.glb",
+            "telemetry": "data/claude-sonnet-5-6-high-r3/tier3_empty_reload/telemetry.json",
+            "xray_contact_sheet": "data/claude-sonnet-5-6-high-r3/tier3_empty_reload/xray_contact_sheet.png",
+            "reward": "data/claude-sonnet-5-6-high-r3/tier3_empty_reload/reward.json",
+            "reward_details": "data/claude-sonnet-5-6-high-r3/tier3_empty_reload/reward_details.json",
+            "prefilter_report": "data/claude-sonnet-5-6-high-r3/tier3_empty_reload/prefilter_report.json"
+          },
+          "summary_cache": {
+            "reward": 0.0,
+            "total_score": 0,
+            "max_score": 10,
+            "stage": "prefilter",
+            "prefilter_passed": false,
+            "frames_with_collisions": 0,
+            "max_colliding_polygons": 0,
+            "collision_band": null,
+            "collision_severe": null,
+            "support_grip_seated": null,
+            "mechanics_score": null,
+            "criteria": null,
+            "frame_count": 2,
+            "playback_frame_count": 2,
+            "fps": 30.0,
+            "telekinesis_count": 0,
+            "contact_flags": [],
+            "grader_revision": null,
+            "judge_mode": "deterministic",
+            "judge_model": null,
+            "judge_locked": null
+          },
+          "stats": {
+            "duration_s": 1204.6,
+            "tokens_in": 608838,
+            "tokens_cached": 552325,
+            "tokens_out": 23716,
+            "cost_usd": 0.5184,
+            "timed_out": true
+          },
+          "notes": "Harbor job v01_n3_sonnet56_high, trial tier3_empty_reload__6wzXrTG."
+        }
+      },
+      "family": "Claude",
+      "harness": "Claude Code",
+      "effort": "high",
+      "repeat_of": "claude-sonnet-5-6-high",
+      "attempt": 3
+    },
+    {
+      "id": "claude-opus-5-6-high",
+      "name": "Claude Opus 5.6",
+      "provider": "anthropic",
+      "notes": "Claude Code CLI agent on the Claude subscription (OAuth). Three attempts per task, all counted.",
+      "runs": {
+        "tier1_trigger_discipline": {
+          "tier": "tier1_trigger_discipline",
+          "label": "tier1_trigger_discipline",
+          "visual_fallback": false,
+          "paths": {
+            "glb": "data/claude-opus-5-6-high/tier1_trigger_discipline/animation.glb",
+            "telemetry": "data/claude-opus-5-6-high/tier1_trigger_discipline/telemetry.json",
+            "xray_contact_sheet": "data/claude-opus-5-6-high/tier1_trigger_discipline/xray_contact_sheet.png",
+            "xray_clip": "data/claude-opus-5-6-high/tier1_trigger_discipline/xray_clip.mp4",
+            "reward": "data/claude-opus-5-6-high/tier1_trigger_discipline/reward.json",
+            "reward_details": "data/claude-opus-5-6-high/tier1_trigger_discipline/reward_details.json",
+            "judge_report": "data/claude-opus-5-6-high/tier1_trigger_discipline/judge_report.json",
+            "prefilter_report": "data/claude-opus-5-6-high/tier1_trigger_discipline/prefilter_report.json"
+          },
+          "summary_cache": {
+            "reward": 1.0,
+            "total_score": 10,
+            "max_score": 10,
+            "stage": "vlm_judge",
+            "prefilter_passed": true,
+            "frames_with_collisions": 0,
+            "max_colliding_polygons": 0,
+            "collision_band": 2,
+            "collision_severe": false,
+            "support_grip_seated": true,
+            "mechanics_score": 2,
+            "criteria": {
+              "mechanics": 2,
+              "contacts": 2,
+              "collisions": 2,
+              "anatomy": 2,
+              "readability": 2
+            },
+            "frame_count": 16,
+            "playback_frame_count": 16,
+            "fps": 30.0,
+            "telekinesis_count": 0,
+            "contact_flags": [],
+            "grader_revision": 3,
+            "judge_mode": "deterministic",
+            "judge_model": "geometry-grader-v1",
+            "judge_locked": true
+          },
+          "stats": {
+            "duration_s": 287.9,
+            "tokens_in": 446672,
+            "tokens_cached": 386901,
+            "tokens_out": 13572,
+            "cost_usd": 0.8269,
+            "steps": 15,
+            "step_unit": "turns"
+          },
+          "notes": "Harbor job v01_n3_opus56_high, trial tier1_trigger_discipline__XFhSyRT."
+        },
+        "tier2_fire_and_recoil": {
+          "tier": "tier2_fire_and_recoil",
+          "label": "tier2_fire_and_recoil",
+          "visual_fallback": false,
+          "paths": {
+            "glb": "data/claude-opus-5-6-high/tier2_fire_and_recoil/animation.glb",
+            "telemetry": "data/claude-opus-5-6-high/tier2_fire_and_recoil/telemetry.json",
+            "xray_contact_sheet": "data/claude-opus-5-6-high/tier2_fire_and_recoil/xray_contact_sheet.png",
+            "xray_clip": "data/claude-opus-5-6-high/tier2_fire_and_recoil/xray_clip.mp4",
+            "reward": "data/claude-opus-5-6-high/tier2_fire_and_recoil/reward.json",
+            "reward_details": "data/claude-opus-5-6-high/tier2_fire_and_recoil/reward_details.json",
+            "judge_report": "data/claude-opus-5-6-high/tier2_fire_and_recoil/judge_report.json",
+            "prefilter_report": "data/claude-opus-5-6-high/tier2_fire_and_recoil/prefilter_report.json"
+          },
+          "summary_cache": {
+            "reward": 0.9,
+            "total_score": 9,
+            "max_score": 10,
+            "stage": "vlm_judge",
+            "prefilter_passed": true,
+            "frames_with_collisions": 12,
+            "max_colliding_polygons": 5,
+            "collision_band": 1,
+            "collision_severe": false,
+            "support_grip_seated": null,
+            "mechanics_score": 2,
+            "criteria": {
+              "mechanics": 2,
+              "contacts": 2,
+              "collisions": 1,
+              "anatomy": 2,
+              "readability": 2
+            },
+            "frame_count": 24,
+            "playback_frame_count": 24,
+            "fps": 30.0,
+            "telekinesis_count": 0,
+            "contact_flags": [],
+            "grader_revision": 3,
+            "judge_mode": "deterministic",
+            "judge_model": "geometry-grader-v1",
+            "judge_locked": true
+          },
+          "stats": {
+            "duration_s": 446.9,
+            "tokens_in": 677093,
+            "tokens_cached": 617677,
+            "tokens_out": 18488,
+            "cost_usd": 0.9685,
+            "steps": 17,
+            "step_unit": "turns"
+          },
+          "notes": "Harbor job v01_n3_opus56_high_b, trial tier2_fire_and_recoil__s8uuFZC."
+        },
+        "tier3_empty_reload": {
+          "tier": "tier3_empty_reload",
+          "label": "tier3_empty_reload",
+          "visual_fallback": true,
+          "paths": {
+            "glb": "data/claude-opus-5-6-high/tier3_empty_reload/animation.glb",
+            "telemetry": "data/claude-opus-5-6-high/tier3_empty_reload/telemetry.json",
+            "xray_contact_sheet": "data/claude-opus-5-6-high/tier3_empty_reload/xray_contact_sheet.png",
+            "reward": "data/claude-opus-5-6-high/tier3_empty_reload/reward.json",
+            "reward_details": "data/claude-opus-5-6-high/tier3_empty_reload/reward_details.json",
+            "prefilter_report": "data/claude-opus-5-6-high/tier3_empty_reload/prefilter_report.json"
+          },
+          "summary_cache": {
+            "reward": 0.0,
+            "total_score": 0,
+            "max_score": 10,
+            "stage": "prefilter",
+            "prefilter_passed": false,
+            "frames_with_collisions": 0,
+            "max_colliding_polygons": 0,
+            "collision_band": null,
+            "collision_severe": null,
+            "support_grip_seated": null,
+            "mechanics_score": null,
+            "criteria": null,
+            "frame_count": 2,
+            "playback_frame_count": 2,
+            "fps": 30.0,
+            "telekinesis_count": 0,
+            "contact_flags": [],
+            "grader_revision": null,
+            "judge_mode": "deterministic",
+            "judge_model": null,
+            "judge_locked": null
+          },
+          "stats": {
+            "duration_s": 1204.9,
+            "tokens_in": 1108420,
+            "tokens_cached": 1013969,
+            "tokens_out": 36970,
+            "cost_usd": 1.6977,
+            "timed_out": true
+          },
+          "notes": "Harbor job v01_n3_opus56_high_b, trial tier3_empty_reload__NTkv6LH."
+        }
+      },
+      "family": "Claude",
+      "harness": "Claude Code",
+      "effort": "high",
+      "attempt": 1
+    },
+    {
+      "id": "claude-opus-5-6-high-r2",
+      "name": "Claude Opus 5.6",
+      "provider": "anthropic",
+      "notes": "Claude Code CLI agent on the Claude subscription (OAuth). Three attempts per task, all counted.",
+      "runs": {
+        "tier1_trigger_discipline": {
+          "tier": "tier1_trigger_discipline",
+          "label": "tier1_trigger_discipline",
+          "visual_fallback": false,
+          "paths": {
+            "glb": "data/claude-opus-5-6-high-r2/tier1_trigger_discipline/animation.glb",
+            "telemetry": "data/claude-opus-5-6-high-r2/tier1_trigger_discipline/telemetry.json",
+            "xray_contact_sheet": "data/claude-opus-5-6-high-r2/tier1_trigger_discipline/xray_contact_sheet.png",
+            "xray_clip": "data/claude-opus-5-6-high-r2/tier1_trigger_discipline/xray_clip.mp4",
+            "reward": "data/claude-opus-5-6-high-r2/tier1_trigger_discipline/reward.json",
+            "reward_details": "data/claude-opus-5-6-high-r2/tier1_trigger_discipline/reward_details.json",
+            "judge_report": "data/claude-opus-5-6-high-r2/tier1_trigger_discipline/judge_report.json",
+            "prefilter_report": "data/claude-opus-5-6-high-r2/tier1_trigger_discipline/prefilter_report.json"
+          },
+          "summary_cache": {
+            "reward": 1.0,
+            "total_score": 10,
+            "max_score": 10,
+            "stage": "vlm_judge",
+            "prefilter_passed": true,
+            "frames_with_collisions": 0,
+            "max_colliding_polygons": 0,
+            "collision_band": 2,
+            "collision_severe": false,
+            "support_grip_seated": true,
+            "mechanics_score": 2,
+            "criteria": {
+              "mechanics": 2,
+              "contacts": 2,
+              "collisions": 2,
+              "anatomy": 2,
+              "readability": 2
+            },
+            "frame_count": 16,
+            "playback_frame_count": 16,
+            "fps": 30.0,
+            "telekinesis_count": 0,
+            "contact_flags": [],
+            "grader_revision": 3,
+            "judge_mode": "deterministic",
+            "judge_model": "geometry-grader-v1",
+            "judge_locked": true
+          },
+          "stats": {
+            "duration_s": 298.0,
+            "tokens_in": 424167,
+            "tokens_cached": 371111,
+            "tokens_out": 14085,
+            "cost_usd": 0.7803,
+            "steps": 18,
+            "step_unit": "turns"
+          },
+          "notes": "Harbor job v01_n3_opus56_high_b, trial tier1_trigger_discipline__PLjZRWQ."
+        },
+        "tier2_fire_and_recoil": {
+          "tier": "tier2_fire_and_recoil",
+          "label": "tier2_fire_and_recoil",
+          "visual_fallback": false,
+          "paths": {
+            "glb": "data/claude-opus-5-6-high-r2/tier2_fire_and_recoil/animation.glb",
+            "telemetry": "data/claude-opus-5-6-high-r2/tier2_fire_and_recoil/telemetry.json",
+            "xray_contact_sheet": "data/claude-opus-5-6-high-r2/tier2_fire_and_recoil/xray_contact_sheet.png",
+            "xray_clip": "data/claude-opus-5-6-high-r2/tier2_fire_and_recoil/xray_clip.mp4",
+            "reward": "data/claude-opus-5-6-high-r2/tier2_fire_and_recoil/reward.json",
+            "reward_details": "data/claude-opus-5-6-high-r2/tier2_fire_and_recoil/reward_details.json",
+            "judge_report": "data/claude-opus-5-6-high-r2/tier2_fire_and_recoil/judge_report.json",
+            "prefilter_report": "data/claude-opus-5-6-high-r2/tier2_fire_and_recoil/prefilter_report.json"
+          },
+          "summary_cache": {
+            "reward": 1.0,
+            "total_score": 10,
+            "max_score": 10,
+            "stage": "vlm_judge",
+            "prefilter_passed": true,
+            "frames_with_collisions": 0,
+            "max_colliding_polygons": 0,
+            "collision_band": 2,
+            "collision_severe": false,
+            "support_grip_seated": null,
+            "mechanics_score": 2,
+            "criteria": {
+              "mechanics": 2,
+              "contacts": 2,
+              "collisions": 2,
+              "anatomy": 2,
+              "readability": 2
+            },
+            "frame_count": 24,
+            "playback_frame_count": 24,
+            "fps": 30.0,
+            "telekinesis_count": 0,
+            "contact_flags": [],
+            "grader_revision": 3,
+            "judge_mode": "deterministic",
+            "judge_model": "geometry-grader-v1",
+            "judge_locked": true
+          },
+          "stats": {
+            "duration_s": 486.2,
+            "tokens_in": 536280,
+            "tokens_cached": 483817,
+            "tokens_out": 18641,
+            "cost_usd": 0.8892,
+            "steps": 15,
+            "step_unit": "turns"
+          },
+          "notes": "Harbor job v01_n3_opus56_high_b, trial tier2_fire_and_recoil__XovSUZC."
+        },
+        "tier3_empty_reload": {
+          "tier": "tier3_empty_reload",
+          "label": "tier3_empty_reload",
+          "visual_fallback": true,
+          "paths": {
+            "glb": "data/claude-opus-5-6-high-r2/tier3_empty_reload/animation.glb",
+            "telemetry": "data/claude-opus-5-6-high-r2/tier3_empty_reload/telemetry.json",
+            "xray_contact_sheet": "data/claude-opus-5-6-high-r2/tier3_empty_reload/xray_contact_sheet.png",
+            "reward": "data/claude-opus-5-6-high-r2/tier3_empty_reload/reward.json",
+            "reward_details": "data/claude-opus-5-6-high-r2/tier3_empty_reload/reward_details.json",
+            "prefilter_report": "data/claude-opus-5-6-high-r2/tier3_empty_reload/prefilter_report.json"
+          },
+          "summary_cache": {
+            "reward": 0.0,
+            "total_score": 0,
+            "max_score": 10,
+            "stage": "prefilter",
+            "prefilter_passed": false,
+            "frames_with_collisions": 0,
+            "max_colliding_polygons": 0,
+            "collision_band": null,
+            "collision_severe": null,
+            "support_grip_seated": null,
+            "mechanics_score": null,
+            "criteria": null,
+            "frame_count": 2,
+            "playback_frame_count": 2,
+            "fps": 30.0,
+            "telekinesis_count": 0,
+            "contact_flags": [],
+            "grader_revision": null,
+            "judge_mode": "deterministic",
+            "judge_model": null,
+            "judge_locked": null
+          },
+          "stats": {
+            "duration_s": 1204.8,
+            "tokens_in": 743960,
+            "tokens_cached": 658923,
+            "tokens_out": 40128,
+            "cost_usd": 1.6145,
+            "timed_out": true
+          },
+          "notes": "Harbor job v01_n3_opus56_high_b, trial tier3_empty_reload__YcmJ34S."
+        }
+      },
+      "family": "Claude",
+      "harness": "Claude Code",
+      "effort": "high",
+      "repeat_of": "claude-opus-5-6-high",
+      "attempt": 2
+    },
+    {
+      "id": "claude-opus-5-6-high-r3",
+      "name": "Claude Opus 5.6",
+      "provider": "anthropic",
+      "notes": "Claude Code CLI agent on the Claude subscription (OAuth). Three attempts per task, all counted.",
+      "runs": {
+        "tier1_trigger_discipline": {
+          "tier": "tier1_trigger_discipline",
+          "label": "tier1_trigger_discipline",
+          "visual_fallback": false,
+          "paths": {
+            "glb": "data/claude-opus-5-6-high-r3/tier1_trigger_discipline/animation.glb",
+            "telemetry": "data/claude-opus-5-6-high-r3/tier1_trigger_discipline/telemetry.json",
+            "xray_contact_sheet": "data/claude-opus-5-6-high-r3/tier1_trigger_discipline/xray_contact_sheet.png",
+            "xray_clip": "data/claude-opus-5-6-high-r3/tier1_trigger_discipline/xray_clip.mp4",
+            "reward": "data/claude-opus-5-6-high-r3/tier1_trigger_discipline/reward.json",
+            "reward_details": "data/claude-opus-5-6-high-r3/tier1_trigger_discipline/reward_details.json",
+            "judge_report": "data/claude-opus-5-6-high-r3/tier1_trigger_discipline/judge_report.json",
+            "prefilter_report": "data/claude-opus-5-6-high-r3/tier1_trigger_discipline/prefilter_report.json"
+          },
+          "summary_cache": {
+            "reward": 1.0,
+            "total_score": 10,
+            "max_score": 10,
+            "stage": "vlm_judge",
+            "prefilter_passed": true,
+            "frames_with_collisions": 0,
+            "max_colliding_polygons": 0,
+            "collision_band": 2,
+            "collision_severe": false,
+            "support_grip_seated": true,
+            "mechanics_score": 2,
+            "criteria": {
+              "mechanics": 2,
+              "contacts": 2,
+              "collisions": 2,
+              "anatomy": 2,
+              "readability": 2
+            },
+            "frame_count": 16,
+            "playback_frame_count": 16,
+            "fps": 30.0,
+            "telekinesis_count": 0,
+            "contact_flags": [],
+            "grader_revision": 3,
+            "judge_mode": "deterministic",
+            "judge_model": "geometry-grader-v1",
+            "judge_locked": true
+          },
+          "stats": {
+            "duration_s": 322.5,
+            "tokens_in": 460678,
+            "tokens_cached": 409738,
+            "tokens_out": 13667,
+            "cost_usd": 0.7627,
+            "steps": 18,
+            "step_unit": "turns"
+          },
+          "notes": "Harbor job v01_n3_opus56_high_b, trial tier1_trigger_discipline__JcyhzUG."
+        },
+        "tier2_fire_and_recoil": {
+          "tier": "tier2_fire_and_recoil",
+          "label": "tier2_fire_and_recoil",
+          "visual_fallback": false,
+          "paths": {
+            "glb": "data/claude-opus-5-6-high-r3/tier2_fire_and_recoil/animation.glb",
+            "telemetry": "data/claude-opus-5-6-high-r3/tier2_fire_and_recoil/telemetry.json",
+            "xray_contact_sheet": "data/claude-opus-5-6-high-r3/tier2_fire_and_recoil/xray_contact_sheet.png",
+            "xray_clip": "data/claude-opus-5-6-high-r3/tier2_fire_and_recoil/xray_clip.mp4",
+            "reward": "data/claude-opus-5-6-high-r3/tier2_fire_and_recoil/reward.json",
+            "reward_details": "data/claude-opus-5-6-high-r3/tier2_fire_and_recoil/reward_details.json",
+            "judge_report": "data/claude-opus-5-6-high-r3/tier2_fire_and_recoil/judge_report.json",
+            "prefilter_report": "data/claude-opus-5-6-high-r3/tier2_fire_and_recoil/prefilter_report.json"
+          },
+          "summary_cache": {
+            "reward": 1.0,
+            "total_score": 10,
+            "max_score": 10,
+            "stage": "vlm_judge",
+            "prefilter_passed": true,
+            "frames_with_collisions": 0,
+            "max_colliding_polygons": 0,
+            "collision_band": 2,
+            "collision_severe": false,
+            "support_grip_seated": null,
+            "mechanics_score": 2,
+            "criteria": {
+              "mechanics": 2,
+              "contacts": 2,
+              "collisions": 2,
+              "anatomy": 2,
+              "readability": 2
+            },
+            "frame_count": 24,
+            "playback_frame_count": 24,
+            "fps": 30.0,
+            "telekinesis_count": 0,
+            "contact_flags": [],
+            "grader_revision": 3,
+            "judge_mode": "deterministic",
+            "judge_model": "geometry-grader-v1",
+            "judge_locked": true
+          },
+          "stats": {
+            "duration_s": 558.0,
+            "tokens_in": 1035137,
+            "tokens_cached": 971167,
+            "tokens_out": 23378,
+            "cost_usd": 1.1734,
+            "steps": 23,
+            "step_unit": "turns"
+          },
+          "notes": "Harbor job v01_n3_opus56_high_c, trial tier2_fire_and_recoil__jdmT9xZ."
+        },
+        "tier3_empty_reload": {
+          "tier": "tier3_empty_reload",
+          "label": "tier3_empty_reload",
+          "visual_fallback": false,
+          "paths": {
+            "glb": "data/claude-opus-5-6-high-r3/tier3_empty_reload/animation.glb",
+            "telemetry": "data/claude-opus-5-6-high-r3/tier3_empty_reload/telemetry.json",
+            "xray_contact_sheet": "data/claude-opus-5-6-high-r3/tier3_empty_reload/xray_contact_sheet.png",
+            "xray_clip": "data/claude-opus-5-6-high-r3/tier3_empty_reload/xray_clip.mp4",
+            "reward": "data/claude-opus-5-6-high-r3/tier3_empty_reload/reward.json",
+            "reward_details": "data/claude-opus-5-6-high-r3/tier3_empty_reload/reward_details.json",
+            "judge_report": "data/claude-opus-5-6-high-r3/tier3_empty_reload/judge_report.json",
+            "prefilter_report": "data/claude-opus-5-6-high-r3/tier3_empty_reload/prefilter_report.json"
+          },
+          "summary_cache": {
+            "reward": 0.9,
+            "total_score": 9,
+            "max_score": 10,
+            "stage": "vlm_judge",
+            "prefilter_passed": true,
+            "frames_with_collisions": 29,
+            "max_colliding_polygons": 20,
+            "collision_band": 1,
+            "collision_severe": false,
+            "support_grip_seated": null,
+            "mechanics_score": 2,
+            "criteria": {
+              "mechanics": 2,
+              "contacts": 2,
+              "collisions": 1,
+              "anatomy": 2,
+              "readability": 2
+            },
+            "frame_count": 60,
+            "playback_frame_count": 60,
+            "fps": 30.0,
+            "telekinesis_count": 0,
+            "contact_flags": [],
+            "grader_revision": 3,
+            "judge_mode": "deterministic",
+            "judge_model": "geometry-grader-v1",
+            "judge_locked": true
+          },
+          "stats": {
+            "duration_s": 899.4,
+            "tokens_in": 1652037,
+            "tokens_cached": 1536728,
+            "tokens_out": 45852,
+            "cost_usd": 2.1467,
+            "steps": 29,
+            "step_unit": "turns"
+          },
+          "notes": "Harbor job v01_n3_opus56_high_c, trial tier3_empty_reload__pUDfrua."
+        }
+      },
+      "family": "Claude",
+      "harness": "Claude Code",
+      "effort": "high",
+      "repeat_of": "claude-opus-5-6-high",
+      "attempt": 3
+    }
+  ]
+}

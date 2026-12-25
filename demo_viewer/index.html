@@ -5,17 +5,17 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta
       name="description"
-      content="FPS-AnimBench: an agentic benchmark testing whether AI agents can keyframe first-person hand and weapon animation in Blender, graded by a deterministic 3D geometry grader (collisions, contacts, anatomy). Pilot v0.1 research preview."
+      content="FPS-AnimBench: an agentic benchmark testing whether AI agents can keyframe first-person hand and weapon animation in Blender, graded by a deterministic 3D geometry grader (collisions, contacts, anatomy). Version 0.2."
     />
     <link rel="icon" type="image/svg+xml" href="./icons/favicon.svg" />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://dominikkozak.github.io/FPS-AnimBench/" />
     <meta property="og:title" content="Can an AI agent animate a hand that actually holds the weapon?" />
-    <meta property="og:description" content="Play AI-made first-person animations in 3D and see where the hand clips, floats or lets go. Scored by a geometry grader." />
+    <meta property="og:description" content="Play AI-made first-person animations in 3D and see where the hand clips, floats or lets go. A grader checks the physics, you decide what feels right." />
     <meta property="og:image" content="https://dominikkozak.github.io/FPS-AnimBench/share.png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="First-person hands holding a pistol in the FPS-AnimBench 3D viewer" />
+    <meta property="og:image:alt" content="AI animates. The grader checks. You decide. First-person hands reloading a pistol." />
     <meta name="twitter:card" content="summary_large_image" />
     <title>FPS-AnimBench</title>
     <script>
@@ -47,6 +47,7 @@
       href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..112,500..700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap"
     />
     <link rel="stylesheet" href="./report.css" />
+    <link rel="stylesheet" href="./film.css" />
   </head>
   <body>
     <a class="skip-link" href="#vote">Skip to voting</a>
@@ -56,7 +57,7 @@
         <a class="wordmark" href="#top"><img class="logo-on-light" src="./icons/logo.svg" alt="" width="29" height="25" /><img class="logo-on-dark" src="./icons/logo-light.svg" alt="" width="29" height="25" />FPS-AnimBench</a>
         <nav aria-label="Sections">
           <a href="#race">Results</a>
-          <a href="#playtest">Play</a>
+          <a href="#try">Play</a>
           <a href="#tasks">Tasks</a>
           <a href="#method">Method</a>
           <a href="https://github.com/DominikKozak/FPS-AnimBench">GitHub</a>
@@ -70,10 +71,11 @@
       <section class="hero" aria-labelledby="hero-title">
         <div class="hero-stage" id="hero-stage">
           <canvas id="hero-canvas" aria-hidden="true"></canvas>
+          <div class="hero-paper" data-pointers="6" data-area="76,8,97,80"><canvas id="hero-poster" aria-hidden="true"></canvas></div>
         </div>
         <div class="hero-text">
-          <h1 id="hero-title">Can AI animate a hand that actually holds the weapon?</h1>
-          <p class="lede">AI agents animate a pistol in Blender, using only code. We measure every frame. You pick what looks right.</p>
+          <h1 id="hero-title"><span>AI animates.</span> <span>The grader checks.</span> <span>You decide.</span></h1>
+          <p class="lede">Can AI animate a hand that actually holds the weapon? Seven models try, in Blender, using only code.</p>
           <div class="hero-actions">
             <a class="btn btn-primary" href="#vote">Vote</a>
             <a class="btn btn-quiet" href="#race">See results</a>
@@ -87,12 +89,16 @@
       <section class="vote wrap" id="vote" aria-labelledby="vote-title">
         <div class="vote-head">
           <div>
-            <h2 id="vote-title">Which looks better?</h2>
+            <h2 id="vote-title">Which one feels better?</h2>
+            <p class="vote-why">Millimeters can't tell you how a move feels. People decide <span data-people-share>60%</span> of the final ranking, the grader <span data-grader-share>40%</span>.</p>
             <p><strong id="duel-task"></strong> <span id="duel-hint"></span></p>
           </div>
-          <div class="view-toggle" role="group" aria-label="Camera">
-            <button type="button" data-duel-view="fps" aria-pressed="true">Player view</button>
-            <button type="button" data-duel-view="side" aria-pressed="false">Side view</button>
+          <div class="duel-tools">
+            <button class="slow-toggle" id="duel-slow" type="button" aria-pressed="false">Slow motion</button>
+            <div class="view-toggle" role="group" aria-label="Camera">
+              <button type="button" data-duel-view="fps" aria-pressed="true">Player view</button>
+              <button type="button" data-duel-view="side" aria-pressed="false">Side view</button>
+            </div>
           </div>
         </div>
 
@@ -137,12 +143,12 @@
         </div>
 
         <p class="vote-meta">
-          <span id="duel-progress"></span><span id="duel-agreement"></span>
+          <span id="duel-progress"></span><span id="duel-agreement"></span><span id="people-progress"></span>
           <span id="vote-local-note" hidden>Preview: votes stay in this browser and are not counted yet.</span>
         </p>
 
         <div class="people" id="people-card" hidden>
-          <h3>What people prefer</h3>
+          <h3>Overall ranking</h3>
           <p id="people-total"></p>
           <ol class="people-list" id="people-list"></ol>
         </div>
@@ -152,10 +158,47 @@
       <section class="race wrap" id="race" aria-labelledby="race-title">
         <div class="section-head">
           <h2 id="race-title">Who leads</h2>
-          <p>15 checks per model, five for each task. A line climbs when a check is passed and stays flat when it fails.</p>
+          <p>This is only the measured part: does the hand hold the weapon, and does anything clip. Looks and feel count more, and <a href="#vote">you judge those</a>. The bar is the average over all <span data-task-count>eight</span> tasks; each dot is one attempt, click it to play.</p>
         </div>
-        <div class="race-host" id="chart-race"></div>
+        <div id="chart-race"></div>
         <p class="chart-foot" id="race-foot"></p>
+        <!-- Weights of the final ranking: report_config.json -> arena.people_weight -->
+        <a class="split" href="#vote">
+          <span class="split-part split-grader"><span>Grader</span><strong data-grader-share>40%</strong><span>checks the physics</span></span>
+          <span class="split-part split-people" data-pointers="14" data-area="64,6,95,88"><span>People</span><strong data-people-share>60%</strong><span>of the final ranking</span><span class="split-go">Vote now</span></span>
+        </a>
+      </section>
+
+      <!-- Try it: settings come from report_config.json -> try_it -->
+      <section class="try wrap" id="try" aria-labelledby="try-title">
+        <div class="section-head">
+          <h2 id="try-title">Try it yourself</h2>
+          <p>Shoot, aim and reload with the moves an AI made. Just for fun: this does not change any score.</p>
+        </div>
+        <div class="try-models" id="try-models" role="group" aria-label="Whose animations to play with"></div>
+        <div class="try-stage" id="try-stage" tabindex="-1">
+          <div class="try-view" id="try-view"><canvas id="try-canvas" aria-label="Shooting range"></canvas></div>
+          <span class="try-cross" aria-hidden="true"></span>
+          <div class="try-hud">
+            <div><strong id="try-name"></strong><span class="num" id="try-hits"></span></div>
+            <p id="try-message" role="status"></p>
+            <div class="try-rounds" id="try-rounds" role="img"></div>
+          </div>
+          <div class="try-cover">
+            <button class="btn btn-primary" id="try-start" type="button">Play</button>
+            <p class="try-keys"><span><kbd>Click</kbd> shoot</span><span><kbd>Right-click</kbd> aim</span><span><kbd>R</kbd> reload</span><span><kbd>Esc</kbd> stop</span></p>
+          </div>
+          <div class="try-touch">
+            <button type="button" id="try-exit">Stop</button>
+            <button type="button" id="try-reload">Reload</button>
+            <button type="button" id="try-aim" aria-pressed="false">Aim</button>
+            <button type="button" id="try-fire">Fire</button>
+          </div>
+        </div>
+        <div class="try-foot">
+          <p>Every hand and weapon move is the AI's own. The range, the sounds and the timing of a click are ours and the same for all.</p>
+          <button class="slow-toggle" id="try-sound" type="button" aria-pressed="true">Sound on</button>
+        </div>
       </section>
 
       <!-- ④ Playtest -->
@@ -199,7 +242,7 @@
               <span class="hud-collision" id="hud-collision" role="status" hidden></span>
               <div class="crosshair" id="stage-crosshair" aria-hidden="true"></div>
               <div class="hud hud-bottom">
-                <span class="hud-hint" id="hud-hint-fps"><kbd>1</kbd> Discipline · <kbd>2 / LMB</kbd> Fire · <kbd>R / 3</kbd> Reload</span>
+                <span class="hud-hint" id="hud-hint-fps"><kbd>1</kbd>–<kbd data-task-last>8</kbd> Tasks · <kbd>LMB</kbd> Fire · <kbd>R</kbd> Reload</span>
                 <span class="hud-hint" id="hud-hint-orbit" hidden>Drag to rotate · click the view, then scroll to zoom</span>
                 <span class="hud-frame" id="hud-frame">—</span>
               </div>
@@ -213,17 +256,7 @@
             </div>
 
             <div class="stage-controls">
-              <div class="stage-tiers" role="group" aria-label="Tasks">
-                <button class="stage-tier" type="button" data-tier="tier1_trigger_discipline">
-                  <kbd>1</kbd><span class="stage-tier-name">Trigger Discipline</span><span class="stage-tier-score num"></span>
-                </button>
-                <button class="stage-tier" type="button" data-tier="tier2_fire_and_recoil" title="Press 2 or click the viewport to fire">
-                  <kbd>2 / LMB</kbd><span class="stage-tier-name">Fire &amp; Recoil</span><span class="stage-tier-score num"></span>
-                </button>
-                <button class="stage-tier" type="button" data-tier="tier3_empty_reload">
-                  <kbd>R / 3</kbd><span class="stage-tier-name">Empty Reload</span><span class="stage-tier-score num"></span>
-                </button>
-              </div>
+              <div class="stage-tiers" id="stage-tiers" role="group" aria-label="Tasks"></div>
               <div class="stage-transport">
                 <button class="stage-btn stage-btn-primary" id="stage-play" type="button" aria-pressed="false">Play</button>
                 <div class="scrub">
@@ -255,8 +288,7 @@
           </aside>
         </div>
         <p class="stage-note">
-          On the timeline, red and amber mark where the hand clips the weapon, purple where a part moves without a hand
-          on it. <span class="kbd-only">Press <kbd>?</kbd> for all shortcuts.</span>
+          On the timeline, red marks where something clips and purple marks every other problem the grader found. <span class="kbd-only">Press <kbd>?</kbd> for all shortcuts.</span>
         </p>
       </section>
 
@@ -266,7 +298,7 @@
           <h2 id="results-title">Results</h2>
           <p>
             <span id="results-count">—</span>, <span id="results-attempts">one attempt per task</span>, all scored by the
-            same offline grader. A pilot, not a final ranking.
+            same offline grader.
           </p>
         </div>
 
@@ -279,16 +311,16 @@
           <figure class="chart-card">
             <figcaption>
               <span class="chart-title" >Where each model loses points</span>
-              <span class="chart-sub">Average score over the three tasks. A longer bar is better; each color is one task, worth up to 10 points. Click a color to play that run.</span>
+              <span class="chart-sub">Average score over the <span data-task-count>eight</span> tasks. A longer bar is better; each color is one task, worth up to 10 points. Click a color to play that run.</span>
             </figcaption>
             <div id="chart-ranking"></div>
-            <p class="chart-foot">Only one to three attempts each, so small gaps can be chance.</p>
+            <p class="chart-foot">Only three attempts each, so small gaps can be chance.</p>
           </figure>
 
           <figure class="chart-card" id="chart-breakdown-card" hidden>
             <figcaption>
               <span class="chart-title" id="chart-breakdown-title"></span>
-              <span class="chart-sub">Each strip is one attempt from first to last frame. Red means the hand is inside the weapon; the number counts clean frames. Click a strip to see that moment in 3D.</span>
+              <span class="chart-sub">Each strip is one attempt from first to last frame. Red means one thing is inside another by more than 3 mm; the number counts clean frames. Click a strip to see that moment in 3D.</span>
             </figcaption>
             <div class="strip-host" id="chart-breakdown"></div>
           </figure>
@@ -300,16 +332,15 @@
         <details class="calib-details" id="calib-details" hidden>
           <summary id="calib-summary">Grader sanity demos (synthetic)</summary>
           <p class="calib-note">
-            Hand-made test clips, not AI models. They check that the grader catches floating parts, clipping and an
-            untouched scene.
+            Hand-made test clips, not AI models. They check that the grader catches faked work.
           </p>
           <div class="table-wrap" role="region" aria-label="Synthetic grader demos" tabindex="0">
             <table class="leaderboard" id="calib-table"></table>
           </div>
         </details>
         <p class="table-foot">
-          Only verified AI runs with all three tasks get a rank; <code>=1</code> means a tie. Mean is the average of the
-          three task scores, reward is the same number on a 0–1 scale. Click a score to play that run, or a column
+          Only verified AI runs with all <span data-task-count>eight</span> tasks get a rank; <code>=1</code> means a shared place: the gap is small enough to be chance. Mean is the average of the
+          task scores, reward is the same number on a 0–1 scale. Click a score to play that run, or a column
           header to sort.
         </p>
         <p class="table-foot">
@@ -321,26 +352,10 @@
       <!-- ⑥ Tasks -->
       <section class="tasks wrap" id="tasks" aria-labelledby="tasks-title">
         <div class="section-head">
-          <h2 id="tasks-title">Three tasks</h2>
-          <p>Every agent gets the same scene, a written brief and no example animation.</p>
+          <h2 id="tasks-title">Tasks</h2>
+          <p>Every agent gets the same scene, a written brief, one hour and no example animation.</p>
         </div>
-        <div class="task-grid">
-          <article class="task-card">
-            <h3>Trigger Discipline</h3>
-            <p>Move from an unsafe pose into a proper two-handed grip, with the index finger straight along the frame.</p>
-            <p class="task-frames num" data-tier-frames="tier1_trigger_discipline">16 frames @ 30 fps</p>
-          </article>
-          <article class="task-card">
-            <h3>Fire &amp; Recoil</h3>
-            <p>Pull the trigger with the finger, cycle the slide, ride the recoil with both hands and settle back.</p>
-            <p class="task-frames num" data-tier-frames="tier2_fire_and_recoil">24 frames @ 30 fps</p>
-          </article>
-          <article class="task-card">
-            <h3>Empty Reload</h3>
-            <p>Pull the magazine straight out, put it back in, rack the slide by hand and return to the start.</p>
-            <p class="task-frames num" data-tier-frames="tier3_empty_reload">60 frames @ 30 fps</p>
-          </article>
-        </div>
+        <div class="task-grid" id="task-grid"></div>
       </section>
 
       <!-- ⑦ Method -->
@@ -360,30 +375,34 @@
           </li>
           <li class="pipe-step">
             <h3>Every frame is measured</h3>
-            <p>How deep a hand is inside the weapon, whether a hand moves each part, and whether joints bend as they should.</p>
+            <p>Whether the palm and fingers really hold each part, how deep anything clips, and how the hands move.</p>
           </li>
           <li class="pipe-step">
             <h3>Five criteria, ten points</h3>
-            <p>Mechanics, contacts, collisions, anatomy and readability, up to 2 points each. Same input, same score.</p>
+            <p>Task finished 2, whole hands 2.5, no clipping 2, human wrists 1, smooth motion 2.5. Quality counts only for the part of the task that is done.</p>
           </li>
         </ol>
         <p class="method-more">
-          Geometry cannot measure weight, snap and timing. That is what <a href="#vote">your votes</a> are for; they never
-          change the grader's score. <a href="https://github.com/DominikKozak/FPS-AnimBench/blob/main/docs/METHODOLOGY.md">Read the full method</a>
+          Geometry cannot measure weight, snap and timing. That is what <a href="#vote">your votes</a> are for: once
+          every model has 100, people decide <span data-people-share>60%</span> of the overall ranking and the grader <span data-grader-share>40%</span>. Both numbers stay visible. <a href="https://github.com/DominikKozak/FPS-AnimBench/blob/main/docs/METHODOLOGY.md">Read the full method</a>
         </p>
       </section>
 
       <!-- ⑧ Next -->
       <section class="roadmap wrap" id="roadmap" aria-labelledby="roadmap-title">
         <div class="section-head">
-          <h2 id="roadmap-title">What comes in v0.2</h2>
-          <p>This is pilot v0.1. Two of its three tasks turned out to be too easy.</p>
+          <h2 id="roadmap-title">New in v0.2, and what comes next</h2>
+          <p>The <a href="./v0.1/">first pilot, v0.1</a>, stays online with its own scores. The two are not comparable.</p>
         </div>
         <ul class="next-list">
-          <li><strong>New hands</strong> A full forearm and natural skin instead of the blockout model.</li>
-          <li><strong>Harder tasks</strong> Aiming down sights and clearing a malfunction.</li>
-          <li><strong>Finer scoring</strong> Points for how deep and how long a hand clips, and more time to work.</li>
+          <li><strong>New hands</strong> Real forearms and skin, on a pistol the agents have to hold with the whole hand.</li>
+          <li><strong>Eight tasks, one hour each</strong> Five are public. Three harder ones stay private, so nobody can train for them; only their scores are shown.</li>
+          <li><strong>Next: a second round</strong> Each agent gets the grader's notes and one chance to fix its animation.</li>
         </ul>
+      </section>
+      <section class="finale" data-pointers="16" data-gap="24,72" data-area="2,5,97,88" aria-labelledby="finale-title">
+        <h2 id="finale-title">But does it <em>feel</em> right?</h2>
+        <a class="btn" href="#vote">Vote now</a>
       </section>
     </main>
 
@@ -394,6 +413,7 @@
           <a href="https://github.com/DominikKozak/FPS-AnimBench">GitHub</a>
           <a href="./inspector.html">Technical inspector</a>
           <a href="./data/runs_manifest.json">Raw data</a>
+          <a href="./v0.1/">v0.1 archive</a>
         </p>
         <p class="hero-facts"><span id="fact-runs"></span><span id="fact-configs"></span><span id="fact-updated"></span></p>
       </div>
@@ -419,9 +439,9 @@
         <button class="case-btn" id="help-dialog-close" type="button">Close</button>
       </header>
       <dl class="help-list">
-        <div><dt><kbd>1</kbd></dt><dd>Trigger Discipline</dd></div>
-        <div><dt><kbd>2</kbd> <kbd>LMB</kbd></dt><dd>Fire &amp; Recoil</dd></div>
-        <div><dt><kbd>R</kbd> <kbd>3</kbd></dt><dd>Empty Reload</dd></div>
+        <div><dt><kbd>1</kbd> – <kbd data-task-last>8</kbd></dt><dd>Play a task</dd></div>
+        <div><dt><kbd>LMB</kbd></dt><dd>Fire</dd></div>
+        <div><dt><kbd>R</kbd></dt><dd>Reload</dd></div>
         <div><dt><kbd>[</kbd> <kbd>]</kbd></dt><dd>Previous / next model</dd></div>
         <div><dt><kbd>Space</kbd></dt><dd>Play / pause (focus in the 3D view)</dd></div>
         <div><dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>Step one frame</dd></div>

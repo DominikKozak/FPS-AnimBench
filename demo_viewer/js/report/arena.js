@@ -1,5 +1,6 @@
 // Blind A/B voting: two animations of the same task side by side, one click, then the reveal.
-// Votes form their own ranking and never touch the grader's scores.
+// Once every model has enough votes they join the grader in the overall ranking; the grader's own
+// scores never change.
 
 import { PlaytestViewport } from "../viewport.js";
 import { safeRelativeUrl } from "../inspector.js";
@@ -22,8 +23,10 @@ export class Arena {
     this.duels = buildDuels(manifest, config);
     this.store = new VoteStore(this.settings);
     this.view = "fps";
+    this.slow = false; // stays on for the following pairs until switched off
     this.duel = null; // { key, tier, left, right } with clip ids per side
     this.next = null;
+    this.pairVotes = {}; // votes of all visitors per pair, from the vote server
     this.phase = "idle"; // idle -> loading -> voting -> revealed, or done
     this.started = 0;
     this.visible = false;
@@ -49,6 +52,7 @@ export class Arena {
     for (const btn of document.querySelectorAll("[data-duel-view]")) {
       btn.addEventListener("click", () => this.setView(btn.dataset.duelView));
     }
+    $("duel-slow").addEventListener("click", () => this.setSlow(!this.slow));
     window.addEventListener("keydown", (ev) => this.onKey(ev));
     this.renderProgress();
     this.renderStandings();
@@ -76,7 +80,7 @@ export class Arena {
     this.sides = {};
     for (const side of SIDES) {
       const vp = new PlaytestViewport($(`duel-canvas-${side}`), $(`duel-view-${side}`), `duel-${side}`, {
-        background: 0x1c2027,
+        background: null, // film.css paints the paper behind the hands
         gridMajor: 0x3a414d,
         gridMinor: 0x2b313b,
         cover: true,
@@ -101,7 +105,7 @@ export class Arena {
   draw(skip = null) {
     const judged = this.store.judged;
     if (skip && this.duels.size - judged.size > 1) judged.add(skip);
-    const duel = pickDuel(this.openingDuels(judged) || this.duels, judged, this.settings.tier_weights);
+    const duel = pickDuel(this.openingDuels(judged) || this.duels, judged, this.settings.tier_weights, this.pairVotes);
     if (!duel) return null;
     const [a, b] = Math.random() < 0.5 ? duel.clips : [...duel.clips].reverse();
     return { key: duel.key, tier: duel.tier, left: a.id, right: b.id };
@@ -129,6 +133,7 @@ export class Arena {
   async show(duel) {
     this.next = null;
     this.duel = duel;
+    this.setView("fps");
     this.setPhase(duel ? "loading" : "done");
     if (!duel) return;
     const tier = this.manifest.tiers.find((t) => t.id === duel.tier);
@@ -165,10 +170,25 @@ export class Arena {
   tick(now) {
     requestAnimationFrame((t) => this.tick(t));
     if (!this.visible || REDUCED.matches || (this.phase !== "voting" && this.phase !== "revealed")) return;
-    const speed = Number(this.settings.playback_speed?.[this.duel.tier]) || 1;
-    const duration = (this.sides.left.getDurationSec() * 1000) / speed;
+    const duration = this.loopMs();
     if (!this.started || now - this.started > duration + HOLD_MS) this.started = now;
     this.setProgress((now - this.started) / duration);
+  }
+
+  // Length of one pass of the current pair. Both sides always play at the same speed.
+  loopMs() {
+    const speed = Number(this.settings.playback_speed?.[this.duel.tier]) || 1;
+    const slow = this.slow ? Number(this.settings.slow_motion) || 0.4 : 1;
+    return (this.sides.left.getDurationSec() * 1000) / (speed * slow);
+  }
+
+  setSlow(on) {
+    const playing = this.started && (this.phase === "voting" || this.phase === "revealed");
+    const now = performance.now();
+    const progress = playing ? Math.min(1, (now - this.started) / this.loopMs()) : 0;
+    this.slow = on;
+    $("duel-slow").setAttribute("aria-pressed", String(on));
+    if (playing) this.started = now - progress * this.loopMs(); // carry on from the same moment
   }
 
   setView(view) {
@@ -282,22 +302,33 @@ export class Arena {
   async renderStandings() {
     const card = $("people-card");
     const data = await this.store.standings();
-    const min = Number(this.settings.min_votes_for_ranking) || 0;
+    if (data?.pairs) this.pairVotes = data.pairs;
     $("vote-local-note").hidden = this.store.isShared;
-    card.hidden = !data || data.total < min;
-    if (card.hidden) return;
-    $("people-total").textContent = `${plural(data.total, "vote")} so far. This ranking is separate from the grader's score.`;
+    card.hidden = true;
+    if (!data) return;
+    const need = Number(this.settings.min_votes_per_model) || 0;
+    const weight = Number(this.settings.people_weight) || 0;
+    const votes = new Map(data.rows.map((r) => [r.id, r]));
+    const ranked = this.leaderboard.rows.filter((r) => r.rank !== null);
+    const least = Math.min(...ranked.map((r) => votes.get(r.id)?.duels || 0));
+    $("people-progress").textContent = least < need ? `${plural(data.total, "vote")} so far. At ${need} per model, people decide ${Math.round(weight * 100)}% of the ranking.` : "";
+    if (!ranked.length || least < need) return;
+
+    card.hidden = false;
+    $("people-total").textContent = `${plural(data.total, "vote")}. ${Math.round(weight * 100)}% people (share of duels won), ${Math.round((1 - weight) * 100)}% grader.`;
     const list = emptied($("people-list"));
-    for (const { id, wins, duels } of data.rows) {
-      const row = this.row(id);
-      if (!row) continue;
-      const pct = Math.round((100 * wins) / duels);
+    const rows = ranked.map((row) => {
+      const { wins, duels } = votes.get(row.id);
+      const [people, grader] = [(10 * wins) / duels, row.mean * 10];
+      return { row, people, grader, overall: weight * people + (1 - weight) * grader };
+    });
+    for (const { row, people, grader, overall } of rows.sort((a, b) => b.overall - a.overall)) {
       const item = el("li", "people-row");
       const bar = el("span", "people-bar");
       const fill = el("span");
-      fill.style.width = `${pct}%`;
+      fill.style.width = `${overall * 10}%`;
       bar.appendChild(fill);
-      append(item, el("strong", "", row.fullLabel), bar, el("span", "num", `${pct}%`), el("small", "", `won ${wins} of ${duels}`));
+      append(item, el("strong", "", row.fullLabel), bar, el("span", "num", overall.toFixed(1)), el("small", "", `people ${people.toFixed(1)} · grader ${grader.toFixed(1)}`));
       list.appendChild(item);
     }
   }
@@ -310,6 +341,10 @@ export class Arena {
       $(`duel-pick-${side}`).disabled = !voting;
       if (phase !== "revealed") $(`duel-card-${side}`).classList.remove("is-picked");
     }
+    // The task is a player's view, so the other camera opens only after the vote.
+    const side = document.querySelector('[data-duel-view="side"]');
+    side.disabled = phase !== "revealed";
+    side.title = side.disabled ? "Opens after you vote" : "";
     if (phase === "revealed") $("duel-next").focus({ preventScroll: true });
   }
 

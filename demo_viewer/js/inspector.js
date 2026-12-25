@@ -1,11 +1,11 @@
 // Pure DOM inspector builder (zero innerHTML with untrusted/JSON strings).
 
 const RUBRIC_ITEMS = [
-  { key: "mechanics", code: "M", label: "Mechanics" },
-  { key: "contacts", code: "C", label: "Contacts" },
-  { key: "collisions", code: "Col", label: "Collisions" },
-  { key: "anatomy", code: "A", label: "Anatomy" },
-  { key: "readability", code: "R", label: "Readability" },
+  { key: "mechanics", label: "Task finished" },
+  { key: "contacts", label: "Whole hands" },
+  { key: "collisions", label: "No clipping" },
+  { key: "anatomy", label: "Human wrists" },
+  { key: "readability", label: "Smooth motion" },
 ];
 
 export function safeRelativeUrl(relPath) {
@@ -38,6 +38,7 @@ export function extractVerdict(slotState) {
       reward: null,
       totalScore: null,
       maxScore: 10,
+      maxPoints: {},
       stage: "missing",
       prefilterPassed: null,
       failures: [],
@@ -61,7 +62,7 @@ export function extractVerdict(slotState) {
       : prefilter.passed === false
         ? "prefilter"
         : judge.evaluation
-          ? "vlm_judge"
+          ? "grade"
           : summary.stage || "unknown";
 
   const prefilterPassed =
@@ -80,6 +81,7 @@ export function extractVerdict(slotState) {
         ? summary.reward
         : null;
 
+  const maxPoints = judge.max_points || {};
   const maxScore = typeof judge.max_score === "number" ? judge.max_score : summary.max_score || 10;
   const totalScore =
     typeof details.total_score === "number"
@@ -114,6 +116,7 @@ export function extractVerdict(slotState) {
     reward,
     totalScore,
     maxScore,
+    maxPoints,
     stage,
     prefilterPassed,
     failures,
@@ -210,7 +213,7 @@ function buildXraySection(slotState, onOpenXray, slotKey) {
   return card;
 }
 
-export function renderInspectorSingle(container, slotState, currentFrame, onOpenXray, tierId = null) {
+export function renderInspectorSingle(container, slotState, currentFrame, onOpenXray) {
   clear(container);
 
   if (!slotState || !slotState.run) {
@@ -236,8 +239,8 @@ export function renderInspectorSingle(container, slotState, currentFrame, onOpen
   vh.appendChild(el("h3", "card-title", "Score"));
   if (verdict.stage === "prefilter") {
     vh.appendChild(el("span", "badge danger", "Rejected before scoring"));
-  } else if (verdict.stage === "vlm_judge") {
-    const judgeTag = verdict.modelLabel ? `${verdict.modelLabel}` : "Grader";
+  } else if (verdict.stage === "grade") {
+    const judgeTag = verdict.modelLabel || "Grader";
     vh.appendChild(el("span", `badge ${tone}`, judgeTag));
   } else {
     vh.appendChild(el("span", "badge muted", verdict.stage));
@@ -292,23 +295,24 @@ export function renderInspectorSingle(container, slotState, currentFrame, onOpen
   // 2) 5-Point Rubric Card
   const rubricCard = el("div", "card");
   const rh = el("div", "card-header");
-  rh.appendChild(el("h3", "card-title", "5-Point Rubric (M / C / Col / A / R)"));
+  rh.appendChild(el("h3", "card-title", "Points by criterion"));
   rubricCard.appendChild(rh);
 
   if (verdict.evalMap) {
     const rlist = el("div", "rubric-list");
     for (const item of RUBRIC_ITEMS) {
       const score = Number(verdict.evalMap[item.key] ?? 0);
+      const max = verdict.maxPoints[item.key] ?? 2;
       const reason = verdict.evalMap[`${item.key}_reason`] || "";
       const row = el("div", "rubric-item");
       const top = el("div", "rubric-top");
-      top.appendChild(el("span", "", `${item.code} · ${item.label}`));
-      top.appendChild(el("span", "rubric-score", `${score} / 2`));
+      top.appendChild(el("span", "", item.label));
+      top.appendChild(el("span", "rubric-score", `${score} / ${max}`));
       row.appendChild(top);
 
       const bar = el("div", "rubric-bar");
-      const fill = el("div", `rubric-fill s${Math.max(0, Math.min(2, Math.round(score)))}`);
-      fill.style.width = `${Math.max(0, Math.min(100, (score / 2) * 100))}%`;
+      const fill = el("div", `rubric-fill s${Math.max(0, Math.min(2, Math.round((score / max) * 2)))}`);
+      fill.style.width = `${Math.max(0, Math.min(100, (score / max) * 100))}%`;
       bar.appendChild(fill);
       row.appendChild(bar);
 
@@ -336,7 +340,7 @@ export function renderInspectorSingle(container, slotState, currentFrame, onOpen
   const summary = (telem && telem.summary) || {};
   const telemCard = el("div", "card");
   const th = el("div", "card-header");
-  th.appendChild(el("h3", "card-title", "Telemetry Summary"));
+  th.appendChild(el("h3", "card-title", "Measurements"));
   if (slotState.run.clip_range) {
     th.appendChild(
       el(
@@ -348,108 +352,40 @@ export function renderInspectorSingle(container, slotState, currentFrame, onOpen
   }
   telemCard.appendChild(th);
 
-  const colFrames = Number(summary.frames_with_collisions ?? 0);
-  const maxPolys = Number(summary.max_colliding_polygons ?? 0);
-  const slideM = Number(summary.max_slide_travel_m ?? 0);
-  const magM = Number(summary.max_mag_extract_m ?? 0);
-  const magOffM = Number(summary.max_mag_off_axis_m ?? 0);
-  const trigDeg = Number(summary.max_trigger_pull_deg ?? 0);
-  const idleErrM = Number(summary.idle_return_max_pos_err_m ?? 0);
-  const idleRotDeg = Number(summary.idle_return_max_rot_err_deg ?? 0);
-  const wristViol = Number(summary.frames_with_wrist_overbend ?? 0);
-  const isTier1 =
-    tierId === "tier1_trigger_discipline" ||
-    (!tierId && Boolean(slotState.run?.paths?.glb?.includes("tier1_trigger_discipline")));
-  const colTone = maxPolys === 0 ? "ok" : maxPolys <= 30 ? "warn" : "danger";
-  const colFramesTone = colFrames === 0 ? "ok" : maxPolys <= 30 ? "warn" : "danger";
-
+  const clipping = slotState.judgeReport?.clipping;
+  const anatomy = slotState.judgeReport?.anatomy;
   const grid = el("div", "metrics-grid");
-  grid.appendChild(buildMetricBox("Collision Frames", String(colFrames), colFramesTone));
-  grid.appendChild(buildMetricBox("Max Col. Polygons", String(maxPolys), colTone));
-  if (typeof summary.max_hand_weapon_depth_m === "number") {
-    grid.appendChild(buildMetricBox("Max Depth In Weapon", fmtMm(summary.max_hand_weapon_depth_m)));
+  const metric = (label, value, tone) => grid.appendChild(buildMetricBox(label, value, tone));
+  if (clipping) {
+    metric("Frames that clip", String(clipping.frames.length), clipping.frames.length ? "warn" : "ok");
+    metric("Deepest overlap", `${clipping.deepest_mm.toFixed(1)} mm`, clipping.frames.length ? "warn" : "ok");
   }
-  grid.appendChild(buildMetricBox("Slide Travel", fmtMm(slideM)));
-  grid.appendChild(buildMetricBox("Mag Extract", fmtMm(magM)));
-  grid.appendChild(buildMetricBox("Mag Off-Axis", fmtMm(magOffM), magOffM > 0.02 ? "warn" : "ok"));
-  grid.appendChild(buildMetricBox("Trigger Pull", fmtDeg(trigDeg)));
-  if (isTier1) {
-    const framesArr = Array.isArray(telem?.frames) ? telem.frames : [];
-    const lastFrame = framesArr.length > 0 ? framesArr[framesArr.length - 1] : null;
-    const endGripM = lastFrame?.contacts?.left_hand_to_grip_m;
-    const hasGrip = typeof endGripM === "number" && !Number.isNaN(endGripM);
-    grid.appendChild(
-      buildMetricBox(
-        "Support Grip (End)",
-        hasGrip ? fmtMm(endGripM) : "—",
-        hasGrip ? (endGripM <= 0.0706 ? "ok" : "warn") : ""
-      )
-    );
-  } else {
-    const idleTone =
-      idleErrM <= 0.005 && idleRotDeg <= 3.0
-        ? "ok"
-        : idleErrM <= 0.025 && idleRotDeg <= 15.0
-          ? "warn"
-          : "danger";
-    grid.appendChild(
-      buildMetricBox("Idle Return Err", `${fmtMm(idleErrM)} / ${fmtDeg(idleRotDeg)}`, idleTone)
-    );
+  if (anatomy) {
+    metric("Largest wrist bend", fmtDeg(anatomy.max_wrist_bend_deg), anatomy.frames.length ? "warn" : "ok");
+    metric("Largest wrist twist", fmtDeg(anatomy.max_wrist_twist_deg), anatomy.frames.length ? "warn" : "ok");
   }
-  grid.appendChild(
-    buildMetricBox("Wrist Overbend", `${wristViol} f`, wristViol > 0 ? "warn" : "ok")
-  );
+  metric("Slide travel", fmtMm(summary.max_slide_travel_m));
+  metric("Magazine pulled out", fmtMm(summary.max_mag_extract_m));
+  metric("Trigger pull", fmtDeg(summary.max_trigger_pull_deg));
+  metric("Off the idle pose at the end", `${fmtMm(summary.idle_return_max_pos_err_m)} / ${fmtDeg(summary.idle_return_max_rot_err_deg)}`);
   telemCard.appendChild(grid);
 
   const live = getFrameTelemetry(telem, currentFrame);
   if (live) {
     const strip = el("div", "live-strip");
-    const cPolys = Number(live.collisions?.total_colliding_polygons ?? 0);
-    const cell1 = el("div", "live-cell", `F${live.frame} Polys`);
-    cell1.appendChild(el("strong", cPolys === 0 ? "" : cPolys <= 30 ? "warn" : "danger", String(cPolys)));
-    strip.appendChild(cell1);
-
-    const cell2 = el("div", "live-cell", "Idx → Trig");
-    cell2.appendChild(el("strong", "", fmtMm(live.contacts?.index_to_trigger_m)));
-    strip.appendChild(cell2);
-
-    const showGripLive = isTier1 && typeof live.contacts?.left_hand_to_grip_m === "number";
-    const cell3 = el("div", "live-cell", showGripLive ? "LH → Grip" : "LH → Mag");
-    cell3.appendChild(
-      el("strong", "", fmtMm(showGripLive ? live.contacts.left_hand_to_grip_m : live.contacts?.left_hand_to_mag_m))
-    );
-    strip.appendChild(cell3);
-
-    const cell4 = el("div", "live-cell", "Slide / Mag");
-    cell4.appendChild(
-      el(
-        "strong",
-        "",
-        `${Math.round((live.mechanics?.slide_travel_m || 0) * 1000)}/${Math.round((live.mechanics?.mag_axis_disp_m || 0) * 1000)}mm`
-      )
-    );
-    strip.appendChild(cell4);
-
-    const cell5 = el("div", "live-cell", "Trig / Recoil");
-    cell5.appendChild(
-      el(
-        "strong",
-        "",
-        `${(live.mechanics?.trigger_pull_deg || 0).toFixed(0)}°/${(live.mechanics?.recoil_pitch_deg || 0).toFixed(0)}°`
-      )
-    );
-    strip.appendChild(cell5);
-
-    const cell6 = el("div", "live-cell", "Wrist L/R");
-    cell6.appendChild(
-      el(
-        "strong",
-        "",
-        `${Math.round(live.anatomy?.wrist_bend_deg?.L || 0)}°/${Math.round(live.anatomy?.wrist_bend_deg?.R || 0)}°`
-      )
-    );
-    strip.appendChild(cell6);
-
+    const grasp = (g) => (g ? `${fmtMm(g.palm_gap_m)} · ${g.touching_fingers} f.` : "—");
+    for (const [label, value] of [
+      [`F${live.frame} overlap`, fmtMm(live.collisions?.hand_weapon_depth_m)],
+      ["Palm to magazine", grasp(live.contacts?.left_mag_grasp)],
+      ["Palm to slide", grasp(live.contacts?.left_slide_grasp)],
+      ["Slide / magazine", `${Math.round((live.mechanics?.slide_travel_m || 0) * 1000)} / ${Math.round((live.mechanics?.mag_axis_disp_m || 0) * 1000)} mm`],
+      ["Trigger / muzzle rise", `${(live.mechanics?.trigger_pull_deg || 0).toFixed(0)}° / ${(live.mechanics?.muzzle_rise_deg || 0).toFixed(0)}°`],
+      ["Wrist bend L / R", `${Math.round(live.anatomy?.wrist_bend_deg?.L || 0)}° / ${Math.round(live.anatomy?.wrist_bend_deg?.R || 0)}°`],
+    ]) {
+      const cell = el("div", "live-cell", label);
+      cell.appendChild(el("strong", "", value));
+      strip.appendChild(cell);
+    }
     telemCard.appendChild(strip);
   }
   container.appendChild(telemCard);
@@ -458,7 +394,7 @@ export function renderInspectorSingle(container, slotState, currentFrame, onOpen
   container.appendChild(buildXraySection(slotState, onOpenXray, "a"));
 }
 
-export function renderInspectorCompare(container, slotA, slotB, onOpenXray, tierId = null) {
+export function renderInspectorCompare(container, slotA, slotB, onOpenXray) {
   clear(container);
   const vA = extractVerdict(slotA);
   const vB = extractVerdict(slotB);
@@ -469,7 +405,7 @@ export function renderInspectorCompare(container, slotA, slotB, onOpenXray, tier
   hh.appendChild(el("h3", "card-title", "Score, A next to B"));
   if (typeof vA.totalScore === "number" && typeof vB.totalScore === "number") {
     const delta = vA.totalScore - vB.totalScore;
-    const points = `${Math.abs(delta)} point${Math.abs(delta) === 1 ? "" : "s"}`;
+    const points = `${Math.abs(delta).toFixed(1)} points`;
     hh.appendChild(el("span", "badge muted", delta === 0 ? "Tie" : `${delta > 0 ? "A" : "B"} leads by ${points}`));
   }
   headCard.appendChild(hh);
@@ -522,7 +458,7 @@ export function renderInspectorCompare(container, slotA, slotB, onOpenXray, tier
 
   // Rubric Compare Table
   const rCard = el("div", "card");
-  rCard.appendChild(el("h3", "card-title", "Rubric Comparison (0–2)"));
+  rCard.appendChild(el("h3", "card-title", "Points by criterion"));
   const rTable = el("table", "compare-table");
   const rHead = document.createElement("thead");
   const rHeadRow = document.createElement("tr");
@@ -535,9 +471,9 @@ export function renderInspectorCompare(container, slotA, slotB, onOpenXray, tier
   const rBody = document.createElement("tbody");
   for (const item of RUBRIC_ITEMS) {
     const tr = document.createElement("tr");
-    tr.appendChild(el("td", "", `${item.code} · ${item.label}`));
-    const sA = vA.evalMap ? `${vA.evalMap[item.key]}/2` : "—";
-    const sB = vB.evalMap ? `${vB.evalMap[item.key]}/2` : "—";
+    tr.appendChild(el("td", "", item.label));
+    const sA = vA.evalMap ? `${vA.evalMap[item.key]}/${vA.maxPoints[item.key]}` : "—";
+    const sB = vB.evalMap ? `${vB.evalMap[item.key]}/${vB.maxPoints[item.key]}` : "—";
     tr.appendChild(el("td", "num", sA));
     tr.appendChild(el("td", "num", sB));
     rBody.appendChild(tr);
@@ -548,7 +484,7 @@ export function renderInspectorCompare(container, slotA, slotB, onOpenXray, tier
 
   // Telemetry Diff Table
   const tCard = el("div", "card");
-  tCard.appendChild(el("h3", "card-title", "Telemetry Comparison"));
+  tCard.appendChild(el("h3", "card-title", "Measurements"));
   const tTable = el("table", "compare-table");
   const tHead = document.createElement("thead");
   const tHeadRow = document.createElement("tr");
@@ -560,36 +496,21 @@ export function renderInspectorCompare(container, slotA, slotB, onOpenXray, tier
 
   const sA = slotA?.telemetry?.summary || {};
   const sB = slotB?.telemetry?.summary || {};
-  const isTier1 =
-    tierId === "tier1_trigger_discipline" ||
-    (!tierId &&
-      Boolean(
-        slotA?.run?.paths?.glb?.includes("tier1_trigger_discipline") ||
-          slotB?.run?.paths?.glb?.includes("tier1_trigger_discipline")
-      ));
   const rows = [
-    ["Collision frames", (s) => (s.frames_with_collisions ?? "—").toString()],
-    ["Max col. polygons", (s) => (s.max_colliding_polygons ?? "—").toString()],
-    ["Max depth in weapon", (s) => fmtMm(s.max_hand_weapon_depth_m)],
+    ["Frames that clip", (_s, slot) => String(slot.judgeReport?.clipping?.frames.length ?? "—")],
+    ["Deepest overlap", (_s, slot) => (slot.judgeReport?.clipping ? `${slot.judgeReport.clipping.deepest_mm.toFixed(1)} mm` : "—")],
     ["Slide travel", (s) => fmtMm(s.max_slide_travel_m)],
-    ["Mag extract", (s) => fmtMm(s.max_mag_extract_m)],
+    ["Magazine pulled out", (s) => fmtMm(s.max_mag_extract_m)],
     ["Trigger pull", (s) => fmtDeg(s.max_trigger_pull_deg)],
-    [
-      "Idle return err",
-      (s) =>
-        isTier1
-          ? "N/A (one-way)"
-          : `${fmtMm(s.idle_return_max_pos_err_m)} / ${fmtDeg(s.idle_return_max_rot_err_deg)}`,
-    ],
-    ["Wrist overbend", (s) => `${s.frames_with_wrist_overbend ?? 0} f`],
-    ["Contact problems", (_s, v) => String(v.telekinesisFlags.length)],
+    ["Off the idle pose at the end", (s) => `${fmtMm(s.idle_return_max_pos_err_m)} / ${fmtDeg(s.idle_return_max_rot_err_deg)}`],
+    ["Largest wrist bend", (_s, slot) => fmtDeg(slot.judgeReport?.anatomy?.max_wrist_bend_deg)],
   ];
   const tBody = document.createElement("tbody");
   for (const [label, fn] of rows) {
     const tr = document.createElement("tr");
     tr.appendChild(el("td", "", label));
-    tr.appendChild(el("td", "num", slotA?.run ? fn(sA, vA) : "—"));
-    tr.appendChild(el("td", "num", slotB?.run ? fn(sB, vB) : "—"));
+    tr.appendChild(el("td", "num", slotA?.run ? fn(sA, slotA) : "—"));
+    tr.appendChild(el("td", "num", slotB?.run ? fn(sB, slotB) : "—"));
     tBody.appendChild(tr);
   }
   tTable.appendChild(tBody);

@@ -1,0 +1,78 @@
+{
+  "schema": "fps_animbench_judge_report_v2",
+  "grader_revision": 2,
+  "mode": "deterministic",
+  "provider": "geometry",
+  "model": "geometry-grader-v2",
+  "max_score": 10,
+  "max_points": {
+    "mechanics": 2.0,
+    "contacts": 2.5,
+    "collisions": 2.0,
+    "anatomy": 1.0,
+    "readability": 2.5
+  },
+  "judge_locked": true,
+  "total_score": 9.8,
+  "reward": 0.98,
+  "done": 1.0,
+  "carried": 1.0,
+  "steps": {
+    "Magazine out and away": 1.0,
+    "Fresh magazine seated": 1.0,
+    "Slide pulled back and released": 1.0,
+    "Back in the idle grip": 1.0
+  },
+  "quality": {
+    "contacts": 0.907,
+    "collisions": 1.0,
+    "anatomy": 1.0,
+    "readability": 1.0
+  },
+  "contact_parts": {
+    "Firing hand stays on the grip": 1.0,
+    "Magazine held in the palm": 0.883,
+    "Slide pulled with a full grip": 1.0,
+    "Slide released by the hand": 1.0,
+    "Trigger finger stays off the trigger": 1.0
+  },
+  "clipping": {
+    "deepest_mm": 2.6,
+    "deepest_frame": 74,
+    "where": "slide, left hand",
+    "frames": []
+  },
+  "anatomy": {
+    "max_wrist_bend_deg": 59.5,
+    "max_wrist_twist_deg": 23.9,
+    "frames": []
+  },
+  "motion": {
+    "end": 1.0,
+    "settle": 1.0,
+    "smooth": 1.0,
+    "frames": []
+  },
+  "notes": [
+    {
+      "kind": "contact",
+      "text": "The magazine is not held in the palm with the fingers around it.",
+      "frames": [],
+      "loss": 0.12
+    }
+  ],
+  "evaluation": {
+    "mechanics": 2.0,
+    "contacts": 2.27,
+    "collisions": 2.0,
+    "anatomy": 1.0,
+    "readability": 2.5,
+    "mechanics_reason": "100% of the task done. Every step is there.",
+    "contacts_reason": "The magazine is not held in the palm with the fingers around it.",
+    "collisions_reason": "Nothing clips.",
+    "anatomy_reason": "Wrists and fingers stay in human range.",
+    "readability_reason": "Smooth and settled.",
+    "telekinesis_flags": [],
+    "overall_summary": "[geometry-grader-v2] 9.8/10, 100% of the task done."
+  }
+}

@@ -1,0 +1,95 @@
+{
+  "schema": "fps_animbench_judge_report_v2",
+  "grader_revision": 2,
+  "mode": "deterministic",
+  "provider": "geometry",
+  "model": "geometry-grader-v2",
+  "max_score": 10,
+  "max_points": {
+    "mechanics": 2.0,
+    "contacts": 2.5,
+    "collisions": 2.0,
+    "anatomy": 1.0,
+    "readability": 2.5
+  },
+  "judge_locked": true,
+  "total_score": 8.8,
+  "reward": 0.88,
+  "done": 1.0,
+  "carried": 1.0,
+  "steps": {
+    "Tap: palm drives the magazine in": 1.0,
+    "Rack: slide pulled fully back": 1.0,
+    "Slide closed again": 1.0,
+    "Back in the idle grip": 1.0
+  },
+  "quality": {
+    "contacts": 0.526,
+    "collisions": 1.0,
+    "anatomy": 1.0,
+    "readability": 0.988
+  },
+  "contact_parts": {
+    "Firing hand stays on the grip": 1.0,
+    "Magazine stays in the pistol": 1.0,
+    "Slide pulled with a full grip": 0.417,
+    "Trigger finger stays off the trigger": 1.0
+  },
+  "clipping": {
+    "deepest_mm": 2.2,
+    "deepest_frame": 30,
+    "where": "sight rear left, left hand",
+    "frames": []
+  },
+  "anatomy": {
+    "max_wrist_bend_deg": 46.6,
+    "max_wrist_twist_deg": 20.3,
+    "frames": []
+  },
+  "motion": {
+    "end": 1.0,
+    "settle": 0.923,
+    "smooth": 1.0,
+    "frames": []
+  },
+  "notes": [
+    {
+      "kind": "contact",
+      "text": "The slide moves back without the whole hand pulling it (frames 40-46).",
+      "frames": [
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46
+      ],
+      "loss": 0.58
+    },
+    {
+      "kind": "end",
+      "text": "A hand still moves 2 mm into the last frame.",
+      "frames": [
+        75
+      ],
+      "loss": 0.08
+    }
+  ],
+  "evaluation": {
+    "mechanics": 2.0,
+    "contacts": 1.32,
+    "collisions": 2.0,
+    "anatomy": 1.0,
+    "readability": 2.47,
+    "mechanics_reason": "100% of the task done. Every step is there.",
+    "contacts_reason": "The slide moves back without the whole hand pulling it (frames 40-46).",
+    "collisions_reason": "Nothing clips.",
+    "anatomy_reason": "Wrists and fingers stay in human range.",
+    "readability_reason": "A hand still moves 2 mm into the last frame.",
+    "telekinesis_flags": [
+      "The slide moves back without the whole hand pulling it (frames 40-46)."
+    ],
+    "overall_summary": "[geometry-grader-v2] 8.8/10, 100% of the task done."
+  }
+}

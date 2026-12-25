@@ -3,8 +3,8 @@
 
 import { PlaytestViewport } from "../viewport.js";
 import { extractVerdict, renderInspectorSingle, safeRelativeUrl } from "../inspector.js";
-import { badge, clear, el, fmtDuration, fmtReward, fmtTokens, fmtUsd, scoreTone } from "./dom.js";
-import { EVIDENCE, cellScore, isAiRow, loadRunDetails, unscoredReason } from "./data.js";
+import { badge, clear, el, fmtDuration, fmtReward, fmtScore, fmtTokens, fmtUsd, scoreTone } from "./dom.js";
+import { EVIDENCE, cellScore, isAiRow, loadRunDetails, publicTiers, unscoredReason } from "./data.js";
 import { RUBRIC_LABELS, buildHumanVerdict } from "./verdicts.js";
 import { ModelPicker } from "./picker.js";
 import { describeIssue, frameIssues, issueSummary, problemStarts } from "./issues.js";
@@ -12,7 +12,7 @@ import { absolute, copyWithFeedback, inspectorHref, reportHref, syncAddress } fr
 
 const $ = (id) => document.getElementById(id);
 const SEVERITY_GLYPH = { fail: "✕", warn: "!", pass: "✓" };
-const DRAG_THRESHOLD_PX = 6; // below this a press on the canvas is a click (fires Tier 2)
+const DRAG_THRESHOLD_PX = 6; // below this a press on the canvas is a click (fires)
 const ZOOM_STEP = 0.8; // "+" multiplies the orbit distance by this, "−" divides by it
 const DEMO_HOLD_MS = 900; // pause on the last frame while the opening run repeats
 const DRAG_HINT_KEY = "fpsbench.dragHintSeen";
@@ -40,7 +40,9 @@ export class ReportStage {
     this.manifest = manifest;
     this.config = config;
     this.leaderboard = leaderboard;
-    this.tiers = manifest.tiers;
+    this.tiers = publicTiers(manifest);
+    this.fireTier = this.tiers.find((t) => t.task_type === "controlled_pair")?.id; // what a click in the view plays
+    this.reloadTier = this.tiers.find((t) => t.task_type === "empty_reload")?.id; // what R plays
 
     this.dom = {
       frame: $("stage-frame"),
@@ -62,7 +64,7 @@ export class ReportStage {
       overlayTitle: $("stage-overlay-title"),
       overlayDesc: $("stage-overlay-desc"),
       toast: $("stage-toast"),
-      tierBtns: Array.from(document.querySelectorAll(".stage-tier")),
+      tierBtns: this.tiers.map((t) => this.buildTierButton(t)),
       play: $("stage-play"),
       loop: $("stage-loop"),
       scrubber: $("stage-scrubber"),
@@ -130,6 +132,15 @@ export class ReportStage {
       dragHintSeen: readFlag(DRAG_HINT_KEY),
       wheelHintShown: false,
     };
+  }
+
+  buildTierButton(tier) {
+    const btn = el("button", "stage-tier");
+    btn.type = "button";
+    btn.dataset.tier = tier.id;
+    btn.append(el("kbd", "", tier.hotkey), el("span", "stage-tier-name", tier.title), el("span", "stage-tier-score num"));
+    $("stage-tiers").appendChild(btn);
+    return btn;
   }
 
   getModel(id) {
@@ -229,7 +240,7 @@ export class ReportStage {
       });
     }
 
-    // FPS mode: a click fires (Tier 2); dragging past the threshold hands the same gesture
+    // FPS mode: a click fires; dragging past the threshold hands the same gesture
     // to OrbitControls ("drag to orbit"). OrbitControls registered its listener first and
     // ignores the press while disabled, so we replay it once orbit is enabled.
     let down = null;
@@ -273,7 +284,7 @@ export class ReportStage {
       const dist = Math.hypot(ev.clientX - down.x, ev.clientY - down.y);
       down = null;
       if (ev.type === "pointerup" && this.state.camera === "fps" && dist <= DRAG_THRESHOLD_PX) {
-        this.pressTier("tier2_fire_and_recoil");
+        this.pressTier(this.fireTier);
       }
     };
     d.canvas.addEventListener("pointerup", endPress);
@@ -324,9 +335,8 @@ export class ReportStage {
       return;
     }
     if (!this.state.visible) return;
-    if (key === "1") this.pressTier("tier1_trigger_discipline");
-    else if (key === "2") this.pressTier("tier2_fire_and_recoil");
-    else if (key === "3" || key === "r") this.pressTier("tier3_empty_reload");
+    if (/^[1-9]$/.test(key) && this.tiers[key - 1]) this.pressTier(this.tiers[key - 1].id);
+    else if (key === "r") this.pressTier(this.reloadTier);
     else if (key === "[") this.picker.step(-1);
     else if (key === "]") this.picker.step(1);
     else if (key === "arrowleft" || key === "arrowright") {
@@ -455,8 +465,8 @@ export class ReportStage {
       btn.classList.toggle("is-missing", !has);
       btn.setAttribute("aria-disabled", has ? "false" : "true");
       btn.title = has
-        ? tId === "tier2_fire_and_recoil"
-          ? "Press 2 or click the viewport to fire"
+        ? tId === this.fireTier
+          ? "You can also click the picture to fire"
           : ""
         : "Not run for this model";
       const scoreEl = btn.querySelector(".stage-tier-score");
@@ -635,7 +645,7 @@ export class ReportStage {
     chip.hidden = !issue;
     if (issue) {
       chip.textContent = describeIssue(issue);
-      chip.dataset.tone = issue.clip === "fail" ? "fail" : issue.contacts.length ? "contact" : "warn";
+      chip.dataset.tone = issue.clip ? "fail" : "contact";
     }
   }
 
@@ -645,7 +655,7 @@ export class ReportStage {
     clear(ticks);
     clear(legend);
     const slot = this.state.slot;
-    this.issues = slot ? frameIssues(slot.telemetry, slot.judgeReport, this.config.verdict_rules) : new Map();
+    this.issues = slot ? frameIssues(slot.telemetry, slot.judgeReport) : new Map();
     if (!slot) return;
     const vp = this.vp;
     const total = vp.getTotalFrames();
@@ -665,8 +675,7 @@ export class ReportStage {
         n = end;
       }
     };
-    lane((i) => i?.clip === "graze", "graze");
-    lane((i) => i?.clip === "fail", "clip");
+    lane((i) => Boolean(i?.clip), "clip");
     lane((i) => Boolean(i?.contacts.length), "contact");
 
     const rows = issueSummary(this.issues, first, last);
@@ -687,7 +696,7 @@ export class ReportStage {
       next.addEventListener("click", () => this.nextProblem());
       legend.appendChild(next);
     } else if (!rows.length && slot.telemetry) {
-      legend.appendChild(el("span", "issue-clean", "No collisions or contact problems on this timeline"));
+      legend.appendChild(el("span", "issue-clean", "No problems on this timeline"));
     }
   }
 
@@ -713,7 +722,7 @@ export class ReportStage {
           if (next === 0) this.state.demoHoldUntil = 0;
         } else {
           next = 1;
-          this.state.playing = false; // hold the final pose (Tier 1 ends in the safe grip)
+          this.state.playing = false; // hold the final pose (every task ends in a grip)
         }
       }
       this.applyProgress(next);
@@ -744,11 +753,7 @@ export class ReportStage {
     const verdict = extractVerdict(slot);
     const human = buildHumanVerdict({
       verdict,
-      telemetry: slot.telemetry,
-      tierId: this.state.tierId,
       run: slot.run,
-      rules: this.config.verdict_rules,
-      judge: cell.judge,
       judgeReport: slot.judgeReport,
     });
 
@@ -778,15 +783,16 @@ export class ReportStage {
     if (verdict.evalMap) {
       const rub = el("div", "rubric");
       for (const item of RUBRIC_LABELS) {
-        const s = Math.max(0, Math.min(2, Number(verdict.evalMap[item.key] ?? 0)));
+        const max = verdict.maxPoints[item.key] ?? 2;
+        const s = Math.max(0, Math.min(max, Number(verdict.evalMap[item.key] ?? 0)));
         const r = el("div", "rubric-row");
         r.appendChild(el("span", "rubric-name", item.label));
         const track = el("span", "rubric-track");
-        const fill = el("span", `rubric-fill score-${Math.round(s)}`);
-        fill.style.width = `${(s / 2) * 100}%`;
+        const fill = el("span", `rubric-fill score-${Math.round((s / max) * 2)}`);
+        fill.style.width = `${(s / max) * 100}%`;
         track.appendChild(fill);
         r.appendChild(track);
-        r.appendChild(el("span", "rubric-val num", `${s}/2`));
+        r.appendChild(el("span", "rubric-val num", `${fmtScore(s)}/${max}`));
         rub.appendChild(r);
       }
       panel.appendChild(rub);
@@ -807,7 +813,7 @@ export class ReportStage {
     const cost = cell.stats || {};
     const facts = [
       row?.metaText,
-      typeof cost.duration_s === "number" ? fmtDuration(cost.duration_s) : null,
+      typeof cost.model_s === "number" ? `${fmtDuration(cost.model_s)} of model time` : null,
       typeof cost.tokens_in === "number" ? `${fmtTokens(cost.tokens_in)} tokens in, ${fmtTokens(cost.tokens_out)} out` : null,
       typeof cell.costUsd === "number" ? `${fmtUsd(cell.costUsd)} at API prices` : null,
     ].filter(Boolean);
@@ -817,14 +823,9 @@ export class ReportStage {
   // Raw measurement behind every Summary sentence, so each claim can be traced.
   buildEvidenceCard() {
     const slot = this.state.slot;
-    const cell = this.getRow(this.state.modelId)?.cells?.[this.state.tierId];
     const { findings } = buildHumanVerdict({
       verdict: extractVerdict(slot),
-      telemetry: slot.telemetry,
-      tierId: this.state.tierId,
       run: slot.run,
-      rules: this.config.verdict_rules,
-      judge: cell?.judge,
       judgeReport: slot.judgeReport,
     });
     const withEvidence = findings.filter((f) => f.evidence);

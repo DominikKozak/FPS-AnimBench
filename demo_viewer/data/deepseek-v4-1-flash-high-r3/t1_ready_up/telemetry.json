@@ -1,0 +1,3671 @@
+{
+  "schema": "fps_animbench_telemetry_v2",
+  "blender_version": "4.5.18 LTS",
+  "scene": {
+    "frame_start": 1,
+    "frame_end": 40,
+    "frame_count": 40,
+    "fps": 30
+  },
+  "glb": {
+    "file": "animation.glb",
+    "size_bytes": 414340,
+    "export_sec": 0.2295,
+    "exported_objects": [
+      "FPS_Rig",
+      "mesh_wpn_frame",
+      "mesh_wpn_slide",
+      "mesh_wpn_mag",
+      "mesh_wpn_trigger",
+      "mesh_hand_R",
+      "mesh_hand_L",
+      "cam_fps"
+    ]
+  },
+  "summary": {
+    "frames_with_collisions": 2,
+    "max_colliding_polygons": 46,
+    "max_hand_weapon_overlap_pairs": 51,
+    "max_hand_weapon_depth_m": 0.00656,
+    "max_sweep_depth_m": 0.00366,
+    "max_right_hand_drift_m": 0.0,
+    "max_hand_step_m": 0.01012,
+    "worst_collision_frame": 3,
+    "frames_with_joint_violations": 0,
+    "frames_with_wrist_overbend": 0,
+    "max_slide_travel_m": 0.0,
+    "max_slide_off_axis_m": 0.0,
+    "max_mag_extract_m": 0.0,
+    "max_mag_off_axis_m": 0.0,
+    "max_trigger_pull_deg": 0.0,
+    "max_abs_recoil_pitch_deg": 30.8,
+    "max_pos_recoil_pitch_deg": 2.36,
+    "max_hands_depth_m": 0.00189,
+    "max_mag_depth_m": 0.0,
+    "idle_return_max_pos_err_m": 7e-05,
+    "idle_return_max_rot_err_deg": 0.04,
+    "idle_return_by_bone": {
+      "hand_ik.L": {
+        "pos_err_m": 0.0,
+        "rot_err_deg": 0.0
+      },
+      "hand_ik.R": {
+        "pos_err_m": 0.0,
+        "rot_err_deg": 0.0
+      },
+      "wpn_mag": {
+        "pos_err_m": 0.0,
+        "rot_err_deg": 0.0
+      },
+      "wpn_root": {
+        "pos_err_m": 0.0,
+        "rot_err_deg": 0.0
+      },
+      "wpn_slide": {
+        "pos_err_m": 0.0,
+        "rot_err_deg": 0.0
+      },
+      "wpn_trigger": {
+        "pos_err_m": 0.0,
+        "rot_err_deg": 0.0
+      }
+    }
+  },
+  "renders": {
+    "width": 640,
+    "height": 360,
+    "samples": 8,
+    "clip_step": 2,
+    "contact_sheet_frames": [
+      1,
+      3,
+      9,
+      11,
+      17,
+      40
+    ],
+    "clip_frames": [
+      1,
+      3,
+      5,
+      7,
+      9,
+      11,
+      13,
+      15,
+      17,
+      19,
+      21,
+      23,
+      25,
+      27,
+      29,
+      31,
+      33,
+      35,
+      37,
+      39,
+      40
+    ],
+    "total_render_sec": 74.8369,
+    "ignored_objects": [],
+    "raw_frames": {
+      "1": {
+        "fps_file": "frame_0001_xray_fps.png",
+        "side_file": "frame_0001_xray_side.png",
+        "render_sec": 3.5814,
+        "sbs_file": "frame_0001_xray_sbs.png"
+      },
+      "3": {
+        "fps_file": "frame_0003_xray_fps.png",
+        "side_file": "frame_0003_xray_side.png",
+        "render_sec": 3.6098,
+        "sbs_file": "frame_0003_xray_sbs.png"
+      },
+      "5": {
+        "fps_file": "frame_0005_xray_fps.png",
+        "side_file": "frame_0005_xray_side.png",
+        "render_sec": 3.5719,
+        "sbs_file": "frame_0005_xray_sbs.png"
+      },
+      "7": {
+        "fps_file": "frame_0007_xray_fps.png",
+        "side_file": "frame_0007_xray_side.png",
+        "render_sec": 3.4027,
+        "sbs_file": "frame_0007_xray_sbs.png"
+      },
+      "9": {
+        "fps_file": "frame_0009_xray_fps.png",
+        "side_file": "frame_0009_xray_side.png",
+        "render_sec": 3.5829,
+        "sbs_file": "frame_0009_xray_sbs.png"
+      },
+      "11": {
+        "fps_file": "frame_0011_xray_fps.png",
+        "side_file": "frame_0011_xray_side.png",
+        "render_sec": 3.5875,
+        "sbs_file": "frame_0011_xray_sbs.png"
+      },
+      "13": {
+        "fps_file": "frame_0013_xray_fps.png",
+        "side_file": "frame_0013_xray_side.png",
+        "render_sec": 3.5856,
+        "sbs_file": "frame_0013_xray_sbs.png"
+      },
+      "15": {
+        "fps_file": "frame_0015_xray_fps.png",
+        "side_file": "frame_0015_xray_side.png",
+        "render_sec": 3.5,
+        "sbs_file": "frame_0015_xray_sbs.png"
+      },
+      "17": {
+        "fps_file": "frame_0017_xray_fps.png",
+        "side_file": "frame_0017_xray_side.png",
+        "render_sec": 3.6349,
+        "sbs_file": "frame_0017_xray_sbs.png"
+      },
+      "19": {
+        "fps_file": "frame_0019_xray_fps.png",
+        "side_file": "frame_0019_xray_side.png",
+        "render_sec": 3.5784,
+        "sbs_file": "frame_0019_xray_sbs.png"
+      },
+      "21": {
+        "fps_file": "frame_0021_xray_fps.png",
+        "side_file": "frame_0021_xray_side.png",
+        "render_sec": 3.5875,
+        "sbs_file": "frame_0021_xray_sbs.png"
+      },
+      "23": {
+        "fps_file": "frame_0023_xray_fps.png",
+        "side_file": "frame_0023_xray_side.png",
+        "render_sec": 3.4937,
+        "sbs_file": "frame_0023_xray_sbs.png"
+      },
+      "25": {
+        "fps_file": "frame_0025_xray_fps.png",
+        "side_file": "frame_0025_xray_side.png",
+        "render_sec": 3.5907,
+        "sbs_file": "frame_0025_xray_sbs.png"
+      },
+      "27": {
+        "fps_file": "frame_0027_xray_fps.png",
+        "side_file": "frame_0027_xray_side.png",
+        "render_sec": 3.692,
+        "sbs_file": "frame_0027_xray_sbs.png"
+      },
+      "29": {
+        "fps_file": "frame_0029_xray_fps.png",
+        "side_file": "frame_0029_xray_side.png",
+        "render_sec": 3.6736,
+        "sbs_file": "frame_0029_xray_sbs.png"
+      },
+      "31": {
+        "fps_file": "frame_0031_xray_fps.png",
+        "side_file": "frame_0031_xray_side.png",
+        "render_sec": 3.4859,
+        "sbs_file": "frame_0031_xray_sbs.png"
+      },
+      "33": {
+        "fps_file": "frame_0033_xray_fps.png",
+        "side_file": "frame_0033_xray_side.png",
+        "render_sec": 3.5787,
+        "sbs_file": "frame_0033_xray_sbs.png"
+      },
+      "35": {
+        "fps_file": "frame_0035_xray_fps.png",
+        "side_file": "frame_0035_xray_side.png",
+        "render_sec": 3.399,
+        "sbs_file": "frame_0035_xray_sbs.png"
+      },
+      "37": {
+        "fps_file": "frame_0037_xray_fps.png",
+        "side_file": "frame_0037_xray_side.png",
+        "render_sec": 3.4825,
+        "sbs_file": "frame_0037_xray_sbs.png"
+      },
+      "39": {
+        "fps_file": "frame_0039_xray_fps.png",
+        "side_file": "frame_0039_xray_side.png",
+        "render_sec": 3.469,
+        "sbs_file": "frame_0039_xray_sbs.png"
+      },
+      "40": {
+        "fps_file": "frame_0040_xray_fps.png",
+        "side_file": "frame_0040_xray_side.png",
+        "render_sec": 3.4034,
+        "sbs_file": "frame_0040_xray_sbs.png"
+      }
+    },
+    "outputs": {
+      "contact_sheet": "xray_contact_sheet.png",
+      "clip": "xray_clip.mp4"
+    }
+  },
+  "frames": [
+    {
+      "frame": 1,
+      "collisions": {
+        "total_overlap_pairs": 0,
+        "hand_weapon_overlap_pairs": 0,
+        "total_colliding_polygons": 0,
+        "by_mesh_poly_count": {},
+        "nonzero_pairs": {},
+        "hand_weapon_depth_m": 0.0,
+        "hand_weapon_depth_pair": null,
+        "sweep_depth_m": 0.0,
+        "hands_depth_m": 0.0,
+        "mag_depth_m": 0.0
+      },
+      "anatomy": {
+        "finger_limit_violations": [],
+        "wrist_bend_deg": {
+          "L": 54.57,
+          "R": 57.5
+        },
+        "wrist_overbent": false,
+        "wrist_twist_deg": {
+          "L": 6.53,
+          "R": 8.05
+        }
+      },
+      "mechanics": {
+        "slide_travel_m": 0.0,
+        "slide_off_axis_m": 0.0,
+        "mag_axis_disp_m": 0.0,
+        "mag_off_axis_m": 0.0,
+        "mag_rot_deg": 0.0,
+        "trigger_pull_deg": 0.0,
+        "recoil_pitch_deg": -28.0,
+        "weapon_tilt_deg": 28.62,
+        "muzzle_rise_deg": -28.0,
+        "index_curl_deg": 70.9,
+        "wpn_root_z_delta_m": -0.055,
+        "child_of_influence": 0.0
+      },
+      "contacts": {
+        "index_trigger_gap_m": 0.00219,
+        "left_mag_grasp": {
+          "palm_gap_m": 0.11682,
+          "touching_fingers": 0,
+          "nearest_gap_m": 0.11682,
+          "wrap_deg": 0.0
+        },
+        "left_slide_grasp": {
+          "palm_gap_m": 0.13757,
+          "touching_fingers": 0,
+          "nearest_gap_m": 0.09133,
+          "wrap_deg": 0.0
+        },
+        "left_palm_mag_base_gap_m": 0.11682,
+        "left_hand_drift_m": 0.13641,
+        "left_hand_drift_deg": 38.83,
+        "left_hand_finger_off_deg": 59.7,
+        "right_hand_drift_m": 0.0,
+        "right_hand_drift_deg": 0.0,
+        "right_hand_finger_off_deg": 0.0,
+        "right_index_off_deg": 65.5,
+        "left_hand_rearward_m": -0.03201
+      },
+      "weapon": {
+        "off_idle_m": 0.06124,
+        "off_idle_deg": 28.62
+      },
+      "aim": {
+        "rear_sight_off_deg": 15.432,
+        "front_sight_off_deg": 10.827,
+        "cant_deg": 6.284,
+        "eye_distance_m": 0.4064,
+        "left_side_to_eye_deg": 71.27,
+        "right_side_to_eye_deg": 108.73
+      },
+      "motion": {
+        "mag_slip_in_left_hand_m": 0.0,
+        "mag_step_m": 0.0,
+        "left_hand_step_m": 0.0,
+        "right_hand_step_m": 0.0,
+        "left_hand_accel_m": 0.0,
+        "right_hand_accel_m": 0.0
+      }
+    },
+    {
+      "frame": 2,
+      "collisions": {
+        "total_overlap_pairs": 32,
+        "hand_weapon_overlap_pairs": 32,
+        "total_colliding_polygons": 0,
+        "by_mesh_poly_count": {},
+        "nonzero_pairs": {
+          "mesh_wpn_trigger__mesh_hand_R": 32
+        },
+        "hand_weapon_depth_m": 0.00275,
+        "hand_weapon_depth_pair": "trigger__R",
+        "sweep_depth_m": 0.00154,
+        "hands_depth_m": 0.0,
+        "mag_depth_m": 0.0
+      },
+      "anatomy": {
+        "finger_limit_violations": [],
+        "wrist_bend_deg": {
+          "L": 54.57,
+          "R": 57.5
+        },
+        "wrist_overbent": false,
+        "wrist_twist_deg": {
+          "L": 6.53,
+          "R": 8.05
+        }
+      },
+      "mechanics": {
+        "slide_travel_m": 0.0,
+        "slide_off_axis_m": 0.0,
+        "mag_axis_disp_m": 0.0,
+        "mag_off_axis_m": 0.0,
+        "mag_rot_deg": 0.0,
+        "trigger_pull_deg": 0.0,
+        "recoil_pitch_deg": -28.0,
+        "weapon_tilt_deg": 28.62,
+        "muzzle_rise_deg": -28.0,
+        "index_curl_deg": 61.79,
+        "wpn_root_z_delta_m": -0.055,
+        "child_of_influence": 0.0
+      },
+      "contacts": {
+        "index_trigger_gap_m": 0.0,
+        "left_mag_grasp": {
+          "palm_gap_m": 0.11682,
+          "touching_fingers": 0,
+          "nearest_gap_m": 0.11682,
+          "wrap_deg": 0.0
+        },
+        "left_slide_grasp": {
+          "palm_gap_m": 0.13757,
+          "touching_fingers": 0,
+          "nearest_gap_m": 0.09133,
+          "wrap_deg": 0.0
+        },
+        "left_palm_mag_base_gap_m": 0.11682,
+        "left_hand_drift_m": 0.13641,
+        "left_hand_drift_deg": 38.83,
+        "left_hand_finger_off_deg": 59.7,
+        "right_hand_drift_m": 0.0,
+        "right_hand_drift_deg": 0.0,
+        "right_hand_finger_off_deg": 0.0,
+        "right_index_off_deg": 56.9,
+        "left_hand_rearward_m": -0.03201
+      },
+      "weapon": {
+        "off_idle_m": 0.06124,
+        "off_idle_deg": 28.62
+      },
+      "aim": {
+        "rear_sight_off_deg": 15.432,
+        "front_sight_off_deg": 10.827,
+        "cant_deg": 6.284,
+        "eye_distance_m": 0.4064,
+        "left_side_to_eye_deg": 71.27,
+        "right_side_to_eye_deg": 108.73
+      },
+      "motion": {
+        "mag_slip_in_left_hand_m": 0.0,
+        "mag_step_m": 0.0,
+        "left_hand_step_m": 0.0,
+        "right_hand_step_m": 0.0,
+        "left_hand_accel_m": 0.0,
+        "right_hand_accel_m": 0.0
+      }
+    },
+    {
+      "frame": 3,
+      "collisions": {
+        "total_overlap_pairs": 51,
+        "hand_weapon_overlap_pairs": 51,
+        "total_colliding_polygons": 46,
+        "by_mesh_poly_count": {
+          "mesh_wpn_trigger": 11,
+          "mesh_hand_R": 35
+        },
+        "nonzero_pairs": {
+          "mesh_wpn_trigger__mesh_hand_R": 51
+        },
+        "hand_weapon_depth_m": 0.00656,
+        "hand_weapon_depth_pair": "trigger__R",
+        "sweep_depth_m": 0.0031,
+        "hands_depth_m": 0.0,
+        "mag_depth_m": 0.0
+      },
+      "anatomy": {
+        "finger_limit_violations": [],
+        "wrist_bend_deg": {
+          "L": 54.57,
+          "R": 57.5
+        },
+        "wrist_overbent": false,
+        "wrist_twist_deg": {
+          "L": 6.53,
+          "R": 8.05
+        }
+      },
+      "mechanics": {
+        "slide_travel_m": 0.0,
+        "slide_off_axis_m": 0.0,
+        "mag_axis_disp_m": 0.0,
+        "mag_off_axis_m": 0.0,
+        "mag_rot_deg": 0.0,
+        "trigger_pull_deg": 0.0,
+        "recoil_pitch_deg": -28.0,
+        "weapon_tilt_deg": 28.62,
+        "muzzle_rise_deg": -28.0,
+        "index_curl_deg": 41.45,
+        "wpn_root_z_delta_m": -0.055,
+        "child_of_influence": 0.0
+      },
+      "contacts": {
+        "index_trigger_gap_m": 0.0,
+        "left_mag_grasp": {
+          "palm_gap_m": 0.11682,
+          "touching_fingers": 0,
+          "nearest_gap_m": 0.11682,
+          "wrap_deg": 0.0
+        },
+        "left_slide_grasp": {
+          "palm_gap_m": 0.13757,
+          "touching_fingers": 0,
+          "nearest_gap_m": 0.09133,
+          "wrap_deg": 0.0
+        },
+        "left_palm_mag_base_gap_m": 0.11682,
+        "left_hand_drift_m": 0.13641,
+        "left_hand_drift_deg": 38.83,
+        "left_hand_finger_off_deg": 59.7,
+        "right_hand_drift_m": 0.0,
+        "right_hand_drift_deg": 0.0,
+        "right_hand_finger_off_deg": 0.0,
+        "right_index_off_deg": 37.2,
+        "left_hand_rearward_m": -0.03201
+      },
+      "weapon": {
+        "off_idle_m": 0.06124,
+        "off_idle_deg": 28.62
+      },
+      "aim": {
+        "rear_sight_off_deg": 15.432,
+        "front_sight_off_deg": 10.827,
+        "cant_deg": 6.284,
+        "eye_distance_m": 0.4064,
+        "left_side_to_eye_deg": 71.27,
+        "right_side_to_eye_deg": 108.73
+      },
+      "motion": {
+        "mag_slip_in_left_hand_m": 0.0,
+        "mag_step_m": 0.0,
+        "left_hand_step_m": 0.0,
+        "right_hand_step_m": 0.0,
+        "left_hand_accel_m": 0.0,
+        "right_hand_accel_m": 0.0
+      }
+    },
+    {
+      "frame": 4,
+      "collisions": {
+        "total_overlap_pairs": 34,
+        "hand_weapon_overlap_pairs": 34,
+        "total_colliding_polygons": 33,
+        "by_mesh_poly_count": {
+          "mesh_wpn_frame": 3,
+          "mesh_hand_R": 30
+        },
+        "nonzero_pairs": {
+          "mesh_wpn_frame__mesh_hand_R": 34
+        },
+        "hand_weapon_depth_m": 0.00305,
+        "hand_weapon_depth_pair": "receiver__R",
+        "sweep_depth_m": 0.00309,
+        "hands_depth_m": 0.0,
+        "mag_depth_m": 0.0
+      },
+      "anatomy": {
+        "finger_limit_violations": [],
+        "wrist_bend_deg": {
+          "L": 54.57,
+          "R": 57.5
+        },
+        "wrist_overbent": false,
+        "wrist_twist_deg": {
+          "L": 6.53,
+          "R": 8.05
+        }
+      },
+      "mechanics": {
+        "slide_travel_m": 0.0,
+        "slide_off_axis_m": 0.0,
+        "mag_axis_disp_m": 0.0,
+        "mag_off_axis_m": 0.0,
+        "mag_rot_deg": 0.0,
+        "trigger_pull_deg": 0.0,
+        "recoil_pitch_deg": -28.0,
+        "weapon_tilt_deg": 28.62,
+        "muzzle_rise_deg": -28.0,
+        "index_curl_deg": 20.27,
+        "wpn_root_z_delta_m": -0.055,
+        "child_of_influence": 0.0
+      },
+      "contacts": {
+        "index_trigger_gap_m": 0.00668,
+        "left_mag_grasp": {
+          "palm_gap_m": 0.11682,
+          "touching_fingers": 0,
+          "nearest_gap_m": 0.11682,
+          "wrap_deg": 0.0
+        },
+        "left_slide_grasp": {
+          "palm_gap_m": 0.13757,
+          "touching_fingers": 0,
+          "nearest_gap_m": 0.09133,
+          "wrap_deg": 0.0
+        },
+        "left_palm_mag_base_gap_m": 0.11682,
+        "left_hand_drift_m": 0.13641,
+        "left_hand_drift_deg": 38.83,
+        "left_hand_finger_off_deg": 59.7,
+        "right_hand_drift_m": 0.0,
+        "right_hand_drift_deg": 0.0,
+        "right_hand_finger_off_deg": 0.0,
+        "right_index_off_deg": 15.7,
+        "left_hand_rearward_m": -0.03201
+      },
+      "weapon": {
+        "off_idle_m": 0.06124,
+        "off_idle_deg": 28.62
+      },
+      "aim": {
+        "rear_sight_off_deg": 15.432,
+        "front_sight_off_deg": 10.827,
+        "cant_deg": 6.284,
+        "eye_distance_m": 0.4064,
+        "left_side_to_eye_deg": 71.27,
+        "right_side_to_eye_deg": 108.73
+      },
+      "motion": {
+        "mag_slip_in_left_hand_m": 0.0,
+        "mag_step_m": 0.0,
+        "left_hand_step_m": 0.0,
+        "right_hand_step_m": 0.0,
+        "left_hand_accel_m": 0.0,
+        "right_hand_accel_m": 0.0
+      }
+    },
+    {
+      "frame": 5,
+      "collisions": {
+        "total_overlap_pairs": 20,
+        "hand_weapon_overlap_pairs": 20,
+        "total_colliding_polygons": 0,
+        "by_mesh_poly_count": {},
+        "nonzero_pairs": {
+          "mesh_wpn_frame__mesh_hand_R": 20
+        },
+        "hand_weapon_depth_m": 0.00203,
+        "hand_weapon_depth_pair": "receiver__R",
+        "sweep_depth_m": 0.00366,
+        "hands_depth_m": 0.0,
+        "mag_depth_m": 0.0
+      },
+      "anatomy": {
+        "finger_limit_violations": [],
+        "wrist_bend_deg": {
+          "L": 54.57,
+          "R": 57.5
+        },
+        "wrist_overbent": false,
+        "wrist_twist_deg": {
+          "L": 6.53,
+          "R": 8.05
+        }
+      },
+      "mechanics": {
+        "slide_travel_m": 0.0,
+        "slide_off_axis_m": 0.0,
+        "mag_axis_disp_m": 0.0,
+        "mag_off_axis_m": 0.0,
+        "mag_rot_deg": 0.0,
+        "trigger_pull_deg": 0.0,
+        "recoil_pitch_deg": -28.0,
+        "weapon_tilt_deg": 28.62,
+        "muzzle_rise_deg": -28.0,
+        "index_curl_deg": 7.33,
+        "wpn_root_z_delta_m": -0.055,
+        "child_of_influence": 0.0
+      },
+      "contacts": {
+        "index_trigger_gap_m": 0.01687,
+        "left_mag_grasp": {
+          "palm_gap_m": 0.11682,
+          "touching_fingers": 0,
+          "nearest_gap_m": 0.11682,
+          "wrap_deg": 0.0
+        },
+        "left_slide_grasp": {
+          "palm_gap_m": 0.13757,
+          "touching_fingers": 0,
+          "nearest_gap_m": 0.09133,
+          "wrap_deg": 0.0
+        },
+        "left_palm_mag_base_gap_m": 0.11682,
+        "left_hand_drift_m": 0.13641,
+        "left_hand_drift_deg": 38.83,
+        "left_hand_finger_off_deg": 59.7,
+        "right_hand_drift_m": 0.0,
+        "right_hand_drift_deg": 0.0,
+        "right_hand_finger_off_deg": 0.0,
+        "right_index_off_deg": 4.1,
+        "left_hand_rearward_m": -0.03201
+      },
+      "weapon": {
+        "off_idle_m": 0.06124,
+        "off_idle_deg": 28.62
+      },
+      "aim": {
+        "rear_sight_off_deg": 15.432,
+        "front_sight_off_deg": 10.827,
+        "cant_deg": 6.284,
+        "eye_distance_m": 0.4064,
+        "left_side_to_eye_deg": 71.27,
+        "right_side_to_eye_deg": 108.73
+      },
+      "motion": {
+        "mag_slip_in_left_hand_m": 0.0,
+        "mag_step_m": 0.0,
+        "left_hand_step_m": 0.0,
+        "right_hand_step_m": 0.0,
+        "left_hand_accel_m": 0.0,
+        "right_hand_accel_m": 0.0
+      }
+    },
+    {
+      "frame": 6,
+      "collisions": {
+        "total_overlap_pairs": 9,
+        "hand_weapon_overlap_pairs": 9,
+        "total_colliding_polygons": 0,
+        "by_mesh_poly_count": {},
+        "nonzero_pairs": {
+          "mesh_wpn_frame__mesh_hand_R": 9
+        },
+        "hand_weapon_depth_m": 7e-05,
+        "hand_weapon_depth_pair": "receiver__R",
+        "sweep_depth_m": 0.00153,
+        "hands_depth_m": 0.0,
+        "mag_depth_m": 0.0
+      },
+      "anatomy": {
+        "finger_limit_violations": [],
+        "wrist_bend_deg": {
+          "L": 54.57,
+          "R": 57.5
+        },
+        "wrist_overbent": false,
+        "wrist_twist_deg": {
+          "L": 6.53,
+          "R": 8.05
+        }
+      },
+      "mechanics": {
+        "slide_travel_m": 0.0,
+        "slide_off_axis_m": 0.0,
+        "mag_axis_disp_m": 0.0,
+        "mag_off_axis_m": 0.0,
+        "mag_rot_deg": 0.0,
+        "trigger_pull_deg": 0.0,
+        "recoil_pitch_deg": -28.0,
+        "weapon_tilt_deg": 28.62,
+        "muzzle_rise_deg": -28.0,
+        "index_curl_deg": 7.46,
+        "wpn_root_z_delta_m": -0.055,
+        "child_of_influence": 0.0
+      },
+      "contacts": {
+        "index_trigger_gap_m": 0.02038,
+        "left_mag_grasp": {
+          "palm_gap_m": 0.11682,
+          "touching_fingers": 0,
+          "nearest_gap_m": 0.11682,
+          "wrap_deg": 0.0
+        },
+        "left_slide_grasp": {
+          "palm_gap_m": 0.13757,
+          "touching_fingers": 0,
+          "nearest_gap_m": 0.09133,
+          "wrap_deg": 0.0
+        },
+        "left_palm_mag_base_gap_m": 0.11682,
+        "left_hand_drift_m": 0.13641,
+        "left_hand_drift_deg": 38.83,
+        "left_hand_finger_off_deg": 59.7,
+        "right_hand_drift_m": 0.0,
+        "right_hand_drift_deg": 0.0,
+        "right_hand_finger_off_deg": 0.0,
+        "right_index_off_deg": 1.2,
+        "left_hand_rearward_m": -0.03201
+      },
+      "weapon": {
+        "off_idle_m": 0.06124,
+        "off_idle_deg": 28.62
+      },
+      "aim": {
+        "rear_sight_off_deg": 15.432,
+        "front_sight_off_deg": 10.827,
+        "cant_deg": 6.284,
+        "eye_distance_m": 0.4064,
+        "left_side_to_eye_deg": 71.27,
+        "right_side_to_eye_deg": 108.73
+      },
+      "motion": {
+        "mag_slip_in_left_hand_m": 0.0,
+        "mag_step_m": 0.0,
+        "left_hand_step_m": 0.0,
+        "right_hand_step_m": 0.0,
+        "left_hand_accel_m": 0.0,
+        "right_hand_accel_m": 0.0
+      }
+    },
+    {
+      "frame": 7,
+      "collisions": {
+        "total_overlap_pairs": 0,
+        "hand_weapon_overlap_pairs": 0,
+        "total_colliding_polygons": 0,
+        "by_mesh_poly_count": {},
+        "nonzero_pairs": {},
+        "hand_weapon_depth_m": 0.0,
+        "hand_weapon_depth_pair": null,
+        "sweep_depth_m": 0.0,
+        "hands_depth_m": 0.0,
+        "mag_depth_m": 0.0
+      },
+      "anatomy": {
+        "finger_limit_violations": [],
+        "wrist_bend_deg": {
+          "L": 54.57,
+          "R": 57.5
+        },
+        "wrist_overbent": false,
+        "wrist_twist_deg": {
+          "L": 6.53,
+          "R": 8.05
+        }
+      },
+      "mechanics": {
+        "slide_travel_m": 0.0,
+        "slide_off_axis_m": 0.0,
+        "mag_axis_disp_m": 0.0,
+        "mag_off_axis_m": 0.0,
+        "mag_rot_deg": 0.0,
+        "trigger_pull_deg": 0.0,
+        "recoil_pitch_deg": -28.0,
+        "weapon_tilt_deg": 28.62,
+        "muzzle_rise_deg": -28.0,
+        "index_curl_deg": 8.2,
+        "wpn_root_z_delta_m": -0.055,
+        "child_of_influence": 0.0
+      },
+      "contacts": {
+        "index_trigger_gap_m": 0.02157,
+        "left_mag_grasp": {
+          "palm_gap_m": 0.11682,
+          "touching_fingers": 0,
+          "nearest_gap_m": 0.11682,
+          "wrap_deg": 0.0
+        },
+        "left_slide_grasp": {
+          "palm_gap_m": 0.13757,
+          "touching_fingers": 0,
+          "nearest_gap_m": 0.09133,
+          "wrap_deg": 0.0
+        },
+        "left_palm_mag_base_gap_m": 0.11682,
+        "left_hand_drift_m": 0.13641,
+        "left_hand_drift_deg": 38.83,
+        "left_hand_finger_off_deg": 59.7,
+        "right_hand_drift_m": 0.0,
+        "right_hand_drift_deg": 0.0,
+        "right_hand_finger_off_deg": 0.0,
+        "right_index_off_deg": 0.0,
+        "left_hand_rearward_m": -0.03201
+      },
+      "weapon": {
+        "off_idle_m": 0.06124,
+        "off_idle_deg": 28.62
+      },
+      "aim": {
+        "rear_sight_off_deg": 15.432,
+        "front_sight_off_deg": 10.827,
+        "cant_deg": 6.284,
+        "eye_distance_m": 0.4064,
+        "left_side_to_eye_deg": 71.27,
+        "right_side_to_eye_deg": 108.73
+      },
+      "motion": {
+        "mag_slip_in_left_hand_m": 0.0,
+        "mag_step_m": 0.0,
+        "left_hand_step_m": 0.0,
+        "right_hand_step_m": 0.0,
+        "left_hand_accel_m": 0.0,
+        "right_hand_accel_m": 0.0
+      }
+    },
+    {
+      "frame": 8,
+      "collisions": {
+        "total_overlap_pairs": 0,
+        "hand_weapon_overlap_pairs": 0,
+        "total_colliding_polygons": 0,
+        "by_mesh_poly_count": {},
+        "nonzero_pairs": {},
+        "hand_weapon_depth_m": 0.0,
+        "hand_weapon_depth_pair": null,
+        "sweep_depth_m": 0.0,
+        "hands_depth_m": 0.0,
+        "mag_depth_m": 0.0
+      },
+      "anatomy": {
+        "finger_limit_violations": [],
+        "wrist_bend_deg": {
+          "L": 54.57,
+          "R": 57.5
+        },
+        "wrist_overbent": false,
+        "wrist_twist_deg": {
+          "L": 6.53,
+          "R": 8.05
+        }
+      },
+      "mechanics": {
+        "slide_travel_m": 0.0,
+        "slide_off_axis_m": 0.0,
+        "mag_axis_disp_m": 0.0,
+        "mag_off_axis_m": 0.0,
+        "mag_rot_deg": 0.0,
+        "trigger_pull_deg": 0.0,
+        "recoil_pitch_deg": -28.0,
+        "weapon_tilt_deg": 28.62,
+        "muzzle_rise_deg": -28.0,
+        "index_curl_deg": 8.2,
+        "wpn_root_z_delta_m": -0.055,
+        "child_of_influence": 0.0
+      },
+      "contacts": {
+        "index_trigger_gap_m": 0.02157,
+        "left_mag_grasp": {
+          "palm_gap_m": 0.11682,
+          "touching_fingers": 0,
+          "nearest_gap_m": 0.11682,
+          "wrap_deg": 0.0
+        },
+        "left_slide_grasp": {
+          "palm_gap_m": 0.13757,
+          "touching_fingers": 0,
+          "nearest_gap_m": 0.09133,
+          "wrap_deg": 0.0
+        },
+        "left_palm_mag_base_gap_m": 0.11682,
+        "left_hand_drift_m": 0.13641,
+        "left_hand_drift_deg": 38.83,
+        "left_hand_finger_off_deg": 59.7,
+        "right_hand_drift_m": 0.0,
+        "right_hand_drift_deg": 0.0,
+        "right_hand_finger_off_deg": 0.0,
+        "right_index_off_deg": 0.0,
+        "left_hand_rearward_m": -0.03201
+      },
+      "weapon": {
+        "off_idle_m": 0.06124,
+        "off_idle_deg": 28.62
+      },
+      "aim": {
+        "rear_sight_off_deg": 15.432,
+        "front_sight_off_deg": 10.827,
+        "cant_deg": 6.284,
+        "eye_distance_m": 0.4064,
+        "left_side_to_eye_deg": 71.27,
+        "right_side_to_eye_deg": 108.73
+      },
+      "motion": {
+        "mag_slip_in_left_hand_m": 0.0,
+        "mag_step_m": 0.0,
+        "left_hand_step_m": 0.0,
+        "right_hand_step_m": 0.0,
+        "left_hand_accel_m": 0.0,
+        "right_hand_accel_m": 0.0
+      }
+    },
+    {
+      "frame": 9,
+      "collisions": {
+        "total_overlap_pairs": 0,
+        "hand_weapon_overlap_pairs": 0,
+        "total_colliding_polygons": 0,
+        "by_mesh_poly_count": {},
+        "nonzero_pairs": {},
+        "hand_weapon_depth_m": 0.0,
+        "hand_weapon_depth_pair": null,
+        "sweep_depth_m": 0.0,
+        "hands_depth_m": 0.0,
+        "mag_depth_m": 0.0
+      },
+      "anatomy": {
+        "finger_limit_violations": [],
+        "wrist_bend_deg": {
+          "L": 54.57,
+          "R": 58.09
+        },
+        "wrist_overbent": false,
+        "wrist_twist_deg": {
+          "L": 6.53,
+          "R": 8.26
+        }
+      },
+      "mechanics": {
+        "slide_travel_m": 0.0,
+        "slide_off_axis_m": 0.0,
+        "mag_axis_disp_m": 0.0,
+        "mag_off_axis_m": 0.0,
+        "mag_rot_deg": 0.0,
+        "trigger_pull_deg": 0.0,
+        "recoil_pitch_deg": -28.73,
+        "weapon_tilt_deg": 29.37,
+        "muzzle_rise_deg": -28.73,
+        "index_curl_deg": 8.2,
+        "wpn_root_z_delta_m": -0.05643,
+        "child_of_influence": 0.0
+      },
+      "contacts": {
+        "index_trigger_gap_m": 0.02157,
+        "left_mag_grasp": {
+          "palm_gap_m": 0.1175,
+          "touching_fingers": 0,
+          "nearest_gap_m": 0.1175,
+          "wrap_deg": 0.0
+        },
+        "left_slide_grasp": {
+          "palm_gap_m": 0.13556,
+          "touching_fingers": 0,
+          "nearest_gap_m": 0.08894,
+          "wrap_deg": 0.0
+        },
+        "left_palm_mag_base_gap_m": 0.1175,
+        "left_hand_drift_m": 0.1366,
+        "left_hand_drift_deg": 39.09,
+        "left_hand_finger_off_deg": 59.7,
+        "right_hand_drift_m": 0.0,
+        "right_hand_drift_deg": 0.0,
+        "right_hand_finger_off_deg": 0.0,
+        "right_index_off_deg": 0.0,
+        "left_hand_rearward_m": -0.03338
+      },
+      "weapon": {
+        "off_idle_m": 0.06282,
+        "off_idle_deg": 29.37
+      },
+      "aim": {
+        "rear_sight_off_deg": 15.438,
+        "front_sight_off_deg": 10.959,
+        "cant_deg": 6.436,
+        "eye_distance_m": 0.4069,
+        "left_side_to_eye_deg": 71.11,
+        "right_side_to_eye_deg": 108.89
+      },
+      "motion": {
+        "mag_slip_in_left_hand_m": 0.00136,
+        "mag_step_m": 0.00136,
+        "left_hand_step_m": 0.0,
+        "right_hand_step_m": 0.00062,
+        "left_hand_accel_m": 0.0,
+        "right_hand_accel_m": 0.00062
+      }
+    },
+    {
+      "frame": 10,
+      "collisions": {
+        "total_overlap_pairs": 0,
+        "hand_weapon_overlap_pairs": 0,
+        "total_colliding_polygons": 0,
+        "by_mesh_poly_count": {},
+        "nonzero_pairs": {},
+        "hand_weapon_depth_m": 0.0,
+        "hand_weapon_depth_pair": null,
+        "sweep_depth_m": 0.0,
+        "hands_depth_m": 0.0,
+        "mag_depth_m": 0.0
+      },
+      "anatomy": {
+        "finger_limit_violations": [],
+        "wrist_bend_deg": {
+          "L": 54.57,
+          "R": 59.18
+        },
+        "wrist_overbent": false,
+        "wrist_twist_deg": {
+          "L": 6.53,
+          "R": 8.65
+        }
+      },
+      "mechanics": {
+        "slide_travel_m": 0.0,
+        "slide_off_axis_m": 0.0,
+        "mag_axis_disp_m": 0.0,
+        "mag_off_axis_m": 0.0,
+        "mag_rot_deg": 0.0,
+        "trigger_pull_deg": -0.0,
+        "recoil_pitch_deg": -30.07,
+        "weapon_tilt_deg": 30.74,
+        "muzzle_rise_deg": -30.07,
+        "index_curl_deg": 8.2,
+        "wpn_root_z_delta_m": -0.05907,
+        "child_of_influence": 0.0
+      },
+      "contacts": {
+        "index_trigger_gap_m": 0.02157,
+        "left_mag_grasp": {
+          "palm_gap_m": 0.11864,
+          "touching_fingers": 0,
+          "nearest_gap_m": 0.11832,
+          "wrap_deg": 0.0
+        },
+        "left_slide_grasp": {
+          "palm_gap_m": 0.1318,
+          "touching_fingers": 0,
+          "nearest_gap_m": 0.08447,
+          "wrap_deg": 0.0
+        },
+        "left_palm_mag_base_gap_m": 0.11864,
+        "left_hand_drift_m": 0.13695,
+        "left_hand_drift_deg": 39.6,
+        "left_hand_finger_off_deg": 59.7,
+        "right_hand_drift_m": 0.0,
+        "right_hand_drift_deg": 0.0,
+        "right_hand_finger_off_deg": 0.0,
+        "right_index_off_deg": 0.0,
+        "left_hand_rearward_m": -0.03582
+      },
+      "weapon": {
+        "off_idle_m": 0.06577,
+        "off_idle_deg": 30.74
+      },
+      "aim": {
+        "rear_sight_off_deg": 15.455,
+        "front_sight_off_deg": 11.229,
+        "cant_deg": 6.718,
+        "eye_distance_m": 0.4078,
+        "left_side_to_eye_deg": 70.81,
+        "right_side_to_eye_deg": 109.19
+      },
+      "motion": {
+        "mag_slip_in_left_hand_m": 0.00252,
+        "mag_step_m": 0.00252,
+        "left_hand_step_m": 0.0,
+        "right_hand_step_m": 0.00112,
+        "left_hand_accel_m": 0.0,
+        "right_hand_accel_m": 0.00051
+      }
+    },
+    {
+      "frame": 11,
+      "collisions": {
+        "total_overlap_pairs": 0,
+        "hand_weapon_overlap_pairs": 0,
+        "total_colliding_polygons": 0,
+        "by_mesh_poly_count": {},
+        "nonzero_pairs": {},
+        "hand_weapon_depth_m": 0.0,
+        "hand_weapon_depth_pair": null,
+        "sweep_depth_m": 0.0,
+        "hands_depth_m": 0.0,
+        "mag_depth_m": 0.0
+      },
+      "anatomy": {
+        "finger_limit_violations": [],
+        "wrist_bend_deg": {
+          "L": 54.57,
+          "R": 59.78
+        },
+        "wrist_overbent": false,
+        "wrist_twist_deg": {
+          "L": 6.53,
+          "R": 8.85
+        }
+      },
+      "mechanics": {
+        "slide_travel_m": 0.0,
+        "slide_off_axis_m": 0.0,
+        "mag_axis_disp_m": 0.0,
+        "mag_off_axis_m": 0.0,
+        "mag_rot_deg": 0.0,
+        "trigger_pull_deg": 0.0,
+        "recoil_pitch_deg": -30.8,
+        "weapon_tilt_deg": 31.49,
+        "muzzle_rise_deg": -30.8,
+        "index_curl_deg": 8.2,
+        "wpn_root_z_delta_m": -0.0605,
+        "child_of_influence": 0.0
+      },
+      "contacts": {
+        "index_trigger_gap_m": 0.02157,
+        "left_mag_grasp": {
+          "palm_gap_m": 0.11986,
+          "touching_fingers": 0,
+          "nearest_gap_m": 0.11786,
+          "wrap_deg": 0.0
+        },
+        "left_slide_grasp": {
+          "palm_gap_m": 0.12964,
+          "touching_fingers": 0,
+          "nearest_gap_m": 0.08109,
+          "wrap_deg": 0.0
+        },
+        "left_palm_mag_base_gap_m": 0.11986,
+        "left_hand_drift_m": 0.13715,
+        "left_hand_drift_deg": 39.9,
+        "left_hand_finger_off_deg": 60.2,
+        "right_hand_drift_m": 0.0,
+        "right_hand_drift_deg": 0.0,
+        "right_hand_finger_off_deg": 0.0,
+        "right_index_off_deg": 0.0,
+        "left_hand_rearward_m": -0.03707
+      },
+      "weapon": {
+        "off_idle_m": 0.06736,
+        "off_idle_deg": 31.49
+      },
+      "aim": {
+        "rear_sight_off_deg": 15.467,
+        "front_sight_off_deg": 11.386,
+        "cant_deg": 6.87,
+        "eye_distance_m": 0.4083,
+        "left_side_to_eye_deg": 70.65,
+        "right_side_to_eye_deg": 109.35
+      },
+      "motion": {
+        "mag_slip_in_left_hand_m": 0.00135,
+        "mag_step_m": 0.00135,
+        "left_hand_step_m": 0.0,
+        "right_hand_step_m": 0.00059,
+        "left_hand_accel_m": 0.0,
+        "right_hand_accel_m": 0.00053
+      }
+    },
+    {
+      "frame": 12,
+      "collisions": {
+        "total_overlap_pairs": 0,
+        "hand_weapon_overlap_pairs": 0,
+        "total_colliding_polygons": 0,
+        "by_mesh_poly_count": {},
+        "nonzero_pairs": {},
+        "hand_weapon_depth_m": 0.0,
+        "hand_weapon_depth_pair": null,
+        "sweep_depth_m": 0.0,
+        "hands_depth_m": 0.0,
+        "mag_depth_m": 0.0
+      },
+      "anatomy": {
+        "finger_limit_violations": [],
+        "wrist_bend_deg": {
+          "L": 54.57,
+          "R": 59.46
+        },
+        "wrist_overbent": false,
+        "wrist_twist_deg": {
+          "L": 6.53,
+          "R": 8.74
+        }
+      },
+      "mechanics": {
+        "slide_travel_m": 0.0,
+        "slide_off_axis_m": 0.0,
+        "mag_axis_disp_m": 0.0,
+        "mag_off_axis_m": 0.0,
+        "mag_rot_deg": 0.0,
+        "trigger_pull_deg": -0.0,
+        "recoil_pitch_deg": -30.4,
+        "weapon_tilt_deg": 31.08,
+        "muzzle_rise_deg": -30.4,
+        "index_curl_deg": 8.2,
+        "wpn_root_z_delta_m": -0.05973,
+        "child_of_influence": 0.0
+      },
+      "contacts": {
+        "index_trigger_gap_m": 0.02157,
+        "left_mag_grasp": {
+          "palm_gap_m": 0.11907,
+          "touching_fingers": 0,
+          "nearest_gap_m": 0.11679,
+          "wrap_deg": 0.0
+        },
+        "left_slide_grasp": {
+          "palm_gap_m": 0.13041,
+          "touching_fingers": 0,
+          "nearest_gap_m": 0.07988,
+          "wrap_deg": 0.0
+        },
+        "left_palm_mag_base_gap_m": 0.11907,
+        "left_hand_drift_m": 0.13704,
+        "left_hand_drift_deg": 39.74,
+        "left_hand_finger_off_deg": 61.8,
+        "right_hand_drift_m": 0.0,
+        "right_hand_drift_deg": 0.0,
+        "right_hand_finger_off_deg": 0.0,
+        "right_index_off_deg": 0.0,
+        "left_hand_rearward_m": -0.0364
+      },
+      "weapon": {
+        "off_idle_m": 0.0665,
+        "off_idle_deg": 31.08
+      },
+      "aim": {
+        "rear_sight_off_deg": 15.46,
+        "front_sight_off_deg": 11.3,
+        "cant_deg": 6.788,
+        "eye_distance_m": 0.408,
+        "left_side_to_eye_deg": 70.74,
+        "right_side_to_eye_deg": 109.26
+      },
+      "motion": {
+        "mag_slip_in_left_hand_m": 0.00073,
+        "mag_step_m": 0.00073,
+        "left_hand_step_m": 0.0,
+        "right_hand_step_m": 0.00032,
+        "left_hand_accel_m": 0.0,
+        "right_hand_accel_m": 0.00091
+      }
+    },
+    {
+      "frame": 13,
+      "collisions": {
+        "total_overlap_pairs": 0,
+        "hand_weapon_overlap_pairs": 0,
+        "total_colliding_polygons": 0,
+        "by_mesh_poly_count": {},
+        "nonzero_pairs": {},
+        "hand_weapon_depth_m": 0.0,
+        "hand_weapon_depth_pair": null,
+        "sweep_depth_m": 0.0,
+        "hands_depth_m": 0.0,
+        "mag_depth_m": 0.0
+      },
+      "anatomy": {
+        "finger_limit_violations": [],
+        "wrist_bend_deg": {
+          "L": 54.57,
+          "R": 58.56
+        },
+        "wrist_overbent": false,
+        "wrist_twist_deg": {
+          "L": 6.53,
+          "R": 8.43
+        }
+      },
+      "mechanics": {
+        "slide_travel_m": 0.0,
+        "slide_off_axis_m": 0.0,
+        "mag_axis_disp_m": 0.0,
+        "mag_off_axis_m": 0.0,
+        "mag_rot_deg": 0.0,
+        "trigger_pull_deg": 0.0,
+        "recoil_pitch_deg": -29.3,
+        "weapon_tilt_deg": 29.96,
+        "muzzle_rise_deg": -29.3,
+        "index_curl_deg": 8.2,
+        "wpn_root_z_delta_m": -0.05756,
+        "child_of_influence": 0.0
+      },
+      "contacts": {
+        "index_trigger_gap_m": 0.02157,
+        "left_mag_grasp": {
+          "palm_gap_m": 0.11834,
+          "touching_fingers": 0,
+          "nearest_gap_m": 0.11527,
+          "wrap_deg": 0.0
+        },
+        "left_slide_grasp": {
+          "palm_gap_m": 0.13304,
+          "touching_fingers": 0,
+          "nearest_gap_m": 0.08004,
+          "wrap_deg": 0.0
+        },
+        "left_palm_mag_base_gap_m": 0.11834,
+        "left_hand_drift_m": 0.13675,
+        "left_hand_drift_deg": 39.3,
+        "left_hand_finger_off_deg": 64.0,
+        "right_hand_drift_m": 0.0,
+        "right_hand_drift_deg": 0.0,
+        "right_hand_finger_off_deg": 0.0,
+        "right_index_off_deg": 0.0,
+        "left_hand_rearward_m": -0.03445
+      },
+      "weapon": {
+        "off_idle_m": 0.06409,
+        "off_idle_deg": 29.96
+      },
+      "aim": {
+        "rear_sight_off_deg": 15.444,
+        "front_sight_off_deg": 11.071,
+        "cant_deg": 6.557,
+        "eye_distance_m": 0.4073,
+        "left_side_to_eye_deg": 70.98,
+        "right_side_to_eye_deg": 109.02
+      },
+      "motion": {
+        "mag_slip_in_left_hand_m": 0.00206,
+        "mag_step_m": 0.00206,
+        "left_hand_step_m": 0.0,
+        "right_hand_step_m": 0.00091,
+        "left_hand_accel_m": 0.0,
+        "right_hand_accel_m": 0.00059
+      }
+    },
+    {
+      "frame": 14,
+      "collisions": {
+        "total_overlap_pairs": 0,
+        "hand_weapon_overlap_pairs": 0,
+        "total_colliding_polygons": 0,
+        "by_mesh_poly_count": {},
+        "nonzero_pairs": {},
+        "hand_weapon_depth_m": 0.0,
+        "hand_weapon_depth_pair": null,
+        "sweep_depth_m": 0.0,
+        "hands_depth_m": 0.0,
+        "mag_depth_m": 0.0
+      },
+      "anatomy": {
+        "finger_limit_violations": [],
+        "wrist_bend_deg": {
+          "L": 54.52,
+          "R": 57.18
+        },
+        "wrist_overbent": false,
+        "wrist_twist_deg": {
+          "L": 6.42,
+          "R": 7.94
+        }
+      },
+      "mechanics": {
+        "slide_travel_m": 0.0,
+        "slide_off_axis_m": 0.0,
+        "mag_axis_disp_m": 0.0,
+        "mag_off_axis_m": 0.0,
+        "mag_rot_deg": 0.0,
+        "trigger_pull_deg": 0.0,
+        "recoil_pitch_deg": -27.6,
+        "weapon_tilt_deg": 28.21,
+        "muzzle_rise_deg": -27.6,
+        "index_curl_deg": 8.2,
+        "wpn_root_z_delta_m": -0.05421,
+        "child_of_influence": 0.0
+      },
+      "contacts": {
+        "index_trigger_gap_m": 0.02157,
+        "left_mag_grasp": {
+          "palm_gap_m": 0.11625,
+          "touching_fingers": 0,
+          "nearest_gap_m": 0.11245,
+          "wrap_deg": 0.0
+        },
+        "left_slide_grasp": {
+          "palm_gap_m": 0.13666,
+          "touching_fingers": 0,
+          "nearest_gap_m": 0.08066,
+          "wrap_deg": 0.0
+        },
+        "left_palm_mag_base_gap_m": 0.11625,
+        "left_hand_drift_m": 0.13563,
+        "left_hand_drift_deg": 38.31,
+        "left_hand_finger_off_deg": 66.5,
+        "right_hand_drift_m": 0.0,
+        "right_hand_drift_deg": 0.0,
+        "right_hand_finger_off_deg": 0.0,
+        "right_index_off_deg": 0.0,
+        "left_hand_rearward_m": -0.03057
+      },
+      "weapon": {
+        "off_idle_m": 0.06036,
+        "off_idle_deg": 28.21
+      },
+      "aim": {
+        "rear_sight_off_deg": 15.429,
+        "front_sight_off_deg": 10.758,
+        "cant_deg": 6.199,
+        "eye_distance_m": 0.4061,
+        "left_side_to_eye_deg": 71.36,
+        "right_side_to_eye_deg": 108.64
+      },
+      "motion": {
+        "mag_slip_in_left_hand_m": 0.00234,
+        "mag_step_m": 0.00319,
+        "left_hand_step_m": 0.00086,
+        "right_hand_step_m": 0.00144,
+        "left_hand_accel_m": 0.00086,
+        "right_hand_accel_m": 0.00054
+      }
+    },
+    {
+      "frame": 15,
+      "collisions": {
+        "total_overlap_pairs": 0,
+        "hand_weapon_overlap_pairs": 0,
+        "total_colliding_polygons": 0,
+        "by_mesh_poly_count": {},
+        "nonzero_pairs": {},
+        "hand_weapon_depth_m": 0.0,
+        "hand_weapon_depth_pair": null,
+        "sweep_depth_m": 0.0,
+        "hands_depth_m": 0.0,
+        "mag_depth_m": 0.0
+      },
+      "anatomy": {
+        "finger_limit_violations": [],
+        "wrist_bend_deg": {
+          "L": 54.39,
+          "R": 55.41
+        },
+        "wrist_overbent": false,
+        "wrist_twist_deg": {
+          "L": 6.09,
+          "R": 7.31
+        }
+      },
+      "mechanics": {
+        "slide_travel_m": 0.0,
+        "slide_off_axis_m": 0.0,
+        "mag_axis_disp_m": 0.0,
+        "mag_off_axis_m": 0.0,
+        "mag_rot_deg": 0.0,
+        "trigger_pull_deg": -0.0,
+        "recoil_pitch_deg": -25.4,
+        "weapon_tilt_deg": 25.96,
+        "muzzle_rise_deg": -25.4,
+        "index_curl_deg": 8.2,
+        "wpn_root_z_delta_m": -0.04989,
+        "child_of_influence": 0.0
+      },
+      "contacts": {
+        "index_trigger_gap_m": 0.02157,
+        "left_mag_grasp": {
+          "palm_gap_m": 0.11208,
+          "touching_fingers": 0,
+          "nearest_gap_m": 0.10769,
+          "wrap_deg": 0.0
+        },
+        "left_slide_grasp": {
+          "palm_gap_m": 0.14034,
+          "touching_fingers": 0,
+          "nearest_gap_m": 0.08078,
+          "wrap_deg": 0.0
+        },
+        "left_palm_mag_base_gap_m": 0.11208,
+        "left_hand_drift_m": 0.13314,
+        "left_hand_drift_deg": 36.48,
+        "left_hand_finger_off_deg": 69.0,
+        "right_hand_drift_m": 0.0,
+        "right_hand_drift_deg": 0.0,
+        "right_hand_finger_off_deg": 0.0,
+        "right_index_off_deg": 0.0,
+        "left_hand_rearward_m": -0.02427
+      },
+      "weapon": {
+        "off_idle_m": 0.05555,
+        "off_idle_deg": 25.96
+      },
+      "aim": {
+        "rear_sight_off_deg": 15.425,
+        "front_sight_off_deg": 10.435,
+        "cant_deg": 5.736,
+        "eye_distance_m": 0.4047,
+        "left_side_to_eye_deg": 71.84,
+        "right_side_to_eye_deg": 108.16
+      },
+      "motion": {
+        "mag_slip_in_left_hand_m": 0.00449,
+        "mag_step_m": 0.00413,
+        "left_hand_step_m": 0.00248,
+        "right_hand_step_m": 0.00194,
+        "left_hand_accel_m": 0.00161,
+        "right_hand_accel_m": 0.00051
+      }
+    },
+    {
+      "frame": 16,
+      "collisions": {
+        "total_overlap_pairs": 0,
+        "hand_weapon_overlap_pairs": 0,
+        "total_colliding_polygons": 0,
+        "by_mesh_poly_count": {},
+        "nonzero_pairs": {},
+        "hand_weapon_depth_m": 0.0,
+        "hand_weapon_depth_pair": null,
+        "sweep_depth_m": 0.0,
+        "hands_depth_m": 0.0,
+        "mag_depth_m": 0.0
+      },
+      "anatomy": {
+        "finger_limit_violations": [],
+        "wrist_bend_deg": {
+          "L": 54.17,
+          "R": 53.37
+        },
+        "wrist_overbent": false,
+        "wrist_twist_deg": {
+          "L": 5.57,
+          "R": 6.58
+        }
+      },
+      "mechanics": {
+        "slide_travel_m": 0.0,
+        "slide_off_axis_m": 0.0,
+        "mag_axis_disp_m": 0.0,
+        "mag_off_axis_m": 0.0,
+        "mag_rot_deg": 0.0,
+        "trigger_pull_deg": 0.0,
+        "recoil_pitch_deg": -22.82,
+        "weapon_tilt_deg": 23.32,
+        "muzzle_rise_deg": -22.82,
+        "index_curl_deg": 8.2,
+        "wpn_root_z_delta_m": -0.04481,
+        "child_of_influence": 0.0
+      },
+      "contacts": {
+        "index_trigger_gap_m": 0.02157,
+        "left_mag_grasp": {
+          "palm_gap_m": 0.10592,
+          "touching_fingers": 0,
+          "nearest_gap_m": 0.10137,
+          "wrap_deg": 0.0
+        },
+        "left_slide_grasp": {
+          "palm_gap_m": 0.14373,
+          "touching_fingers": 0,
+          "nearest_gap_m": 0.08049,
+          "wrap_deg": 0.0
+        },
+        "left_palm_mag_base_gap_m": 0.10592,
+        "left_hand_drift_m": 0.12946,
+        "left_hand_drift_deg": 33.94,
+        "left_hand_finger_off_deg": 71.2,
+        "right_hand_drift_m": 0.0,
+        "right_hand_drift_deg": 0.0,
+        "right_hand_finger_off_deg": 0.0,
+        "right_index_off_deg": 0.0,
+        "left_hand_rearward_m": -0.01582
+      },
+      "weapon": {
+        "off_idle_m": 0.0499,
+        "off_idle_deg": 23.32
+      },
+      "aim": {
+        "rear_sight_off_deg": 15.44,
+        "front_sight_off_deg": 10.177,
+        "cant_deg": 5.189,
+        "eye_distance_m": 0.4031,
+        "left_side_to_eye_deg": 72.41,
+        "right_side_to_eye_deg": 107.59
+      },
+      "motion": {
+        "mag_slip_in_left_hand_m": 0.00733,
+        "mag_step_m": 0.00488,
+        "left_hand_step_m": 0.00392,
+        "right_hand_step_m": 0.0024,
+        "left_hand_accel_m": 0.00145,
+        "right_hand_accel_m": 0.00048
+      }
+    },
+    {
+      "frame": 17,
+      "collisions": {
+        "total_overlap_pairs": 0,
+        "hand_weapon_overlap_pairs": 0,
+        "total_colliding_polygons": 0,
+        "by_mesh_poly_count": {},
+        "nonzero_pairs": {},
+        "hand_weapon_depth_m": 0.0,
+        "hand_weapon_depth_pair": null,
+        "sweep_depth_m": 0.0,
+        "hands_depth_m": 0.0,
+        "mag_depth_m": 0.0
+      },
+      "anatomy": {
+        "finger_limit_violations": [],
+        "wrist_bend_deg": {
+          "L": 53.88,
+          "R": 51.16
+        },
+        "wrist_overbent": false,
+        "wrist_twist_deg": {
+          "L": 4.89,
+          "R": 5.76
+        }
+      },
+      "mechanics": {
+        "slide_travel_m": 0.0,
+        "slide_off_axis_m": 0.0,
+        "mag_axis_disp_m": 0.0,
+        "mag_off_axis_m": 0.0,
+        "mag_rot_deg": 0.0,
+        "trigger_pull_deg": 0.0,
+        "recoil_pitch_deg": -19.96,
+        "weapon_tilt_deg": 20.4,
+        "muzzle_rise_deg": -19.96,
+        "index_curl_deg": 8.2,
+        "wpn_root_z_delta_m": -0.0392,
+        "child_of_influence": 0.0
+      },
+      "contacts": {
+        "index_trigger_gap_m": 0.02157,
+        "left_mag_grasp": {
+          "palm_gap_m": 0.10285,
+          "touching_fingers": 0,
+          "nearest_gap_m": 0.09379,
+          "wrap_deg": 0.0
+        },
+        "left_slide_grasp": {
+          "palm_gap_m": 0.1465,
+          "touching_fingers": 0,
+          "nearest_gap_m": 0.07995,
+          "wrap_deg": 0.0
+        },
+        "left_palm_mag_base_gap_m": 0.10285,
+        "left_hand_drift_m": 0.12481,
+        "left_hand_drift_deg": 30.82,
+        "left_hand_finger_off_deg": 72.8,
+        "right_hand_drift_m": 0.0,
+        "right_hand_drift_deg": 0.0,
+        "right_hand_finger_off_deg": 0.0,
+        "right_index_off_deg": 0.0,
+        "left_hand_rearward_m": -0.00562
+      },
+      "weapon": {
+        "off_idle_m": 0.04365,
+        "off_idle_deg": 20.4
+      },
+      "aim": {
+        "rear_sight_off_deg": 15.481,
+        "front_sight_off_deg": 10.056,
+        "cant_deg": 4.581,
+        "eye_distance_m": 0.4014,
+        "left_side_to_eye_deg": 73.05,
+        "right_side_to_eye_deg": 106.95
+      },
+      "motion": {
+        "mag_slip_in_left_hand_m": 0.00993,
+        "mag_step_m": 0.00543,
+        "left_hand_step_m": 0.00519,
+        "right_hand_step_m": 0.00282,
+        "left_hand_accel_m": 0.00127,
+        "right_hand_accel_m": 0.00046
+      }
+    },
+    {
+      "frame": 18,
+      "collisions": {
+        "total_overlap_pairs": 0,
+        "hand_weapon_overlap_pairs": 0,
+        "total_colliding_polygons": 0,
+        "by_mesh_poly_count": {},
+        "nonzero_pairs": {},
+        "hand_weapon_depth_m": 0.0,
+        "hand_weapon_depth_pair": null,
+        "sweep_depth_m": 0.0,
+        "hands_depth_m": 0.0,
+        "mag_depth_m": 0.0
+      },
+      "anatomy": {
+        "finger_limit_violations": [],
+        "wrist_bend_deg": {
+          "L": 53.53,
+          "R": 48.88
+        },
+        "wrist_overbent": false,
+        "wrist_twist_deg": {
+          "L": 4.09,
+          "R": 4.9
+        }
+      },
+      "mechanics": {
+        "slide_travel_m": 0.0,
+        "slide_off_axis_m": 0.0,
+        "mag_axis_disp_m": 0.0,
+        "mag_off_axis_m": 0.0,
+        "mag_rot_deg": 0.0,
+        "trigger_pull_deg": 0.0,
+        "recoil_pitch_deg": -16.94,
+        "weapon_tilt_deg": 17.31,
+        "muzzle_rise_deg": -16.94,
+        "index_curl_deg": 8.2,
+        "wpn_root_z_delta_m": -0.03327,
+        "child_of_influence": 0.0
+      },
+      "contacts": {
+        "index_trigger_gap_m": 0.02157,
+        "left_mag_grasp": {
+          "palm_gap_m": 0.10055,
+          "touching_fingers": 0,
+          "nearest_gap_m": 0.08556,
+          "wrap_deg": 0.0
+        },
+        "left_slide_grasp": {
+          "palm_gap_m": 0.14841,
+          "touching_fingers": 0,
+          "nearest_gap_m": 0.07937,
+          "wrap_deg": 0.0
+        },
+        "left_palm_mag_base_gap_m": 0.10055,
+        "left_hand_drift_m": 0.11937,
+        "left_hand_drift_deg": 27.29,
+        "left_hand_finger_off_deg": 72.6,
+        "right_hand_drift_m": 0.0,
+        "right_hand_drift_deg": 0.0,
+        "right_hand_finger_off_deg": 0.0,
+        "right_index_off_deg": 0.0,
+        "left_hand_rearward_m": 0.00585
+      },
+      "weapon": {
+        "off_idle_m": 0.03704,
+        "off_idle_deg": 17.31
+      },
+      "aim": {
+        "rear_sight_off_deg": 15.549,
+        "front_sight_off_deg": 10.117,
+        "cant_deg": 3.935,
+        "eye_distance_m": 0.3998,
+        "left_side_to_eye_deg": 73.72,
+        "right_side_to_eye_deg": 106.28
+      },
+      "motion": {
+        "mag_slip_in_left_hand_m": 0.0121,
+        "mag_step_m": 0.00578,
+        "left_hand_step_m": 0.00627,
+        "right_hand_step_m": 0.0032,
+        "left_hand_accel_m": 0.00109,
+        "right_hand_accel_m": 0.00042
+      }
+    },
+    {
+      "frame": 19,
+      "collisions": {
+        "total_overlap_pairs": 0,
+        "hand_weapon_overlap_pairs": 0,
+        "total_colliding_polygons": 0,
+        "by_mesh_poly_count": {},
+        "nonzero_pairs": {},
+        "hand_weapon_depth_m": 0.0,
+        "hand_weapon_depth_pair": null,
+        "sweep_depth_m": 0.0,
+        "hands_depth_m": 0.0,
+        "mag_depth_m": 0.0
+      },
+      "anatomy": {
+        "finger_limit_violations": [],
+        "wrist_bend_deg": {
+          "L": 53.14,
+          "R": 46.64
+        },
+        "wrist_overbent": false,
+        "wrist_twist_deg": {
+          "L": 3.2,
+          "R": 4.01
+        }
+      },
+      "mechanics": {
+        "slide_travel_m": 0.0,
+        "slide_off_axis_m": 0.0,
+        "mag_axis_disp_m": 0.0,
+        "mag_off_axis_m": 0.0,
+        "mag_rot_deg": 0.0,
+        "trigger_pull_deg": 0.0,
+        "recoil_pitch_deg": -13.86,
+        "weapon_tilt_deg": 14.17,
+        "muzzle_rise_deg": -13.86,
+        "index_curl_deg": 8.2,
+        "wpn_root_z_delta_m": -0.02723,
+        "child_of_influence": 0.0
+      },
+      "contacts": {
+        "index_trigger_gap_m": 0.02157,
+        "left_mag_grasp": {
+          "palm_gap_m": 0.09512,
+          "touching_fingers": 0,
+          "nearest_gap_m": 0.07796,
+          "wrap_deg": 0.0
+        },
+        "left_slide_grasp": {
+          "palm_gap_m": 0.14952,
+          "touching_fingers": 0,
+          "nearest_gap_m": 0.08012,
+          "wrap_deg": 0.0
+        },
+        "left_palm_mag_base_gap_m": 0.09512,
+        "left_hand_drift_m": 0.11333,
+        "left_hand_drift_deg": 23.57,
+        "left_hand_finger_off_deg": 66.8,
+        "right_hand_drift_m": 0.0,
+        "right_hand_drift_deg": 0.0,
+        "right_hand_finger_off_deg": 0.0,
+        "right_index_off_deg": 0.0,
+        "left_hand_rearward_m": 0.01796
+      },
+      "weapon": {
+        "off_idle_m": 0.03032,
+        "off_idle_deg": 14.17
+      },
+      "aim": {
+        "rear_sight_off_deg": 15.64,
+        "front_sight_off_deg": 10.371,
+        "cant_deg": 3.275,
+        "eye_distance_m": 0.3982,
+        "left_side_to_eye_deg": 74.41,
+        "right_side_to_eye_deg": 105.59
+      },
+      "motion": {
+        "mag_slip_in_left_hand_m": 0.01366,
+        "mag_step_m": 0.00593,
+        "left_hand_step_m": 0.00715,
+        "right_hand_step_m": 0.00349,
+        "left_hand_accel_m": 0.00092,
+        "right_hand_accel_m": 0.00036
+      }
+    },
+    {
+      "frame": 20,
+      "collisions": {
+        "total_overlap_pairs": 0,
+        "hand_weapon_overlap_pairs": 0,
+        "total_colliding_polygons": 0,
+        "by_mesh_poly_count": {},
+        "nonzero_pairs": {},
+        "hand_weapon_depth_m": 0.0,
+        "hand_weapon_depth_pair": null,
+        "sweep_depth_m": 0.0,
+        "hands_depth_m": 0.0,
+        "mag_depth_m": 0.0
+      },
+      "anatomy": {
+        "finger_limit_violations": [],
+        "wrist_bend_deg": {
+          "L": 52.71,
+          "R": 44.53
+        },
+        "wrist_overbent": false,
+        "wrist_twist_deg": {
+          "L": 2.3,
+          "R": 3.15
+        }
+      },
+      "mechanics": {
+        "slide_travel_m": 0.0,
+        "slide_off_axis_m": 0.0,
+        "mag_axis_disp_m": 0.0,
+        "mag_off_axis_m": 0.0,
+        "mag_rot_deg": 0.0,
+        "trigger_pull_deg": 0.0,
+        "recoil_pitch_deg": -10.84,
+        "weapon_tilt_deg": 11.08,
+        "muzzle_rise_deg": -10.84,
+        "index_curl_deg": 8.2,
+        "wpn_root_z_delta_m": -0.0213,
+        "child_of_influence": 0.0
+      },
+      "contacts": {
+        "index_trigger_gap_m": 0.02157,
+        "left_mag_grasp": {
+          "palm_gap_m": 0.08958,
+          "touching_fingers": 0,
+          "nearest_gap_m": 0.07139,
+          "wrap_deg": 0.0
+        },
+        "left_slide_grasp": {
+          "palm_gap_m": 0.14939,
+          "touching_fingers": 0,
+          "nearest_gap_m": 0.08077,
+          "wrap_deg": 0.0
+        },
+        "left_palm_mag_base_gap_m": 0.08958,
+        "left_hand_drift_m": 0.10683,
+        "left_hand_drift_deg": 19.91,
+        "left_hand_finger_off_deg": 60.2,
+        "right_hand_drift_m": 0.0,
+        "right_hand_drift_deg": 0.0,
+        "right_hand_finger_off_deg": 0.0,
+        "right_index_off_deg": 0.0,
+        "left_hand_rearward_m": 0.03005
+      },
+      "weapon": {
+        "off_idle_m": 0.02371,
+        "off_idle_deg": 11.08
+      },
+      "aim": {
+        "rear_sight_off_deg": 15.748,
+        "front_sight_off_deg": 10.791,
+        "cant_deg": 2.624,
+        "eye_distance_m": 0.3967,
+        "left_side_to_eye_deg": 75.09,
+        "right_side_to_eye_deg": 104.91
+      },
+      "motion": {
+        "mag_slip_in_left_hand_m": 0.01452,
+        "mag_step_m": 0.00587,
+        "left_hand_step_m": 0.00784,
+        "right_hand_step_m": 0.00367,
+        "left_hand_accel_m": 0.00081,
+        "right_hand_accel_m": 0.00026
+      }
+    },
+    {
+      "frame": 21,
+      "collisions": {
+        "total_overlap_pairs": 0,
+        "hand_weapon_overlap_pairs": 0,
+        "total_colliding_polygons": 0,
+        "by_mesh_poly_count": {},
+        "nonzero_pairs": {},
+        "hand_weapon_depth_m": 0.0,
+        "hand_weapon_depth_pair": null,
+        "sweep_depth_m": 0.0,
+        "hands_depth_m": 0.0,
+        "mag_depth_m": 0.0
+      },
+      "anatomy": {
+        "finger_limit_violations": [],
+        "wrist_bend_deg": {
+          "L": 52.25,
+          "R": 42.64
+        },
+        "wrist_overbent": false,
+        "wrist_twist_deg": {
+          "L": 1.43,
+          "R": 2.32
+        }
+      },
+      "mechanics": {
+        "slide_travel_m": 0.0,
+        "slide_off_axis_m": 0.0,
+        "mag_axis_disp_m": 0.0,
+        "mag_off_axis_m": 0.0,
+        "mag_rot_deg": 0.0,
+        "trigger_pull_deg": 0.0,
+        "recoil_pitch_deg": -7.98,
+        "weapon_tilt_deg": 8.16,
+        "muzzle_rise_deg": -7.98,
+        "index_curl_deg": 8.2,
+        "wpn_root_z_delta_m": -0.01569,
+        "child_of_influence": 0.0
+      },
+      "contacts": {
+        "index_trigger_gap_m": 0.02157,
+        "left_mag_grasp": {
+          "palm_gap_m": 0.08571,
+          "touching_fingers": 0,
+          "nearest_gap_m": 0.06576,
+          "wrap_deg": 0.0
+        },
+        "left_slide_grasp": {
+          "palm_gap_m": 0.14767,
+          "touching_fingers": 0,
+          "nearest_gap_m": 0.08026,
+          "wrap_deg": 0.0
+        },
+        "left_palm_mag_base_gap_m": 0.08571,
+        "left_hand_drift_m": 0.09993,
+        "left_hand_drift_deg": 16.62,
+        "left_hand_finger_off_deg": 53.3,
+        "right_hand_drift_m": 0.0,
+        "right_hand_drift_deg": 0.0,
+        "right_hand_finger_off_deg": 0.0,
+        "right_index_off_deg": 0.0,
+        "left_hand_rearward_m": 0.04138
+      },
+      "weapon": {
+        "off_idle_m": 0.01746,
+        "off_idle_deg": 8.16
+      },
+      "aim": {
+        "rear_sight_off_deg": 15.864,
+        "front_sight_off_deg": 11.322,
+        "cant_deg": 2.007,
+        "eye_distance_m": 0.3955,
+        "left_side_to_eye_deg": 75.73,
+        "right_side_to_eye_deg": 104.27
+      },
+      "motion": {
+        "mag_slip_in_left_hand_m": 0.01467,
+        "mag_step_m": 0.0056,
+        "left_hand_step_m": 0.00836,
+        "right_hand_step_m": 0.0037,
+        "left_hand_accel_m": 0.00083,
+        "right_hand_accel_m": 0.00016
+      }
+    },
+    {
+      "frame": 22,
+      "collisions": {
+        "total_overlap_pairs": 0,
+        "hand_weapon_overlap_pairs": 0,
+        "total_colliding_polygons": 0,
+        "by_mesh_poly_count": {},
+        "nonzero_pairs": {},
+        "hand_weapon_depth_m": 0.0,
+        "hand_weapon_depth_pair": null,
+        "sweep_depth_m": 0.0,
+        "hands_depth_m": 0.0,
+        "mag_depth_m": 0.0
+      },
+      "anatomy": {
+        "finger_limit_violations": [],
+        "wrist_bend_deg": {
+          "L": 51.76,
+          "R": 41.02
+        },
+        "wrist_overbent": false,
+        "wrist_twist_deg": {
+          "L": 0.65,
+          "R": 1.57
+        }
+      },
+      "mechanics": {
+        "slide_travel_m": 0.0,
+        "slide_off_axis_m": 0.0,
+        "mag_axis_disp_m": 0.0,
+        "mag_off_axis_m": 0.0,
+        "mag_rot_deg": 0.0,
+        "trigger_pull_deg": 0.0,
+        "recoil_pitch_deg": -5.4,
+        "weapon_tilt_deg": 5.52,
+        "muzzle_rise_deg": -5.4,
+        "index_curl_deg": 8.2,
+        "wpn_root_z_delta_m": -0.01061,
+        "child_of_influence": 0.0
+      },
+      "contacts": {
+        "index_trigger_gap_m": 0.02157,
+        "left_mag_grasp": {
+          "palm_gap_m": 0.08099,
+          "touching_fingers": 0,
+          "nearest_gap_m": 0.06225,
+          "wrap_deg": 0.0
+        },
+        "left_slide_grasp": {
+          "palm_gap_m": 0.14428,
+          "touching_fingers": 0,
+          "nearest_gap_m": 0.07883,
+          "wrap_deg": 0.0
+        },
+        "left_palm_mag_base_gap_m": 0.08099,
+        "left_hand_drift_m": 0.09261,
+        "left_hand_drift_deg": 13.94,
+        "left_hand_finger_off_deg": 51.2,
+        "right_hand_drift_m": 0.0,
+        "right_hand_drift_deg": 0.0,
+        "right_hand_finger_off_deg": 0.0,
+        "right_index_off_deg": 0.0,
+        "left_hand_rearward_m": 0.0513
+      },
+      "weapon": {
+        "off_idle_m": 0.01182,
+        "off_idle_deg": 5.52
+      },
+      "aim": {
+        "rear_sight_off_deg": 15.979,
+        "front_sight_off_deg": 11.896,
+        "cant_deg": 1.448,
+        "eye_distance_m": 0.3944,
+        "left_side_to_eye_deg": 76.31,
+        "right_side_to_eye_deg": 103.69
+      },
+      "motion": {
+        "mag_slip_in_left_hand_m": 0.01421,
+        "mag_step_m": 0.0051,
+        "left_hand_step_m": 0.00878,
+        "right_hand_step_m": 0.00354,
+        "left_hand_accel_m": 0.00095,
+        "right_hand_accel_m": 0.00021
+      }
+    },
+    {
+      "frame": 23,
+      "collisions": {
+        "total_overlap_pairs": 0,
+        "hand_weapon_overlap_pairs": 0,
+        "total_colliding_polygons": 0,
+        "by_mesh_poly_count": {},
+        "nonzero_pairs": {},
+        "hand_weapon_depth_m": 0.0,
+        "hand_weapon_depth_pair": null,
+        "sweep_depth_m": 0.0,
+        "hands_depth_m": 0.0,
+        "mag_depth_m": 0.0
+      },
+      "anatomy": {
+        "finger_limit_violations": [],
+        "wrist_bend_deg": {
+          "L": 51.24,
+          "R": 39.73
+        },
+        "wrist_overbent": false,
+        "wrist_twist_deg": {
+          "L": 0.01,
+          "R": 0.93
+        }
+      },
+      "mechanics": {
+        "slide_travel_m": 0.0,
+        "slide_off_axis_m": 0.0,
+        "mag_axis_disp_m": 0.0,
+        "mag_off_axis_m": 0.0,
+        "mag_rot_deg": 0.0,
+        "trigger_pull_deg": 0.0,
+        "recoil_pitch_deg": -3.2,
+        "weapon_tilt_deg": 3.27,
+        "muzzle_rise_deg": -3.2,
+        "index_curl_deg": 8.2,
+        "wpn_root_z_delta_m": -0.00629,
+        "child_of_influence": 0.0
+      },
+      "contacts": {
+        "index_trigger_gap_m": 0.02157,
+        "left_mag_grasp": {
+          "palm_gap_m": 0.07539,
+          "touching_fingers": 0,
+          "nearest_gap_m": 0.05886,
+          "wrap_deg": 0.0
+        },
+        "left_slide_grasp": {
+          "palm_gap_m": 0.13749,
+          "touching_fingers": 0,
+          "nearest_gap_m": 0.07639,
+          "wrap_deg": 0.0
+        },
+        "left_palm_mag_base_gap_m": 0.07539,
+        "left_hand_drift_m": 0.08481,
+        "left_hand_drift_deg": 12.0,
+        "left_hand_finger_off_deg": 48.6,
+        "right_hand_drift_m": 0.0,
+        "right_hand_drift_deg": 0.0,
+        "right_hand_finger_off_deg": 0.0,
+        "right_index_off_deg": 0.0,
+        "left_hand_rearward_m": 0.05922
+      },
+      "weapon": {
+        "off_idle_m": 0.00701,
+        "off_idle_deg": 3.27
+      },
+      "aim": {
+        "rear_sight_off_deg": 16.082,
+        "front_sight_off_deg": 12.443,
+        "cant_deg": 0.972,
+        "eye_distance_m": 0.3936,
+        "left_side_to_eye_deg": 76.8,
+        "right_side_to_eye_deg": 103.2
+      },
+      "motion": {
+        "mag_slip_in_left_hand_m": 0.01341,
+        "mag_step_m": 0.00437,
+        "left_hand_step_m": 0.00914,
+        "right_hand_step_m": 0.00317,
+        "left_hand_accel_m": 0.0011,
+        "right_hand_accel_m": 0.00039
+      }
+    },
+    {
+      "frame": 24,
+      "collisions": {
+        "total_overlap_pairs": 0,
+        "hand_weapon_overlap_pairs": 0,
+        "total_colliding_polygons": 0,
+        "by_mesh_poly_count": {},
+        "nonzero_pairs": {},
+        "hand_weapon_depth_m": 0.0,
+        "hand_weapon_depth_pair": null,
+        "sweep_depth_m": 0.0,
+        "hands_depth_m": 0.0,
+        "mag_depth_m": 0.0
+      },
+      "anatomy": {
+        "finger_limit_violations": [],
+        "wrist_bend_deg": {
+          "L": 50.69,
+          "R": 38.78
+        },
+        "wrist_overbent": false,
+        "wrist_twist_deg": {
+          "L": 0.46,
+          "R": 0.44
+        }
+      },
+      "mechanics": {
+        "slide_travel_m": 0.0,
+        "slide_off_axis_m": 0.0,
+        "mag_axis_disp_m": 0.0,
+        "mag_off_axis_m": 0.0,
+        "mag_rot_deg": 0.0,
+        "trigger_pull_deg": 0.0,
+        "recoil_pitch_deg": -1.5,
+        "weapon_tilt_deg": 1.53,
+        "muzzle_rise_deg": -1.5,
+        "index_curl_deg": 8.2,
+        "wpn_root_z_delta_m": -0.00294,
+        "child_of_influence": 0.0
+      },
+      "contacts": {
+        "index_trigger_gap_m": 0.02157,
+        "left_mag_grasp": {
+          "palm_gap_m": 0.06892,
+          "touching_fingers": 0,
+          "nearest_gap_m": 0.05616,
+          "wrap_deg": 0.0
+        },
+        "left_slide_grasp": {
+          "palm_gap_m": 0.12839,
+          "touching_fingers": 0,
+          "nearest_gap_m": 0.07278,
+          "wrap_deg": 0.0
+        },
+        "left_palm_mag_base_gap_m": 0.06892,
+        "left_hand_drift_m": 0.07641,
+        "left_hand_drift_deg": 10.66,
+        "left_hand_finger_off_deg": 45.9,
+        "right_hand_drift_m": 0.0,
+        "right_hand_drift_deg": 0.0,
+        "right_hand_finger_off_deg": 0.0,
+        "right_index_off_deg": 0.0,
+        "left_hand_rearward_m": 0.06474
+      },
+      "weapon": {
+        "off_idle_m": 0.00327,
+        "off_idle_deg": 1.53
+      },
+      "aim": {
+        "rear_sight_off_deg": 16.165,
+        "front_sight_off_deg": 12.899,
+        "cant_deg": 0.604,
+        "eye_distance_m": 0.393,
+        "left_side_to_eye_deg": 77.19,
+        "right_side_to_eye_deg": 102.81
+      },
+      "motion": {
+        "mag_slip_in_left_hand_m": 0.01259,
+        "mag_step_m": 0.00341,
+        "left_hand_step_m": 0.00949,
+        "right_hand_step_m": 0.00255,
+        "left_hand_accel_m": 0.00118,
+        "right_hand_accel_m": 0.00062
+      }
+    },
+    {
+      "frame": 25,
+      "collisions": {
+        "total_overlap_pairs": 0,
+        "hand_weapon_overlap_pairs": 0,
+        "total_colliding_polygons": 0,
+        "by_mesh_poly_count": {},
+        "nonzero_pairs": {},
+        "hand_weapon_depth_m": 0.0,
+        "hand_weapon_depth_pair": null,
+        "sweep_depth_m": 0.0,
+        "hands_depth_m": 0.0,
+        "mag_depth_m": 0.0
+      },
+      "anatomy": {
+        "finger_limit_violations": [],
+        "wrist_bend_deg": {
+          "L": 50.12,
+          "R": 38.2
+        },
+        "wrist_overbent": false,
+        "wrist_twist_deg": {
+          "L": 0.76,
+          "R": 0.11
+        }
+      },
+      "mechanics": {
+        "slide_travel_m": 0.0,
+        "slide_off_axis_m": 0.0,
+        "mag_axis_disp_m": 0.0,
+        "mag_off_axis_m": 0.0,
+        "mag_rot_deg": 0.0,
+        "trigger_pull_deg": 0.0,
+        "recoil_pitch_deg": -0.39,
+        "weapon_tilt_deg": 0.4,
+        "muzzle_rise_deg": -0.39,
+        "index_curl_deg": 8.2,
+        "wpn_root_z_delta_m": -0.00077,
+        "child_of_influence": 0.0
+      },
+      "contacts": {
+        "index_trigger_gap_m": 0.02157,
+        "left_mag_grasp": {
+          "palm_gap_m": 0.06172,
+          "touching_fingers": 0,
+          "nearest_gap_m": 0.05288,
+          "wrap_deg": 0.0
+        },
+        "left_slide_grasp": {
+          "palm_gap_m": 0.11811,
+          "touching_fingers": 0,
+          "nearest_gap_m": 0.0678,
+          "wrap_deg": 0.0
+        },
+        "left_palm_mag_base_gap_m": 0.06172,
+        "left_hand_drift_m": 0.06736,
+        "left_hand_drift_deg": 9.58,
+        "left_hand_finger_off_deg": 42.9,
+        "right_hand_drift_m": 0.0,
+        "right_hand_drift_deg": 0.0,
+        "right_hand_finger_off_deg": 0.0,
+        "right_index_off_deg": 0.0,
+        "left_hand_rearward_m": 0.06764
+      },
+      "weapon": {
+        "off_idle_m": 0.00086,
+        "off_idle_deg": 0.4
+      },
+      "aim": {
+        "rear_sight_off_deg": 16.22,
+        "front_sight_off_deg": 13.207,
+        "cant_deg": 0.367,
+        "eye_distance_m": 0.3927,
+        "left_side_to_eye_deg": 77.44,
+        "right_side_to_eye_deg": 102.56
+      },
+      "motion": {
+        "mag_slip_in_left_hand_m": 0.01206,
+        "mag_step_m": 0.00222,
+        "left_hand_step_m": 0.00982,
+        "right_hand_step_m": 0.0017,
+        "left_hand_accel_m": 0.00116,
+        "right_hand_accel_m": 0.00086
+      }
+    },
+    {
+      "frame": 26,
+      "collisions": {
+        "total_overlap_pairs": 0,
+        "hand_weapon_overlap_pairs": 0,
+        "total_colliding_polygons": 0,
+        "by_mesh_poly_count": {},
+        "nonzero_pairs": {},
+        "hand_weapon_depth_m": 0.0,
+        "hand_weapon_depth_pair": null,
+        "sweep_depth_m": 0.0,
+        "hands_depth_m": 0.0,
+        "mag_depth_m": 0.0
+      },
+      "anatomy": {
+        "finger_limit_violations": [],
+        "wrist_bend_deg": {
+          "L": 49.51,
+          "R": 37.99
+        },
+        "wrist_overbent": false,
+        "wrist_twist_deg": {
+          "L": 0.89,
+          "R": 0.0
+        }
+      },
+      "mechanics": {
+        "slide_travel_m": 0.0,
+        "slide_off_axis_m": 0.0,
+        "mag_axis_disp_m": 0.0,
+        "mag_off_axis_m": 0.0,
+        "mag_rot_deg": 0.0,
+        "trigger_pull_deg": 0.0,
+        "recoil_pitch_deg": 0.0,
+        "weapon_tilt_deg": 0.0,
+        "muzzle_rise_deg": 0.0,
+        "index_curl_deg": 8.2,
+        "wpn_root_z_delta_m": 0.0,
+        "child_of_influence": 0.0
+      },
+      "contacts": {
+        "index_trigger_gap_m": 0.02157,
+        "left_mag_grasp": {
+          "palm_gap_m": 0.05558,
+          "touching_fingers": 0,
+          "nearest_gap_m": 0.04759,
+          "wrap_deg": 0.0
+        },
+        "left_slide_grasp": {
+          "palm_gap_m": 0.1073,
+          "touching_fingers": 0,
+          "nearest_gap_m": 0.06127,
+          "wrap_deg": 0.0
+        },
+        "left_palm_mag_base_gap_m": 0.05558,
+        "left_hand_drift_m": 0.05763,
+        "left_hand_drift_deg": 8.35,
+        "left_hand_finger_off_deg": 38.9,
+        "right_hand_drift_m": 0.0,
+        "right_hand_drift_deg": 0.0,
+        "right_hand_finger_off_deg": 0.0,
+        "right_index_off_deg": 0.0,
+        "left_hand_rearward_m": 0.06789
+      },
+      "weapon": {
+        "off_idle_m": 0.0,
+        "off_idle_deg": 0.0
+      },
+      "aim": {
+        "rear_sight_off_deg": 16.24,
+        "front_sight_off_deg": 13.318,
+        "cant_deg": 0.284,
+        "eye_distance_m": 0.3925,
+        "left_side_to_eye_deg": 77.52,
+        "right_side_to_eye_deg": 102.48
+      },
+      "motion": {
+        "mag_slip_in_left_hand_m": 0.01188,
+        "mag_step_m": 0.00079,
+        "left_hand_step_m": 0.01006,
+        "right_hand_step_m": 0.00061,
+        "left_hand_accel_m": 0.00103,
+        "right_hand_accel_m": 0.00108
+      }
+    },
+    {
+      "frame": 27,
+      "collisions": {
+        "total_overlap_pairs": 0,
+        "hand_weapon_overlap_pairs": 0,
+        "total_colliding_polygons": 0,
+        "by_mesh_poly_count": {},
+        "nonzero_pairs": {},
+        "hand_weapon_depth_m": 0.0,
+        "hand_weapon_depth_pair": null,
+        "sweep_depth_m": 0.0,
+        "hands_depth_m": 0.0,
+        "mag_depth_m": 0.0
+      },
+      "anatomy": {
+        "finger_limit_violations": [],
+        "wrist_bend_deg": {
+          "L": 48.89,
+          "R": 37.37
+        },
+        "wrist_overbent": false,
+        "wrist_twist_deg": {
+          "L": 0.88,
+          "R": 0.37
+        }
+      },
+      "mechanics": {
+        "slide_travel_m": 0.0,
+        "slide_off_axis_m": 0.0,
+        "mag_axis_disp_m": 0.0,
+        "mag_off_axis_m": 0.0,
+        "mag_rot_deg": 0.0,
+        "trigger_pull_deg": 0.0,
+        "recoil_pitch_deg": 1.25,
+        "weapon_tilt_deg": 1.28,
+        "muzzle_rise_deg": 1.25,
+        "index_curl_deg": 8.2,
+        "wpn_root_z_delta_m": 0.00246,
+        "child_of_influence": 0.0
+      },
+      "contacts": {
+        "index_trigger_gap_m": 0.02157,
+        "left_mag_grasp": {
+          "palm_gap_m": 0.04727,
+          "touching_fingers": 0,
+          "nearest_gap_m": 0.04101,
+          "wrap_deg": 0.0
+        },
+        "left_slide_grasp": {
+          "palm_gap_m": 0.09693,
+          "touching_fingers": 0,
+          "nearest_gap_m": 0.05598,
+          "wrap_deg": 0.0
+        },
+        "left_palm_mag_base_gap_m": 0.04727,
+        "left_hand_drift_m": 0.04827,
+        "left_hand_drift_deg": 7.81,
+        "left_hand_finger_off_deg": 34.1,
+        "right_hand_drift_m": 0.0,
+        "right_hand_drift_deg": 0.0,
+        "right_hand_finger_off_deg": 0.0,
+        "right_index_off_deg": 0.0,
+        "left_hand_rearward_m": 0.06953
+      },
+      "weapon": {
+        "off_idle_m": 0.00274,
+        "off_idle_deg": 1.28
+      },
+      "aim": {
+        "rear_sight_off_deg": 16.303,
+        "front_sight_off_deg": 13.682,
+        "cant_deg": 0.071,
+        "eye_distance_m": 0.3922,
+        "left_side_to_eye_deg": 77.81,
+        "right_side_to_eye_deg": 102.19
+      },
+      "motion": {
+        "mag_slip_in_left_hand_m": 0.01086,
+        "mag_step_m": 0.00253,
+        "left_hand_step_m": 0.01012,
+        "right_hand_step_m": 0.00198,
+        "left_hand_accel_m": 0.00083,
+        "right_hand_accel_m": 0.00137
+      }
+    },
+    {
+      "frame": 28,
+      "collisions": {
+        "total_overlap_pairs": 0,
+        "hand_weapon_overlap_pairs": 0,
+        "total_colliding_polygons": 0,
+        "by_mesh_poly_count": {},
+        "nonzero_pairs": {},
+        "hand_weapon_depth_m": 0.0,
+        "hand_weapon_depth_pair": null,
+        "sweep_depth_m": 0.0,
+        "hands_depth_m": 0.0,
+        "mag_depth_m": 0.0
+      },
+      "anatomy": {
+        "finger_limit_violations": [],
+        "wrist_bend_deg": {
+          "L": 48.27,
+          "R": 36.85
+        },
+        "wrist_overbent": false,
+        "wrist_twist_deg": {
+          "L": 0.78,
+          "R": 0.69
+        }
+      },
+      "mechanics": {
+        "slide_travel_m": 0.0,
+        "slide_off_axis_m": 0.0,
+        "mag_axis_disp_m": 0.0,
+        "mag_off_axis_m": 0.0,
+        "mag_rot_deg": 0.0,
+        "trigger_pull_deg": 0.0,
+        "recoil_pitch_deg": 2.36,
+        "weapon_tilt_deg": 2.42,
+        "muzzle_rise_deg": 2.36,
+        "index_curl_deg": 8.2,
+        "wpn_root_z_delta_m": 0.00465,
+        "child_of_influence": 0.0
+      },
+      "contacts": {
+        "index_trigger_gap_m": 0.02157,
+        "left_mag_grasp": {
+          "palm_gap_m": 0.03963,
+          "touching_fingers": 0,
+          "nearest_gap_m": 0.03289,
+          "wrap_deg": 0.0
+        },
+        "left_slide_grasp": {
+          "palm_gap_m": 0.08768,
+          "touching_fingers": 0,
+          "nearest_gap_m": 0.05031,
+          "wrap_deg": 0.0
+        },
+        "left_palm_mag_base_gap_m": 0.03963,
+        "left_hand_drift_m": 0.03917,
+        "left_hand_drift_deg": 7.32,
+        "left_hand_finger_off_deg": 28.8,
+        "right_hand_drift_m": 0.0,
+        "right_hand_drift_deg": 0.0,
+        "right_hand_finger_off_deg": 0.0,
+        "right_index_off_deg": 0.0,
+        "left_hand_rearward_m": 0.07023
+      },
+      "weapon": {
+        "off_idle_m": 0.00517,
+        "off_idle_deg": 2.42
+      },
+      "aim": {
+        "rear_sight_off_deg": 16.36,
+        "front_sight_off_deg": 14.012,
+        "cant_deg": 0.249,
+        "eye_distance_m": 0.3919,
+        "left_side_to_eye_deg": 78.06,
+        "right_side_to_eye_deg": 101.94
+      },
+      "motion": {
+        "mag_slip_in_left_hand_m": 0.0105,
+        "mag_step_m": 0.00225,
+        "left_hand_step_m": 0.00991,
+        "right_hand_step_m": 0.0018,
+        "left_hand_accel_m": 0.00066,
+        "right_hand_accel_m": 0.00019
+      }
+    },
+    {
+      "frame": 29,
+      "collisions": {
+        "total_overlap_pairs": 0,
+        "hand_weapon_overlap_pairs": 0,
+        "total_colliding_polygons": 0,
+        "by_mesh_poly_count": {},
+        "nonzero_pairs": {},
+        "hand_weapon_depth_m": 0.0,
+        "hand_weapon_depth_pair": null,
+        "sweep_depth_m": 0.0,
+        "hands_depth_m": 0.0,
+        "mag_depth_m": 0.0
+      },
+      "anatomy": {
+        "finger_limit_violations": [],
+        "wrist_bend_deg": {
+          "L": 47.66,
+          "R": 37.37
+        },
+        "wrist_overbent": false,
+        "wrist_twist_deg": {
+          "L": 0.62,
+          "R": 0.37
+        }
+      },
+      "mechanics": {
+        "slide_travel_m": 0.0,
+        "slide_off_axis_m": 0.0,
+        "mag_axis_disp_m": 0.0,
+        "mag_off_axis_m": 0.0,
+        "mag_rot_deg": 0.0,
+        "trigger_pull_deg": 0.0,
+        "recoil_pitch_deg": 1.25,
+        "weapon_tilt_deg": 1.28,
+        "muzzle_rise_deg": 1.25,
+        "index_curl_deg": 8.2,
+        "wpn_root_z_delta_m": 0.00246,
+        "child_of_influence": 0.0
+      },
+      "contacts": {
+        "index_trigger_gap_m": 0.02157,
+        "left_mag_grasp": {
+          "palm_gap_m": 0.03397,
+          "touching_fingers": 0,
+          "nearest_gap_m": 0.02771,
+          "wrap_deg": 0.0
+        },
+        "left_slide_grasp": {
+          "palm_gap_m": 0.07831,
+          "touching_fingers": 0,
+          "nearest_gap_m": 0.0408,
+          "wrap_deg": 0.0
+        },
+        "left_palm_mag_base_gap_m": 0.03849,
+        "left_hand_drift_m": 0.02904,
+        "left_hand_drift_deg": 5.14,
+        "left_hand_finger_off_deg": 23.2,
+        "right_hand_drift_m": 0.0,
+        "right_hand_drift_deg": 0.0,
+        "right_hand_finger_off_deg": 0.0,
+        "right_index_off_deg": 0.0,
+        "left_hand_rearward_m": 0.06585
+      },
+      "weapon": {
+        "off_idle_m": 0.00274,
+        "off_idle_deg": 1.28
+      },
+      "aim": {
+        "rear_sight_off_deg": 16.303,
+        "front_sight_off_deg": 13.682,
+        "cant_deg": 0.071,
+        "eye_distance_m": 0.3922,
+        "left_side_to_eye_deg": 77.81,
+        "right_side_to_eye_deg": 102.19
+      },
+      "motion": {
+        "mag_slip_in_left_hand_m": 0.01119,
+        "mag_step_m": 0.00225,
+        "left_hand_step_m": 0.00939,
+        "right_hand_step_m": 0.0018,
+        "left_hand_accel_m": 0.00068,
+        "right_hand_accel_m": 0.00359
+      }
+    },
+    {
+      "frame": 30,
+      "collisions": {
+        "total_overlap_pairs": 11,
+        "hand_weapon_overlap_pairs": 0,
+        "total_colliding_polygons": 0,
+        "by_mesh_poly_count": {},
+        "nonzero_pairs": {
+          "mesh_hand_R__mesh_hand_L": 11
+        },
+        "hand_weapon_depth_m": 0.0,
+        "hand_weapon_depth_pair": null,
+        "sweep_depth_m": 0.0,
+        "hands_depth_m": 0.0,
+        "mag_depth_m": 0.0
+      },
+      "anatomy": {
+        "finger_limit_violations": [],
+        "wrist_bend_deg": {
+          "L": 47.1,
+          "R": 37.99
+        },
+        "wrist_overbent": false,
+        "wrist_twist_deg": {
+          "L": 0.45,
+          "R": 0.0
+        }
+      },
+      "mechanics": {
+        "slide_travel_m": 0.0,
+        "slide_off_axis_m": 0.0,
+        "mag_axis_disp_m": 0.0,
+        "mag_off_axis_m": 0.0,
+        "mag_rot_deg": 0.0,
+        "trigger_pull_deg": 0.0,
+        "recoil_pitch_deg": 0.0,
+        "weapon_tilt_deg": 0.0,
+        "muzzle_rise_deg": 0.0,
+        "index_curl_deg": 8.2,
+        "wpn_root_z_delta_m": 0.0,
+        "child_of_influence": 0.0
+      },
+      "contacts": {
+        "index_trigger_gap_m": 0.02157,
+        "left_mag_grasp": {
+          "palm_gap_m": 0.02737,
+          "touching_fingers": 0,
+          "nearest_gap_m": 0.02155,
+          "wrap_deg": 0.0
+        },
+        "left_slide_grasp": {
+          "palm_gap_m": 0.06983,
+          "touching_fingers": 0,
+          "nearest_gap_m": 0.03116,
+          "wrap_deg": 0.0
+        },
+        "left_palm_mag_base_gap_m": 0.03968,
+        "left_hand_drift_m": 0.01979,
+        "left_hand_drift_deg": 3.01,
+        "left_hand_finger_off_deg": 17.9,
+        "right_hand_drift_m": 0.0,
+        "right_hand_drift_deg": 0.0,
+        "right_hand_finger_off_deg": 0.0,
+        "right_index_off_deg": 0.0,
+        "left_hand_rearward_m": 0.06154
+      },
+      "weapon": {
+        "off_idle_m": 0.0,
+        "off_idle_deg": 0.0
+      },
+      "aim": {
+        "rear_sight_off_deg": 16.24,
+        "front_sight_off_deg": 13.318,
+        "cant_deg": 0.284,
+        "eye_distance_m": 0.3925,
+        "left_side_to_eye_deg": 77.52,
+        "right_side_to_eye_deg": 102.48
+      },
+      "motion": {
+        "mag_slip_in_left_hand_m": 0.01025,
+        "mag_step_m": 0.00253,
+        "left_hand_step_m": 0.00853,
+        "right_hand_step_m": 0.00198,
+        "left_hand_accel_m": 0.0009,
+        "right_hand_accel_m": 0.00019
+      }
+    },
+    {
+      "frame": 31,
+      "collisions": {
+        "total_overlap_pairs": 32,
+        "hand_weapon_overlap_pairs": 0,
+        "total_colliding_polygons": 0,
+        "by_mesh_poly_count": {},
+        "nonzero_pairs": {
+          "mesh_hand_R__mesh_hand_L": 32
+        },
+        "hand_weapon_depth_m": 0.0,
+        "hand_weapon_depth_pair": null,
+        "sweep_depth_m": 0.0,
+        "hands_depth_m": 0.00119,
+        "mag_depth_m": 0.0
+      },
+      "anatomy": {
+        "finger_limit_violations": [],
+        "wrist_bend_deg": {
+          "L": 46.6,
+          "R": 37.99
+        },
+        "wrist_overbent": false,
+        "wrist_twist_deg": {
+          "L": 0.28,
+          "R": 0.0
+        }
+      },
+      "mechanics": {
+        "slide_travel_m": 0.0,
+        "slide_off_axis_m": 0.0,
+        "mag_axis_disp_m": 0.0,
+        "mag_off_axis_m": 0.0,
+        "mag_rot_deg": 0.0,
+        "trigger_pull_deg": 0.0,
+        "recoil_pitch_deg": 0.0,
+        "weapon_tilt_deg": 0.0,
+        "muzzle_rise_deg": 0.0,
+        "index_curl_deg": 8.2,
+        "wpn_root_z_delta_m": 0.0,
+        "child_of_influence": 0.0
+      },
+      "contacts": {
+        "index_trigger_gap_m": 0.02157,
+        "left_mag_grasp": {
+          "palm_gap_m": 0.02106,
+          "touching_fingers": 0,
+          "nearest_gap_m": 0.01554,
+          "wrap_deg": 0.0
+        },
+        "left_slide_grasp": {
+          "palm_gap_m": 0.06321,
+          "touching_fingers": 0,
+          "nearest_gap_m": 0.02426,
+          "wrap_deg": 0.0
+        },
+        "left_palm_mag_base_gap_m": 0.03899,
+        "left_hand_drift_m": 0.01245,
+        "left_hand_drift_deg": 1.9,
+        "left_hand_finger_off_deg": 13.4,
+        "right_hand_drift_m": 0.0,
+        "right_hand_drift_deg": 0.0,
+        "right_hand_finger_off_deg": 0.0,
+        "right_index_off_deg": 0.0,
+        "left_hand_rearward_m": 0.05998
+      },
+      "weapon": {
+        "off_idle_m": 0.0,
+        "off_idle_deg": 0.0
+      },
+      "aim": {
+        "rear_sight_off_deg": 16.24,
+        "front_sight_off_deg": 13.318,
+        "cant_deg": 0.284,
+        "eye_distance_m": 0.3925,
+        "left_side_to_eye_deg": 77.52,
+        "right_side_to_eye_deg": 102.48
+      },
+      "motion": {
+        "mag_slip_in_left_hand_m": 0.00788,
+        "mag_step_m": 0.0,
+        "left_hand_step_m": 0.00734,
+        "right_hand_step_m": 0.0,
+        "left_hand_accel_m": 0.00119,
+        "right_hand_accel_m": 0.00198
+      }
+    },
+    {
+      "frame": 32,
+      "collisions": {
+        "total_overlap_pairs": 29,
+        "hand_weapon_overlap_pairs": 0,
+        "total_colliding_polygons": 0,
+        "by_mesh_poly_count": {},
+        "nonzero_pairs": {
+          "mesh_hand_R__mesh_hand_L": 29
+        },
+        "hand_weapon_depth_m": 0.0,
+        "hand_weapon_depth_pair": null,
+        "sweep_depth_m": 0.0,
+        "hands_depth_m": 0.00189,
+        "mag_depth_m": 0.0
+      },
+      "anatomy": {
+        "finger_limit_violations": [],
+        "wrist_bend_deg": {
+          "L": 46.19,
+          "R": 37.99
+        },
+        "wrist_overbent": false,
+        "wrist_twist_deg": {
+          "L": 0.15,
+          "R": 0.0
+        }
+      },
+      "mechanics": {
+        "slide_travel_m": 0.0,
+        "slide_off_axis_m": 0.0,
+        "mag_axis_disp_m": 0.0,
+        "mag_off_axis_m": 0.0,
+        "mag_rot_deg": 0.0,
+        "trigger_pull_deg": 0.0,
+        "recoil_pitch_deg": 0.0,
+        "weapon_tilt_deg": 0.0,
+        "muzzle_rise_deg": 0.0,
+        "index_curl_deg": 8.2,
+        "wpn_root_z_delta_m": 0.0,
+        "child_of_influence": 0.0
+      },
+      "contacts": {
+        "index_trigger_gap_m": 0.02157,
+        "left_mag_grasp": {
+          "palm_gap_m": 0.016,
+          "touching_fingers": 0,
+          "nearest_gap_m": 0.01063,
+          "wrap_deg": 0.0
+        },
+        "left_slide_grasp": {
+          "palm_gap_m": 0.05962,
+          "touching_fingers": 0,
+          "nearest_gap_m": 0.01836,
+          "wrap_deg": 0.0
+        },
+        "left_palm_mag_base_gap_m": 0.03841,
+        "left_hand_drift_m": 0.00658,
+        "left_hand_drift_deg": 1.01,
+        "left_hand_finger_off_deg": 9.4,
+        "right_hand_drift_m": 0.0,
+        "right_hand_drift_deg": 0.0,
+        "right_hand_finger_off_deg": 0.0,
+        "right_index_off_deg": 0.0,
+        "left_hand_rearward_m": 0.05869
+      },
+      "weapon": {
+        "off_idle_m": 0.0,
+        "off_idle_deg": 0.0
+      },
+      "aim": {
+        "rear_sight_off_deg": 16.24,
+        "front_sight_off_deg": 13.318,
+        "cant_deg": 0.284,
+        "eye_distance_m": 0.3925,
+        "left_side_to_eye_deg": 77.52,
+        "right_side_to_eye_deg": 102.48
+      },
+      "motion": {
+        "mag_slip_in_left_hand_m": 0.00627,
+        "mag_step_m": 0.0,
+        "left_hand_step_m": 0.00587,
+        "right_hand_step_m": 0.0,
+        "left_hand_accel_m": 0.00148,
+        "right_hand_accel_m": 0.0
+      }
+    },
+    {
+      "frame": 33,
+      "collisions": {
+        "total_overlap_pairs": 17,
+        "hand_weapon_overlap_pairs": 0,
+        "total_colliding_polygons": 0,
+        "by_mesh_poly_count": {},
+        "nonzero_pairs": {
+          "mesh_hand_R__mesh_hand_L": 17
+        },
+        "hand_weapon_depth_m": 0.0,
+        "hand_weapon_depth_pair": null,
+        "sweep_depth_m": 0.0,
+        "hands_depth_m": 0.0005,
+        "mag_depth_m": 0.0
+      },
+      "anatomy": {
+        "finger_limit_violations": [],
+        "wrist_bend_deg": {
+          "L": 45.89,
+          "R": 37.99
+        },
+        "wrist_overbent": false,
+        "wrist_twist_deg": {
+          "L": 0.05,
+          "R": 0.0
+        }
+      },
+      "mechanics": {
+        "slide_travel_m": 0.0,
+        "slide_off_axis_m": 0.0,
+        "mag_axis_disp_m": 0.0,
+        "mag_off_axis_m": 0.0,
+        "mag_rot_deg": 0.0,
+        "trigger_pull_deg": 0.0,
+        "recoil_pitch_deg": 0.0,
+        "weapon_tilt_deg": 0.0,
+        "muzzle_rise_deg": 0.0,
+        "index_curl_deg": 8.2,
+        "wpn_root_z_delta_m": 0.0,
+        "child_of_influence": 0.0
+      },
+      "contacts": {
+        "index_trigger_gap_m": 0.02157,
+        "left_mag_grasp": {
+          "palm_gap_m": 0.01245,
+          "touching_fingers": 0,
+          "nearest_gap_m": 0.00744,
+          "wrap_deg": 0.0
+        },
+        "left_slide_grasp": {
+          "palm_gap_m": 0.05649,
+          "touching_fingers": 0,
+          "nearest_gap_m": 0.01557,
+          "wrap_deg": 0.0
+        },
+        "left_palm_mag_base_gap_m": 0.03799,
+        "left_hand_drift_m": 0.00245,
+        "left_hand_drift_deg": 0.37,
+        "left_hand_finger_off_deg": 4.7,
+        "right_hand_drift_m": 0.0,
+        "right_hand_drift_deg": 0.0,
+        "right_hand_finger_off_deg": 0.0,
+        "right_index_off_deg": 0.0,
+        "left_hand_rearward_m": 0.05778
+      },
+      "weapon": {
+        "off_idle_m": 0.0,
+        "off_idle_deg": 0.0
+      },
+      "aim": {
+        "rear_sight_off_deg": 16.24,
+        "front_sight_off_deg": 13.318,
+        "cant_deg": 0.284,
+        "eye_distance_m": 0.3925,
+        "left_side_to_eye_deg": 77.52,
+        "right_side_to_eye_deg": 102.48
+      },
+      "motion": {
+        "mag_slip_in_left_hand_m": 0.00441,
+        "mag_step_m": 0.0,
+        "left_hand_step_m": 0.00413,
+        "right_hand_step_m": 0.0,
+        "left_hand_accel_m": 0.00173,
+        "right_hand_accel_m": 0.0
+      }
+    },
+    {
+      "frame": 34,
+      "collisions": {
+        "total_overlap_pairs": 0,
+        "hand_weapon_overlap_pairs": 0,
+        "total_colliding_polygons": 0,
+        "by_mesh_poly_count": {},
+        "nonzero_pairs": {},
+        "hand_weapon_depth_m": 0.0,
+        "hand_weapon_depth_pair": null,
+        "sweep_depth_m": 0.0,
+        "hands_depth_m": 0.0,
+        "mag_depth_m": 0.0
+      },
+      "anatomy": {
+        "finger_limit_violations": [],
+        "wrist_bend_deg": {
+          "L": 45.74,
+          "R": 37.99
+        },
+        "wrist_overbent": false,
+        "wrist_twist_deg": {
+          "L": 0.01,
+          "R": 0.0
+        }
+      },
+      "mechanics": {
+        "slide_travel_m": 0.0,
+        "slide_off_axis_m": 0.0,
+        "mag_axis_disp_m": 0.0,
+        "mag_off_axis_m": 0.0,
+        "mag_rot_deg": 0.0,
+        "trigger_pull_deg": 0.0,
+        "recoil_pitch_deg": 0.0,
+        "weapon_tilt_deg": 0.0,
+        "muzzle_rise_deg": 0.0,
+        "index_curl_deg": 8.2,
+        "wpn_root_z_delta_m": 0.0,
+        "child_of_influence": 0.0
+      },
+      "contacts": {
+        "index_trigger_gap_m": 0.02157,
+        "left_mag_grasp": {
+          "palm_gap_m": 0.01058,
+          "touching_fingers": 0,
+          "nearest_gap_m": 0.00597,
+          "wrap_deg": 0.0
+        },
+        "left_slide_grasp": {
+          "palm_gap_m": 0.05446,
+          "touching_fingers": 0,
+          "nearest_gap_m": 0.01504,
+          "wrap_deg": 0.0
+        },
+        "left_palm_mag_base_gap_m": 0.03776,
+        "left_hand_drift_m": 0.00028,
+        "left_hand_drift_deg": 0.0,
+        "left_hand_finger_off_deg": 0.7,
+        "right_hand_drift_m": 0.0,
+        "right_hand_drift_deg": 0.0,
+        "right_hand_finger_off_deg": 0.0,
+        "right_index_off_deg": 0.0,
+        "left_hand_rearward_m": 0.0573
+      },
+      "weapon": {
+        "off_idle_m": 0.0,
+        "off_idle_deg": 0.0
+      },
+      "aim": {
+        "rear_sight_off_deg": 16.24,
+        "front_sight_off_deg": 13.318,
+        "cant_deg": 0.284,
+        "eye_distance_m": 0.3925,
+        "left_side_to_eye_deg": 77.52,
+        "right_side_to_eye_deg": 102.48
+      },
+      "motion": {
+        "mag_slip_in_left_hand_m": 0.00231,
+        "mag_step_m": 0.0,
+        "left_hand_step_m": 0.00217,
+        "right_hand_step_m": 0.0,
+        "left_hand_accel_m": 0.00196,
+        "right_hand_accel_m": 0.0
+      }
+    },
+    {
+      "frame": 35,
+      "collisions": {
+        "total_overlap_pairs": 0,
+        "hand_weapon_overlap_pairs": 0,
+        "total_colliding_polygons": 0,
+        "by_mesh_poly_count": {},
+        "nonzero_pairs": {},
+        "hand_weapon_depth_m": 0.0,
+        "hand_weapon_depth_pair": null,
+        "sweep_depth_m": 0.0,
+        "hands_depth_m": 0.0,
+        "mag_depth_m": 0.0
+      },
+      "anatomy": {
+        "finger_limit_violations": [],
+        "wrist_bend_deg": {
+          "L": 45.72,
+          "R": 37.99
+        },
+        "wrist_overbent": false,
+        "wrist_twist_deg": {
+          "L": 0.0,
+          "R": 0.0
+        }
+      },
+      "mechanics": {
+        "slide_travel_m": 0.0,
+        "slide_off_axis_m": 0.0,
+        "mag_axis_disp_m": 0.0,
+        "mag_off_axis_m": 0.0,
+        "mag_rot_deg": 0.0,
+        "trigger_pull_deg": 0.0,
+        "recoil_pitch_deg": 0.0,
+        "weapon_tilt_deg": 0.0,
+        "muzzle_rise_deg": 0.0,
+        "index_curl_deg": 8.2,
+        "wpn_root_z_delta_m": 0.0,
+        "child_of_influence": 0.0
+      },
+      "contacts": {
+        "index_trigger_gap_m": 0.02157,
+        "left_mag_grasp": {
+          "palm_gap_m": 0.01034,
+          "touching_fingers": 0,
+          "nearest_gap_m": 0.0058,
+          "wrap_deg": 0.0
+        },
+        "left_slide_grasp": {
+          "palm_gap_m": 0.05421,
+          "touching_fingers": 0,
+          "nearest_gap_m": 0.01507,
+          "wrap_deg": 0.0
+        },
+        "left_palm_mag_base_gap_m": 0.03773,
+        "left_hand_drift_m": 0.0,
+        "left_hand_drift_deg": 0.0,
+        "left_hand_finger_off_deg": 0.0,
+        "right_hand_drift_m": 0.0,
+        "right_hand_drift_deg": 0.0,
+        "right_hand_finger_off_deg": 0.0,
+        "right_index_off_deg": 0.0,
+        "left_hand_rearward_m": 0.05724
+      },
+      "weapon": {
+        "off_idle_m": 0.0,
+        "off_idle_deg": 0.0
+      },
+      "aim": {
+        "rear_sight_off_deg": 16.24,
+        "front_sight_off_deg": 13.318,
+        "cant_deg": 0.284,
+        "eye_distance_m": 0.3925,
+        "left_side_to_eye_deg": 77.52,
+        "right_side_to_eye_deg": 102.48
+      },
+      "motion": {
+        "mag_slip_in_left_hand_m": 0.0003,
+        "mag_step_m": 0.0,
+        "left_hand_step_m": 0.00028,
+        "right_hand_step_m": 0.0,
+        "left_hand_accel_m": 0.00189,
+        "right_hand_accel_m": 0.0
+      }
+    },
+    {
+      "frame": 36,
+      "collisions": {
+        "total_overlap_pairs": 0,
+        "hand_weapon_overlap_pairs": 0,
+        "total_colliding_polygons": 0,
+        "by_mesh_poly_count": {},
+        "nonzero_pairs": {},
+        "hand_weapon_depth_m": 0.0,
+        "hand_weapon_depth_pair": null,
+        "sweep_depth_m": 0.0,
+        "hands_depth_m": 0.0,
+        "mag_depth_m": 0.0
+      },
+      "anatomy": {
+        "finger_limit_violations": [],
+        "wrist_bend_deg": {
+          "L": 45.72,
+          "R": 37.99
+        },
+        "wrist_overbent": false,
+        "wrist_twist_deg": {
+          "L": 0.0,
+          "R": 0.0
+        }
+      },
+      "mechanics": {
+        "slide_travel_m": 0.0,
+        "slide_off_axis_m": 0.0,
+        "mag_axis_disp_m": 0.0,
+        "mag_off_axis_m": 0.0,
+        "mag_rot_deg": 0.0,
+        "trigger_pull_deg": 0.0,
+        "recoil_pitch_deg": 0.0,
+        "weapon_tilt_deg": 0.0,
+        "muzzle_rise_deg": 0.0,
+        "index_curl_deg": 8.2,
+        "wpn_root_z_delta_m": 0.0,
+        "child_of_influence": 0.0
+      },
+      "contacts": {
+        "index_trigger_gap_m": 0.02157,
+        "left_mag_grasp": {
+          "palm_gap_m": 0.01034,
+          "touching_fingers": 0,
+          "nearest_gap_m": 0.0058,
+          "wrap_deg": 0.0
+        },
+        "left_slide_grasp": {
+          "palm_gap_m": 0.05421,
+          "touching_fingers": 0,
+          "nearest_gap_m": 0.01507,
+          "wrap_deg": 0.0
+        },
+        "left_palm_mag_base_gap_m": 0.03773,
+        "left_hand_drift_m": 0.0,
+        "left_hand_drift_deg": 0.0,
+        "left_hand_finger_off_deg": 0.0,
+        "right_hand_drift_m": 0.0,
+        "right_hand_drift_deg": 0.0,
+        "right_hand_finger_off_deg": 0.0,
+        "right_index_off_deg": 0.0,
+        "left_hand_rearward_m": 0.05724
+      },
+      "weapon": {
+        "off_idle_m": 0.0,
+        "off_idle_deg": 0.0
+      },
+      "aim": {
+        "rear_sight_off_deg": 16.24,
+        "front_sight_off_deg": 13.318,
+        "cant_deg": 0.284,
+        "eye_distance_m": 0.3925,
+        "left_side_to_eye_deg": 77.52,
+        "right_side_to_eye_deg": 102.48
+      },
+      "motion": {
+        "mag_slip_in_left_hand_m": 0.0,
+        "mag_step_m": 0.0,
+        "left_hand_step_m": 0.0,
+        "right_hand_step_m": 0.0,
+        "left_hand_accel_m": 0.00028,
+        "right_hand_accel_m": 0.0
+      }
+    },
+    {
+      "frame": 37,
+      "collisions": {
+        "total_overlap_pairs": 0,
+        "hand_weapon_overlap_pairs": 0,
+        "total_colliding_polygons": 0,
+        "by_mesh_poly_count": {},
+        "nonzero_pairs": {},
+        "hand_weapon_depth_m": 0.0,
+        "hand_weapon_depth_pair": null,
+        "sweep_depth_m": 0.0,
+        "hands_depth_m": 0.0,
+        "mag_depth_m": 0.0
+      },
+      "anatomy": {
+        "finger_limit_violations": [],
+        "wrist_bend_deg": {
+          "L": 45.72,
+          "R": 37.99
+        },
+        "wrist_overbent": false,
+        "wrist_twist_deg": {
+          "L": 0.0,
+          "R": 0.0
+        }
+      },
+      "mechanics": {
+        "slide_travel_m": 0.0,
+        "slide_off_axis_m": 0.0,
+        "mag_axis_disp_m": 0.0,
+        "mag_off_axis_m": 0.0,
+        "mag_rot_deg": 0.0,
+        "trigger_pull_deg": 0.0,
+        "recoil_pitch_deg": 0.0,
+        "weapon_tilt_deg": 0.0,
+        "muzzle_rise_deg": 0.0,
+        "index_curl_deg": 8.2,
+        "wpn_root_z_delta_m": 0.0,
+        "child_of_influence": 0.0
+      },
+      "contacts": {
+        "index_trigger_gap_m": 0.02157,
+        "left_mag_grasp": {
+          "palm_gap_m": 0.01034,
+          "touching_fingers": 0,
+          "nearest_gap_m": 0.0058,
+          "wrap_deg": 0.0
+        },
+        "left_slide_grasp": {
+          "palm_gap_m": 0.05421,
+          "touching_fingers": 0,
+          "nearest_gap_m": 0.01507,
+          "wrap_deg": 0.0
+        },
+        "left_palm_mag_base_gap_m": 0.03773,
+        "left_hand_drift_m": 0.0,
+        "left_hand_drift_deg": 0.0,
+        "left_hand_finger_off_deg": 0.0,
+        "right_hand_drift_m": 0.0,
+        "right_hand_drift_deg": 0.0,
+        "right_hand_finger_off_deg": 0.0,
+        "right_index_off_deg": 0.0,
+        "left_hand_rearward_m": 0.05724
+      },
+      "weapon": {
+        "off_idle_m": 0.0,
+        "off_idle_deg": 0.0
+      },
+      "aim": {
+        "rear_sight_off_deg": 16.24,
+        "front_sight_off_deg": 13.318,
+        "cant_deg": 0.284,
+        "eye_distance_m": 0.3925,
+        "left_side_to_eye_deg": 77.52,
+        "right_side_to_eye_deg": 102.48
+      },
+      "motion": {
+        "mag_slip_in_left_hand_m": 0.0,
+        "mag_step_m": 0.0,
+        "left_hand_step_m": 0.0,
+        "right_hand_step_m": 0.0,
+        "left_hand_accel_m": 0.0,
+        "right_hand_accel_m": 0.0
+      }
+    },
+    {
+      "frame": 38,
+      "collisions": {
+        "total_overlap_pairs": 0,
+        "hand_weapon_overlap_pairs": 0,
+        "total_colliding_polygons": 0,
+        "by_mesh_poly_count": {},
+        "nonzero_pairs": {},
+        "hand_weapon_depth_m": 0.0,
+        "hand_weapon_depth_pair": null,
+        "sweep_depth_m": 0.0,
+        "hands_depth_m": 0.0,
+        "mag_depth_m": 0.0
+      },
+      "anatomy": {
+        "finger_limit_violations": [],
+        "wrist_bend_deg": {
+          "L": 45.72,
+          "R": 37.99
+        },
+        "wrist_overbent": false,
+        "wrist_twist_deg": {
+          "L": 0.0,
+          "R": 0.0
+        }
+      },
+      "mechanics": {
+        "slide_travel_m": 0.0,
+        "slide_off_axis_m": 0.0,
+        "mag_axis_disp_m": 0.0,
+        "mag_off_axis_m": 0.0,
+        "mag_rot_deg": 0.0,
+        "trigger_pull_deg": 0.0,
+        "recoil_pitch_deg": 0.0,
+        "weapon_tilt_deg": 0.0,
+        "muzzle_rise_deg": 0.0,
+        "index_curl_deg": 8.2,
+        "wpn_root_z_delta_m": 0.0,
+        "child_of_influence": 0.0
+      },
+      "contacts": {
+        "index_trigger_gap_m": 0.02157,
+        "left_mag_grasp": {
+          "palm_gap_m": 0.01034,
+          "touching_fingers": 0,
+          "nearest_gap_m": 0.0058,
+          "wrap_deg": 0.0
+        },
+        "left_slide_grasp": {
+          "palm_gap_m": 0.05421,
+          "touching_fingers": 0,
+          "nearest_gap_m": 0.01507,
+          "wrap_deg": 0.0
+        },
+        "left_palm_mag_base_gap_m": 0.03773,
+        "left_hand_drift_m": 0.0,
+        "left_hand_drift_deg": 0.0,
+        "left_hand_finger_off_deg": 0.0,
+        "right_hand_drift_m": 0.0,
+        "right_hand_drift_deg": 0.0,
+        "right_hand_finger_off_deg": 0.0,
+        "right_index_off_deg": 0.0,
+        "left_hand_rearward_m": 0.05724
+      },
+      "weapon": {
+        "off_idle_m": 0.0,
+        "off_idle_deg": 0.0
+      },
+      "aim": {
+        "rear_sight_off_deg": 16.24,
+        "front_sight_off_deg": 13.318,
+        "cant_deg": 0.284,
+        "eye_distance_m": 0.3925,
+        "left_side_to_eye_deg": 77.52,
+        "right_side_to_eye_deg": 102.48
+      },
+      "motion": {
+        "mag_slip_in_left_hand_m": 0.0,
+        "mag_step_m": 0.0,
+        "left_hand_step_m": 0.0,
+        "right_hand_step_m": 0.0,
+        "left_hand_accel_m": 0.0,
+        "right_hand_accel_m": 0.0
+      }
+    },
+    {
+      "frame": 39,
+      "collisions": {
+        "total_overlap_pairs": 0,
+        "hand_weapon_overlap_pairs": 0,
+        "total_colliding_polygons": 0,
+        "by_mesh_poly_count": {},
+        "nonzero_pairs": {},
+        "hand_weapon_depth_m": 0.0,
+        "hand_weapon_depth_pair": null,
+        "sweep_depth_m": 0.0,
+        "hands_depth_m": 0.0,
+        "mag_depth_m": 0.0
+      },
+      "anatomy": {
+        "finger_limit_violations": [],
+        "wrist_bend_deg": {
+          "L": 45.72,
+          "R": 37.99
+        },
+        "wrist_overbent": false,
+        "wrist_twist_deg": {
+          "L": 0.0,
+          "R": 0.0
+        }
+      },
+      "mechanics": {
+        "slide_travel_m": 0.0,
+        "slide_off_axis_m": 0.0,
+        "mag_axis_disp_m": 0.0,
+        "mag_off_axis_m": 0.0,
+        "mag_rot_deg": 0.0,
+        "trigger_pull_deg": 0.0,
+        "recoil_pitch_deg": 0.0,
+        "weapon_tilt_deg": 0.0,
+        "muzzle_rise_deg": 0.0,
+        "index_curl_deg": 8.2,
+        "wpn_root_z_delta_m": 0.0,
+        "child_of_influence": 0.0
+      },
+      "contacts": {
+        "index_trigger_gap_m": 0.02157,
+        "left_mag_grasp": {
+          "palm_gap_m": 0.01034,
+          "touching_fingers": 0,
+          "nearest_gap_m": 0.0058,
+          "wrap_deg": 0.0
+        },
+        "left_slide_grasp": {
+          "palm_gap_m": 0.05421,
+          "touching_fingers": 0,
+          "nearest_gap_m": 0.01507,
+          "wrap_deg": 0.0
+        },
+        "left_palm_mag_base_gap_m": 0.03773,
+        "left_hand_drift_m": 0.0,
+        "left_hand_drift_deg": 0.0,
+        "left_hand_finger_off_deg": 0.0,
+        "right_hand_drift_m": 0.0,
+        "right_hand_drift_deg": 0.0,
+        "right_hand_finger_off_deg": 0.0,
+        "right_index_off_deg": 0.0,
+        "left_hand_rearward_m": 0.05724
+      },
+      "weapon": {
+        "off_idle_m": 0.0,
+        "off_idle_deg": 0.0
+      },
+      "aim": {
+        "rear_sight_off_deg": 16.24,
+        "front_sight_off_deg": 13.318,
+        "cant_deg": 0.284,
+        "eye_distance_m": 0.3925,
+        "left_side_to_eye_deg": 77.52,
+        "right_side_to_eye_deg": 102.48
+      },
+      "motion": {
+        "mag_slip_in_left_hand_m": 0.0,
+        "mag_step_m": 0.0,
+        "left_hand_step_m": 0.0,
+        "right_hand_step_m": 0.0,
+        "left_hand_accel_m": 0.0,
+        "right_hand_accel_m": 0.0
+      }
+    },
+    {
+      "frame": 40,
+      "collisions": {
+        "total_overlap_pairs": 0,
+        "hand_weapon_overlap_pairs": 0,
+        "total_colliding_polygons": 0,
+        "by_mesh_poly_count": {},
+        "nonzero_pairs": {},
+        "hand_weapon_depth_m": 0.0,
+        "hand_weapon_depth_pair": null,
+        "sweep_depth_m": 0.0,
+        "hands_depth_m": 0.0,
+        "mag_depth_m": 0.0
+      },
+      "anatomy": {
+        "finger_limit_violations": [],
+        "wrist_bend_deg": {
+          "L": 45.72,
+          "R": 37.99
+        },
+        "wrist_overbent": false,
+        "wrist_twist_deg": {
+          "L": 0.0,
+          "R": 0.0
+        }
+      },
+      "mechanics": {
+        "slide_travel_m": 0.0,
+        "slide_off_axis_m": 0.0,
+        "mag_axis_disp_m": 0.0,
+        "mag_off_axis_m": 0.0,
+        "mag_rot_deg": 0.0,
+        "trigger_pull_deg": 0.0,
+        "recoil_pitch_deg": 0.0,
+        "weapon_tilt_deg": 0.0,
+        "muzzle_rise_deg": 0.0,
+        "index_curl_deg": 8.2,
+        "wpn_root_z_delta_m": 0.0,
+        "child_of_influence": 0.0
+      },
+      "contacts": {
+        "index_trigger_gap_m": 0.02157,
+        "left_mag_grasp": {
+          "palm_gap_m": 0.01034,
+          "touching_fingers": 0,
+          "nearest_gap_m": 0.0058,
+          "wrap_deg": 0.0
+        },
+        "left_slide_grasp": {
+          "palm_gap_m": 0.05421,
+          "touching_fingers": 0,
+          "nearest_gap_m": 0.01507,
+          "wrap_deg": 0.0
+        },
+        "left_palm_mag_base_gap_m": 0.03773,
+        "left_hand_drift_m": 0.0,
+        "left_hand_drift_deg": 0.0,
+        "left_hand_finger_off_deg": 0.0,
+        "right_hand_drift_m": 0.0,
+        "right_hand_drift_deg": 0.0,
+        "right_hand_finger_off_deg": 0.0,
+        "right_index_off_deg": 0.0,
+        "left_hand_rearward_m": 0.05724
+      },
+      "weapon": {
+        "off_idle_m": 0.0,
+        "off_idle_deg": 0.0
+      },
+      "aim": {
+        "rear_sight_off_deg": 16.24,
+        "front_sight_off_deg": 13.318,
+        "cant_deg": 0.284,
+        "eye_distance_m": 0.3925,
+        "left_side_to_eye_deg": 77.52,
+        "right_side_to_eye_deg": 102.48
+      },
+      "motion": {
+        "mag_slip_in_left_hand_m": 0.0,
+        "mag_step_m": 0.0,
+        "left_hand_step_m": 0.0,
+        "right_hand_step_m": 0.0,
+        "left_hand_accel_m": 0.0,
+        "right_hand_accel_m": 0.0
+      }
+    }
+  ]
+}

@@ -1,0 +1,612 @@
+/* The look of the hype film: three papers (night, orange, off-white), black and white hands on orange, slanted cuts,
+   voting pointers and very big type. Loaded after report.css, which holds the layout. Change the papers here. */
+:root {
+  --night: #0a0b0e;
+  --orange: #f0682a;
+  --bone: #f1f0ec;
+  --paper: var(--bone);
+  --soft: #e4e2dc;
+  --rule: #d9d6ce;
+  --rule-strong: #bfbbb1;
+  --ink: #0a0b0e;
+  --poster: grayscale(1) contrast(1.35) brightness(1.2); /* hands on orange or white paper */
+}
+
+.is-past-hero .site-nav {
+  background: rgb(241 240 236 / 94%);
+}
+
+.section-head,
+.vote-head > div:first-child {
+  max-width: 940px;
+}
+
+.section-head h2,
+.vote-head h2 {
+  font-size: clamp(40px, 6vw, 84px);
+  line-height: 0.98;
+  letter-spacing: -0.035em;
+}
+
+.section-head p,
+.vote-head p {
+  max-width: 720px;
+}
+
+/* ---------- Pointers of the voters ---------- */
+.pointer {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  width: var(--s, 34px);
+  aspect-ratio: 24 / 34;
+  background: url("./icons/pointer.svg") 0 0 / 100% 100% no-repeat;
+  pointer-events: none;
+}
+
+.pointer::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 190%;
+  aspect-ratio: 1;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  opacity: 0;
+  transform: translate(-50%, -50%) scale(0.2);
+  animation: pointer-click 4.2s var(--d, 0s) ease-out infinite;
+}
+
+@keyframes pointer-click {
+  0% { opacity: 0.9; transform: translate(-50%, -50%) scale(0.2); }
+  18%, 100% { opacity: 0; transform: translate(-50%, -50%) scale(1); }
+}
+
+/* ---------- Opening: one pair of hands, cut in two ---------- */
+.hero {
+  background: radial-gradient(70% 80% at 62% 42%, #20262f, var(--night) 75%);
+}
+
+.hero::after {
+  background: linear-gradient(90deg, rgb(10 11 14 / 70%) 0%, rgb(10 11 14 / 0%) 52%);
+}
+
+.hero-text,
+.hero-caption {
+  z-index: 3;
+}
+
+.hero h1 {
+  max-width: none;
+  font-size: clamp(44px, 6.6vw, 104px);
+  line-height: 0.98;
+  letter-spacing: -0.04em;
+}
+
+.hero h1 span {
+  display: block;
+}
+
+.hero h1 span:last-child {
+  color: var(--orange);
+}
+
+.lede {
+  max-width: 27em;
+}
+
+.hero-paper {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background: var(--orange);
+  clip-path: polygon(80% 0, 100% 0, 100% 100%, 61% 100%);
+}
+
+.hero-paper canvas {
+  filter: var(--poster);
+}
+
+.hero-caption,
+.hero-caption:hover {
+  right: auto;
+  left: 65%;
+  color: var(--night);
+  font-weight: 500;
+}
+
+body:not(.is-past-hero) .nav-vote {
+  color: #fff;
+  background: var(--night);
+}
+
+/* ---------- Vote ---------- */
+.duel-grid {
+  gap: 6px;
+}
+
+.duel-view {
+  background: radial-gradient(80% 80% at 60% 40%, #20262f, var(--night));
+  border-radius: 0;
+}
+
+.duel-view::after {
+  border-width: 8px;
+  border-radius: 0;
+}
+
+.duel-card:first-child .duel-view {
+  border-radius: 18px 0 0;
+}
+
+.duel-card:last-child .duel-view {
+  border-radius: 0 18px 0 0;
+}
+
+.duel-card {
+  gap: 6px;
+}
+
+.duel-pick {
+  min-height: 72px;
+  font: 600 24px/1.2 var(--display);
+  letter-spacing: -0.02em;
+  border-radius: 0 0 0 18px;
+}
+
+.duel-card:last-child .duel-pick {
+  border-radius: 0 0 18px;
+}
+
+.duel-letter {
+  top: auto;
+  bottom: 18px;
+  left: 30px;
+  display: block;
+  width: auto;
+  height: auto;
+  font: 600 clamp(64px, 10vw, 150px) / 0.8 var(--display);
+  letter-spacing: -0.04em;
+  color: #fff;
+  background: none;
+}
+
+[data-phase="revealed"] .duel-letter {
+  top: 26px;
+  bottom: auto;
+}
+
+[data-phase="revealed"] .is-picked .duel-view {
+  background: var(--orange);
+}
+
+[data-phase="revealed"] .is-picked .duel-view canvas {
+  filter: var(--poster);
+}
+
+[data-phase="revealed"] .is-picked :is(.duel-letter, .duel-reveal, .duel-score) {
+  color: var(--night);
+}
+
+[data-phase="revealed"] .is-picked .duel-reveal {
+  background: linear-gradient(transparent, var(--orange) 45%);
+}
+
+[data-phase="revealed"] .duel-card:not(.is-picked) canvas {
+  opacity: 0.35;
+}
+
+/* ---------- Results ---------- */
+/* The leaders stand in a dark room, like in the film: bars shaped like the logo's frames, the title in a measuring box */
+.race {
+  --ink: #ffffff;
+  --ink-2: #b9c0ca;
+  --ink-3: #9aa1ac;
+  --surface: #0b0d11;
+  --soft: #262c35;
+  --task-2: #59636f;
+  --task-3: var(--action);
+  --accent: #ffffff;
+  width: calc(100% - 24px);
+  max-width: none;
+  margin-top: 120px;
+  padding: 88px max(24px, calc((100% - 1080px) / 2)) 72px;
+  color: var(--ink);
+  background: radial-gradient(90% 90% at 68% 30%, #20262f, #0a0b0e 70%);
+  border-radius: 20px;
+}
+
+.race .section-head {
+  max-width: 800px;
+  margin-bottom: 44px;
+}
+
+.race h2 {
+  position: relative;
+  display: inline-block;
+  margin: 0 0 24px -20px;
+  padding: 14px 20px 16px;
+  border: 2px solid var(--action);
+}
+
+.race h2::after {
+  content: "";
+  position: absolute;
+  right: -7px;
+  bottom: -7px;
+  width: 12px;
+  height: 12px;
+  background: var(--action);
+  border-radius: 50%;
+}
+
+.race .section-head a {
+  color: var(--ink);
+}
+
+/* black logos would disappear in the dark */
+.race .model-icon[src*="grok"],
+.race .model-icon[src*="gpt"] {
+  filter: invert(1);
+}
+
+.race .lead-track,
+.race .lead-bar {
+  border-radius: 0 18px 18px 0;
+  clip-path: polygon(10px 0, 100% 0, 100% 100%, 0 100%);
+}
+
+.race .lead-dot::before {
+  border-color: #14171c;
+}
+
+.race .lead-dot:hover::before {
+  background: #ffc9a8;
+}
+
+.race .lead-score {
+  font-family: var(--display);
+  font-size: 34px;
+}
+
+.race .lead-row.is-first .lead-score {
+  font-size: 48px;
+}
+
+/* js/report/race.js adds is-waiting until the chart is on screen, then the bars run in */
+.lead-bar {
+  transition: width 0.9s cubic-bezier(0.16, 1, 0.3, 1);
+  transition-delay: calc(var(--i, 0) * 70ms);
+}
+
+.lead-dot {
+  transition: opacity 0.3s 0.8s;
+}
+
+.is-waiting .lead-bar {
+  width: 0 !important;
+}
+
+.is-waiting .lead-dot {
+  opacity: 0;
+}
+
+.race {
+  padding-bottom: 0;
+  overflow: hidden;
+}
+
+/* The final ranking, split in its real proportions */
+.split {
+  position: relative;
+  display: flex;
+  margin: 72px calc(50% - 50vw + 12px) 0;
+  color: inherit;
+  text-decoration: none;
+  background: var(--orange);
+}
+
+.split-part {
+  position: relative;
+  display: grid;
+  align-content: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 420px;
+  padding: 40px 56px;
+  font: 600 clamp(18px, 2vw, 28px) / 1.15 var(--display);
+  letter-spacing: -0.02em;
+}
+
+.split-part strong {
+  font: 600 clamp(56px, 9vw, 140px) / 0.95 var(--display);
+  letter-spacing: -0.05em;
+}
+
+.split-grader {
+  padding-left: max(24px, calc(50vw - 564px));
+  background: #14171d;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 64px) 100%, 0 100%);
+}
+
+.split-people {
+  color: var(--night);
+}
+
+.split-people strong {
+  font-size: clamp(88px, 17vw, 270px);
+  line-height: 0.82;
+}
+
+.split-go {
+  justify-self: start;
+  margin-top: 18px;
+  padding: 16px 28px;
+  font-size: 20px;
+  color: #fff;
+  background: var(--night);
+  border-radius: 999px;
+}
+
+.split:hover .split-go {
+  background: #262c35;
+}
+
+.split:focus-visible {
+  outline: 4px solid #fff;
+  outline-offset: -8px;
+}
+
+#leaderboard-table .col-cost {
+  white-space: normal;
+}
+
+/* ---------- Tasks: the grid of the film ---------- */
+.tasks {
+  max-width: 1328px;
+}
+
+.task-grid {
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.task-card {
+  --card: var(--night);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  grid-column: span 4;
+  min-height: 440px;
+  padding: 24px 26px 26px;
+  overflow: hidden;
+  color: #fff;
+  background: var(--card);
+  border: 0;
+  border-radius: 14px;
+}
+
+.task-card:nth-child(4),
+.task-card:nth-child(5) {
+  grid-column: span 6;
+}
+
+.task-card.is-orange {
+  --card: var(--orange);
+  color: var(--night);
+}
+
+.task-card.is-white {
+  --card: #fff;
+  color: var(--night);
+}
+
+.task-card img {
+  position: absolute;
+  inset: 0 0 auto;
+  width: 100%;
+  height: 74%;
+  object-fit: cover;
+}
+
+.task-card h3 {
+  position: relative;
+  font-size: clamp(28px, 3vw, 42px);
+  line-height: 1;
+  letter-spacing: -0.035em;
+  color: inherit;
+}
+
+.task-card p,
+.task-card .task-frames {
+  position: relative;
+  max-width: 34em;
+  color: inherit;
+}
+
+.task-card::after {
+  content: "";
+  position: absolute;
+  inset: 40% 0 0;
+  background: linear-gradient(transparent, var(--card) 46%);
+}
+
+.task-card > :not(img) {
+  z-index: 1;
+}
+
+.task-card.is-private {
+  min-height: 240px;
+}
+
+.task-card.is-private::before {
+  content: "?";
+  position: absolute;
+  right: 22px;
+  top: 14px;
+  font: 600 150px/1 var(--display);
+  color: #262c35;
+}
+
+/* ---------- Last call ---------- */
+.finale {
+  position: relative;
+  width: calc(100% - 24px);
+  margin: 120px 12px 12px;
+  padding: 110px 24px 120px;
+  overflow: hidden;
+  text-align: center;
+  background: var(--orange);
+  border-radius: 20px;
+}
+
+.finale h2 {
+  position: relative;
+  z-index: 1;
+  margin: 0 0 36px;
+  font-size: clamp(48px, 9vw, 150px);
+  line-height: 0.95;
+  letter-spacing: -0.045em;
+}
+
+.finale h2 em {
+  font-style: normal;
+  color: #fff;
+}
+
+.finale .btn {
+  position: relative;
+  z-index: 1;
+  min-height: 68px;
+  padding: 16px 48px;
+  font-size: 22px;
+  color: #fff;
+  background: var(--night);
+}
+
+.finale .btn:hover {
+  background: #262c35;
+}
+
+.site-footer {
+  margin-top: 0;
+  border-top: 0;
+}
+
+@media (max-width: 900px) {
+  .task-card,
+  .task-card:nth-child(4),
+  .task-card:nth-child(5) {
+    grid-column: span 12;
+    min-height: 380px;
+  }
+
+  .task-card.is-private {
+    min-height: 150px;
+  }
+
+  .task-card.is-private::before {
+    font-size: 90px;
+  }
+}
+
+@media (max-width: 760px), (max-aspect-ratio: 5/4) {
+  .hero-paper {
+    clip-path: polygon(64% 0, 100% 0, 100% 47%, 47% 54%);
+  }
+
+  .hero::after {
+    background: linear-gradient(0deg, rgb(10 11 14 / 90%) 26%, rgb(10 11 14 / 0%) 56%);
+  }
+
+  .hero-caption {
+    display: none;
+  }
+}
+
+@media (max-width: 760px) {
+  .race .lead-name span {
+    font-size: 12px;
+    letter-spacing: -0.02em;
+    white-space: nowrap;
+  }
+
+  .race {
+    padding: 56px 20px 0;
+    margin-top: 88px;
+  }
+
+  .race h2 {
+    margin-left: 0;
+    padding: 10px 14px 12px;
+  }
+
+  .race .lead-score {
+    font-size: 28px;
+  }
+
+  .race .lead-row.is-first .lead-score {
+    font-size: 36px;
+  }
+
+  .split-part {
+    min-height: 260px;
+    padding: 28px 18px;
+  }
+
+  .split-grader {
+    padding-left: 20px;
+    clip-path: polygon(0 0, 100% 0, calc(100% - 26px) 100%, 0 100%);
+  }
+
+  .split-people strong {
+    font-size: 19vw;
+  }
+
+  .split-people .pointer:not(:nth-last-child(-n + 4)),
+  .finale .pointer:nth-last-child(2n) {
+    display: none;
+  }
+
+  .pointer {
+    scale: 0.75;
+  }
+
+  /* under the words, next to the button */
+  .split-people .pointer {
+    left: calc(42% + var(--x) * 0.5);
+    top: calc(70% + var(--y) * 0.2);
+  }
+
+  .split-go {
+    padding: 13px 18px;
+    font-size: 16px;
+  }
+
+  .duel-letter {
+    left: 14px;
+    bottom: 12px;
+  }
+
+  .duel-pick {
+    min-height: 60px;
+    font-size: 17px;
+  }
+
+  .finale {
+    padding: 72px 20px 80px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lead-bar,
+  .lead-dot {
+    transition: none;
+  }
+
+  .pointer::before {
+    animation: none;
+  }
+}

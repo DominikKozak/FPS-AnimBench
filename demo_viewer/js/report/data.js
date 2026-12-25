@@ -12,7 +12,7 @@ export const EVIDENCE = {
 };
 
 const DEFAULT_CONFIG = {
-  official_judge_model: "geometry-grader-v1",
+  official_judge_model: "geometry-grader-v2",
   provider_classes: { "pilot-fixture": "fixture", "baseline-nop": "baseline" },
   provider_families: { anthropic: "Claude", google: "Gemini", openai: "GPT" },
   model_overrides: {},
@@ -21,22 +21,6 @@ const DEFAULT_CONFIG = {
   default_case: null,
   breakdown_tier: null,
   family_icons: {},
-  verdict_rules: {
-    idle_return: {
-      tiers: ["tier2_fire_and_recoil", "tier3_empty_reload"],
-      max_pos_err_mm: 5.0,
-      warn_pos_err_mm: 25.0,
-      max_rot_err_deg: 3.0,
-      warn_rot_err_deg: 15.0,
-    },
-    tier1_grip: null,
-    tier_expectations: {},
-    collision_severity: {
-      minor_max_polys: 30,
-      severe_max_polys: 80,
-      severe_sustained_frame_ratio: 0.3,
-    },
-  },
 };
 
 async function fetchJson(url) {
@@ -62,11 +46,7 @@ export async function loadManifest() {
 export async function loadConfig() {
   try {
     const cfg = await fetchJson("./data/report_config.json");
-    return {
-      ...DEFAULT_CONFIG,
-      ...cfg,
-      verdict_rules: { ...DEFAULT_CONFIG.verdict_rules, ...(cfg.verdict_rules || {}) },
-    };
+    return { ...DEFAULT_CONFIG, ...cfg };
   } catch (err) {
     console.warn("[report] report_config.json unavailable, using defaults:", err);
     return DEFAULT_CONFIG;
@@ -133,12 +113,17 @@ export function familyIcon(row, config) {
   return safeRelativeUrl(config.family_icons?.[row.family]) || null;
 }
 
+// Private tasks (`private: true` in the manifest) have scores only: no brief, no animation, nothing to play or vote on.
+export function publicTiers(manifest) {
+  return manifest.tiers.filter((t) => !t.private);
+}
+
 export function isAiRow(row) {
   return row.evidence === "verified" || row.evidence === "provisional";
 }
 
 export function cellScore(cell) {
-  return cell.totalScore !== null ? cell.totalScore : Math.round((cell.reward ?? 0) * cell.maxScore);
+  return cell.totalScore !== null ? cell.totalScore : Math.round((cell.reward ?? 0) * cell.maxScore * 10) / 10;
 }
 
 export function modelNote(model, config) {
@@ -167,7 +152,7 @@ async function resolveJudge(modelId, tierId, run) {
 }
 
 // A run is leaderboard-grade (Verified) only when it was scored by the one official grader
-// (report_config.official_judge_model, i.e. the deterministic geometry-grader-v1) without
+// (report_config.official_judge_model, i.e. the deterministic geometry-grader-v2) without
 // fallbacks, or rejected by the deterministic pre-filter. Heuristic dry-runs and the optional
 // VLM layer stay Provisional so every ranked score comes from the same judge.
 function runEvidenceClass(providerClass, judge, config) {
@@ -212,6 +197,18 @@ function runCostUsd(stats, price) {
   return ((input - cached) * price.input + cached * price.cached_input + output * price.output) / 1e6;
 }
 
+// How far the mean over all tasks can be off by chance (standard error), from how much the attempts at the same task differ.
+function meanError(row, tierIds) {
+  let sum = 0;
+  for (const id of tierIds) {
+    const rewards = row.attempts.map((a) => a.cells[id]?.reward).filter((v) => typeof v === "number");
+    if (rewards.length < 2) continue;
+    const mean = rewards.reduce((a, v) => a + v, 0) / rewards.length;
+    sum += rewards.reduce((a, v) => a + (v - mean) ** 2, 0) / (rewards.length - 1) / rewards.length;
+  }
+  return Math.sqrt(sum) / tierIds.length;
+}
+
 function aggregateRow(row, tierIds) {
   row.scores = {};
   const totals = { duration: 0, tokensIn: 0, tokensOut: 0, hasDuration: false, hasTokens: false, cost: 0, costTasks: 0 };
@@ -230,7 +227,7 @@ function aggregateRow(row, tierIds) {
       const known = cells.map(pick).filter((v) => typeof v === "number");
       return known.length ? known.reduce((a, v) => a + v, 0) / known.length : null;
     };
-    const [d, ti, to] = ["duration_s", "tokens_in", "tokens_out"].map((key) => avg((c) => c.stats?.[key]));
+    const [d, ti, to] = ["model_s", "tokens_in", "tokens_out"].map((key) => avg((c) => c.stats?.[key]));
     const usd = avg((c) => c.costUsd);
     row.scores[tierId].costUsd = usd;
     if (usd !== null) {
@@ -273,14 +270,9 @@ export async function buildLeaderboard(manifest, config) {
           totalScore: typeof sc.total_score === "number" ? sc.total_score : null,
           maxScore: typeof sc.max_score === "number" ? sc.max_score : 10,
           stage: sc.stage || null,
-          framesWithCollisions: Number(sc.frames_with_collisions ?? 0),
-          maxCollidingPolygons: Number(sc.max_colliding_polygons ?? 0),
-          collisionBand: typeof sc.collision_band === "number" ? sc.collision_band : null,
-          collisionSevere: typeof sc.collision_severe === "boolean" ? sc.collision_severe : null,
-          supportGripSeated: typeof sc.support_grip_seated === "boolean" ? sc.support_grip_seated : null,
-          mechanicsScore: typeof sc.mechanics_score === "number" ? sc.mechanics_score : null,
+          done: typeof sc.done === "number" ? sc.done : null,
           criteria: sc.criteria || null,
-          telekinesisCount: Number(sc.telekinesis_count ?? 0),
+          maxPoints: sc.max_points || null,
           stats: run.stats || null,
           timedOut: run.stats?.timed_out === true,
           costUsd: runCostUsd(run.stats, apiPrice(model.id, config)),
@@ -339,17 +331,15 @@ export async function buildLeaderboard(manifest, config) {
     aggregateRow(row, tierIds);
   }
 
-  // Rank only verified models with full tier coverage; ties share a rank.
+  // Rank only verified models with full tier coverage. A place is 1 + the number of models that are ahead by more than
+  // chance explains (config.ranking.tie_errors standard errors of the gap), so models too close to call share a place.
   const rankable = rows
     .filter((r) => EVIDENCE[r.evidence]?.rankable && r.coverage === tierIds.length && r.mean !== null)
     .sort((a, b) => b.mean - a.mean);
-  let lastMean = null;
-  let lastRank = 0;
-  rankable.forEach((row, i) => {
-    if (lastMean === null || Math.abs(row.mean - lastMean) > 1e-9) lastRank = i + 1;
-    row.rank = lastRank;
-    lastMean = row.mean;
-  });
+  const tieErrors = Number(config.ranking?.tie_errors) || 0;
+  for (const row of rankable) row.error = meanError(row, tierIds);
+  const ahead = (a, b) => a.mean - b.mean > Math.max(1e-9, tieErrors * Math.hypot(a.error, b.error));
+  for (const row of rankable) row.rank = 1 + rankable.filter((other) => ahead(other, row)).length;
   const rankCounts = new Map();
   for (const row of rankable) rankCounts.set(row.rank, (rankCounts.get(row.rank) || 0) + 1);
   for (const row of rankable) row.tied = (rankCounts.get(row.rank) || 0) > 1;
@@ -359,7 +349,7 @@ export async function buildLeaderboard(manifest, config) {
     const oa = order[a.evidence] ?? 9;
     const ob = order[b.evidence] ?? 9;
     if (oa !== ob) return oa - ob;
-    if (a.rank !== null && b.rank !== null) return a.rank - b.rank;
+    if (a.rank !== null && b.rank !== null) return b.mean - a.mean;
     if (a.rank !== null) return -1;
     if (b.rank !== null) return 1;
     return (b.mean ?? -1) - (a.mean ?? -1);
@@ -383,14 +373,14 @@ export function unscoredReason(cell) {
   return cell.timedOut ? "out of time" : "rejected";
 }
 
-// Exclusive "where did this run end" category, aligned with geometry-grader-v1 bands.
-export function runOutcome(cell, config) {
+// What cost this run the most points: "timeout", "prefilter", "unfinished", a criterion name, or "clean".
+export function runOutcome(cell) {
   if (cell.stage === "prefilter") return cell.timedOut ? "timeout" : "prefilter";
-  const minor = Number(config?.verdict_rules?.collision_severity?.minor_max_polys ?? 30);
-  const severe = cell.collisionSevere === true;
-  const heavyCollision = cell.collisionBand !== null ? cell.collisionBand === 0 : cell.maxCollidingPolygons > minor;
-  if (severe || heavyCollision) return "collision";
-  if (cell.telekinesisCount > 0) return "telekinesis";
-  if (cell.supportGripSeated === false || cell.mechanicsScore === 0) return "incomplete";
-  return "clean";
+  if (cell.done !== null && cell.done < UNFINISHED) return "unfinished";
+  const lost = Object.entries(cell.maxPoints || {}).map(([key, max]) => [key, max - (cell.criteria?.[key] ?? 0)]);
+  const [key, points] = lost.sort((a, b) => b[1] - a[1])[0] || [null, 0];
+  return points >= WORTH_NAMING ? key : "clean";
 }
+
+const UNFINISHED = 0.9; // share of the task done below which "not finished" is the main story
+const WORTH_NAMING = 0.2; // points a criterion must lose to be named as the reason

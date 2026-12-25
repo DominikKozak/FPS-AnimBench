@@ -1,0 +1,20 @@
+{
+  "title": "Ready Up",
+  "task_type": "ready_up",
+  "description": "Bring a lowered pistol up into a two-handed ready grip, with the trigger finger out of the guard first.",
+  "frame_end": 40,
+  "timeout_sec": 3600,
+  "start": {
+    "weapon": {"move_mm": [10, -25, -55], "turn_deg": [-28, 0, 6]},
+    "left_hand": {
+      "move_mm": [-75, 5, -115], "turn_deg": [-10, 35, 12],
+      "fingers_deg": {"thumb": [5, 10, 8, 10], "index": [14, 18, 10, 6], "middle": [18, 22, 12, 1], "ring": [22, 26, 14, -3], "pinky": [26, 28, 16, -8]}
+    },
+    "right_index_deg": [-1.6, 65.5, 3.8, 3.5]
+  },
+  "limits": {
+    "finger_out_before_raised": 0.35,
+    "hold_frames": 5,
+    "ends_in_idle": true
+  }
+}

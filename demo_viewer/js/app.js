@@ -6,7 +6,7 @@ import {
   safeRelativeUrl,
   toneForReward,
 } from "./inspector.js";
-import { buildLeaderboard, cellScore, isAiRow, loadConfig, loadManifest } from "./report/data.js";
+import { buildLeaderboard, cellScore, isAiRow, loadConfig, loadManifest, publicTiers } from "./report/data.js";
 import { describeIssue, frameIssues, problemStarts } from "./report/issues.js";
 import { absolute, copyWithFeedback, inspectorHref, readLink, syncAddress } from "./report/links.js";
 
@@ -28,7 +28,7 @@ const state = {
   cameraMode: "fps", // "fps" | "orbit"
   modelAId: null,
   modelBId: null,
-  activeTier: "tier2_fire_and_recoil",
+  activeTier: null, // first task of the manifest, or the one in the address
   speed: 1.0,
   playing: false,
   loop: false,
@@ -76,7 +76,8 @@ const dom = {
   lblTime: document.getElementById("lbl-time"),
   collisionTicks: document.getElementById("collision-ticks"),
   inspector: document.getElementById("inspector"),
-  tierBtns: Array.from(document.querySelectorAll(".tier-btn")),
+  tierBar: document.getElementById("tier-bar"),
+  tierBtns: [], // built from the manifest
   speedBtns: Array.from(document.querySelectorAll(".speed-btn")),
   modal: document.getElementById("xray-modal"),
   modalBackdrop: document.getElementById("xray-modal-backdrop"),
@@ -209,7 +210,7 @@ function updateSlotHud(slotKey) {
   d.col.classList.toggle("hidden", !issue);
   if (issue) {
     d.col.textContent = describeIssue(issue);
-    d.col.className = `vp-pill ${issue.clip === "fail" ? "danger" : issue.contacts.length ? "contact" : "warn"}`;
+    d.col.className = `vp-pill ${issue.clip ? "danger" : "contact"}`;
   }
 
   d.frame.textContent = `F${vp.currentFrame} (clip ${vp.currentFrame - vp.clipFrameStart + 1}/${vp.getTotalFrames()})`;
@@ -226,7 +227,7 @@ function updateCollisionTicks() {
     if (!state.slots[slotKey].run || total <= 1) return;
     for (const issue of state.slots[slotKey].issues.values()) {
       if (issue.frame < vp.clipFrameStart || issue.frame > vp.clipFrameEnd) continue;
-      const kind = issue.clip === "fail" ? "" : issue.contacts.length ? " is-contact" : " is-graze";
+      const kind = issue.clip ? "" : " is-contact";
       const tick = document.createElement("div");
       tick.className = `collision-tick ${clsName}${kind}`;
       tick.style.left = `${(((issue.frame - vp.clipFrameStart) / (total - 1)) * 100).toFixed(2)}%`;
@@ -310,9 +311,9 @@ function updateTimelineReadout() {
 
 function refreshInspector() {
   if (state.mode === "compare") {
-    renderInspectorCompare(dom.inspector, state.slots.a, state.slots.b, openXrayModal, state.activeTier);
+    renderInspectorCompare(dom.inspector, state.slots.a, state.slots.b, openXrayModal);
   } else {
-    renderInspectorSingle(dom.inspector, state.slots.a, vpA.currentFrame, openXrayModal, state.activeTier);
+    renderInspectorSingle(dom.inspector, state.slots.a, vpA.currentFrame, openXrayModal);
   }
 }
 
@@ -369,7 +370,7 @@ async function loadSlot(slotKey, modelId, tierId) {
     slot.rewardDetails = rewardDetails;
     slot.judgeReport = judgeReport;
     slot.prefilterReport = prefilterReport;
-    slot.issues = frameIssues(telemetry, judgeReport, state.config?.verdict_rules);
+    slot.issues = frameIssues(telemetry, judgeReport);
 
     const loadRes = await vp.loadRun(run, telemetry);
     if (seq !== slot.loadSeq || loadRes.stale) return;
@@ -455,6 +456,31 @@ function setCameraMode(camMode) {
   vpB.setCameraMode(state.cameraMode);
   updateSlotHud("a");
   if (state.mode === "compare") updateSlotHud("b");
+}
+
+function tierByType(type) {
+  return state.manifest.tiers.find((t) => t.task_type === type)?.id || state.activeTier;
+}
+
+function buildTierButtons() {
+  for (const tier of state.manifest.tiers) {
+    const btn = document.createElement("button");
+    btn.className = "tier-btn";
+    btn.type = "button";
+    btn.dataset.tier = tier.id;
+    const part = (tag, text, cls = "") => {
+      const node = document.createElement(tag);
+      node.textContent = text;
+      if (cls) node.className = cls;
+      btn.appendChild(node);
+    };
+    part("kbd", tier.hotkey);
+    part("span", tier.title);
+    part("span", "", "tier-score");
+    btn.addEventListener("click", () => triggerTier(tier.id, true));
+    dom.tierBar.appendChild(btn);
+    dom.tierBtns.push(btn);
+  }
 }
 
 function updateTierButtons() {
@@ -624,7 +650,7 @@ function attachCanvasFireGesture(canvas) {
     if (state.cameraMode !== "fps" || state.modal.open) return;
     const dist = Math.hypot(ev.clientX - downX, ev.clientY - downY);
     if (dist < 6) {
-      triggerTier("tier2_fire_and_recoil", true);
+      triggerTier(tierByType("controlled_pair"), true);
     }
   });
   canvas.addEventListener("pointercancel", reset);
@@ -653,9 +679,6 @@ function wireEvents() {
   dom.btnCopyLink.addEventListener("click", copyLink);
   dom.btnNextProblem.addEventListener("click", nextProblem);
 
-  for (const btn of dom.tierBtns) {
-    btn.addEventListener("click", () => triggerTier(btn.dataset.tier, true));
-  }
   for (const btn of dom.speedBtns) {
     btn.addEventListener("click", () => setSpeed(btn.dataset.speed));
   }
@@ -724,12 +747,10 @@ function wireEvents() {
     if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
 
     const key = ev.key.toLowerCase();
-    if (key === "1") {
-      triggerTier("tier1_trigger_discipline", true);
-    } else if (key === "2") {
-      triggerTier("tier2_fire_and_recoil", true);
-    } else if (key === "3" || key === "r") {
-      triggerTier("tier3_empty_reload", true);
+    if (/^[1-9]$/.test(key) && state.manifest.tiers[key - 1]) {
+      triggerTier(state.manifest.tiers[key - 1].id, true);
+    } else if (key === "r") {
+      triggerTier(tierByType("empty_reload"), true);
     } else if (key === " ") {
       ev.preventDefault();
       dom.btnPlay.click();
@@ -787,6 +808,9 @@ async function init() {
     state.manifest = manifest;
     state.config = config;
     state.leaderboard = await buildLeaderboard(manifest, config);
+    manifest.tiers = publicTiers(manifest); // the inspector only lists what can be played
+    state.activeTier = manifest.tiers[0].id;
+    buildTierButtons();
 
     // Defaults follow the leaderboard: best AI model first, the next one as B. A link overrides them.
     const link = readLink();

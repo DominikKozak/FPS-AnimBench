@@ -45,6 +45,7 @@ export class ModelPicker {
 
     if (this.aiRows.length >= FILTER_MIN_ROWS) this.pop.appendChild(this.buildFilters());
     this.list = el("div", "picker-list");
+    this.list.style.setProperty("--tasks", this.tiers.length);
     this.pop.appendChild(this.list);
 
     document.addEventListener("pointerdown", (ev) => {
@@ -98,7 +99,7 @@ export class ModelPicker {
     clear(this.list);
     const rows = this.aiRows.filter((r) => this.matches(r));
     const head = el("div", "picker-row picker-head");
-    append(head, el("span", "", "AI models"), ...this.tiers.map((_, i) => el("span", "num", `T${i + 1}`)), el("span", "num", "Mean"));
+    append(head, el("span", "", "AI models"), ...this.tiers.map((_, i) => el("span", "num", `T${i + 1}`)), el("span", "num picker-mean", "Mean"));
     this.list.appendChild(head);
     const families = [...new Set(rows.map((r) => r.family))];
     for (const family of families) {

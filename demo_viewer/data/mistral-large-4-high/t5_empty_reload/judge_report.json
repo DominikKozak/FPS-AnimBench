@@ -1,0 +1,198 @@
+{
+  "schema": "fps_animbench_judge_report_v2",
+  "grader_revision": 2,
+  "mode": "deterministic",
+  "provider": "geometry",
+  "model": "geometry-grader-v2",
+  "max_score": 10,
+  "max_points": {
+    "mechanics": 2.0,
+    "contacts": 2.5,
+    "collisions": 2.0,
+    "anatomy": 1.0,
+    "readability": 2.5
+  },
+  "judge_locked": true,
+  "total_score": 5.6,
+  "reward": 0.56,
+  "done": 1.0,
+  "carried": 1.0,
+  "steps": {
+    "Magazine out and away": 1.0,
+    "Fresh magazine seated": 1.0,
+    "Slide pulled back and released": 1.0,
+    "Back in the idle grip": 1.0
+  },
+  "quality": {
+    "contacts": 0.186,
+    "collisions": 0.126,
+    "anatomy": 1.0,
+    "readability": 0.763
+  },
+  "contact_parts": {
+    "Firing hand stays on the grip": 1.0,
+    "Magazine held in the palm": 0.025,
+    "Slide pulled with a full grip": 0.321,
+    "Slide released by the hand": 1.0,
+    "Trigger finger stays off the trigger": 1.0
+  },
+  "clipping": {
+    "deepest_mm": 14.4,
+    "deepest_frame": 58,
+    "where": "grip, left hand",
+    "frames": [
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      28,
+      29,
+      30,
+      51,
+      57,
+      58,
+      59,
+      60,
+      61,
+      62,
+      63,
+      64,
+      95,
+      96,
+      97,
+      98,
+      99
+    ]
+  },
+  "anatomy": {
+    "max_wrist_bend_deg": 71.2,
+    "max_wrist_twist_deg": 24.0,
+    "frames": []
+  },
+  "motion": {
+    "end": 1.0,
+    "settle": 1.0,
+    "smooth": 0.763,
+    "frames": [
+      51,
+      53,
+      74,
+      76,
+      94
+    ]
+  },
+  "notes": [
+    {
+      "kind": "contact",
+      "text": "The magazine is not held in the palm with the fingers around it (frames 27-52).",
+      "frames": [
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47,
+        48,
+        49,
+        50,
+        51,
+        52
+      ],
+      "loss": 0.97
+    },
+    {
+      "kind": "clipping",
+      "text": "Clipping up to 14 mm at frame 58 (grip, left hand), 25 frame(s) in total.",
+      "frames": [
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        28,
+        29,
+        30,
+        51,
+        57,
+        58,
+        59,
+        60,
+        61,
+        62,
+        63,
+        64,
+        95,
+        96,
+        97,
+        98,
+        99
+      ],
+      "loss": 0.87
+    },
+    {
+      "kind": "contact",
+      "text": "The slide moves back without the whole hand pulling it (frames 79-85).",
+      "frames": [
+        79,
+        80,
+        81,
+        82,
+        83,
+        84,
+        85
+      ],
+      "loss": 0.68
+    },
+    {
+      "kind": "jerk",
+      "text": "A hand jumps or stops dead instead of easing (frames 51-94).",
+      "frames": [
+        51,
+        53,
+        74,
+        76,
+        94
+      ],
+      "loss": 0.24
+    }
+  ],
+  "evaluation": {
+    "mechanics": 2.0,
+    "contacts": 0.47,
+    "collisions": 0.25,
+    "anatomy": 1.0,
+    "readability": 1.91,
+    "mechanics_reason": "100% of the task done. Every step is there.",
+    "contacts_reason": "The magazine is not held in the palm with the fingers around it (frames 27-52). The slide moves back without the whole hand pulling it (frames 79-85).",
+    "collisions_reason": "Clipping up to 14 mm at frame 58 (grip, left hand), 25 frame(s) in total.",
+    "anatomy_reason": "Wrists and fingers stay in human range.",
+    "readability_reason": "A hand jumps or stops dead instead of easing (frames 51-94).",
+    "telekinesis_flags": [
+      "The magazine is not held in the palm with the fingers around it (frames 27-52).",
+      "The slide moves back without the whole hand pulling it (frames 79-85)."
+    ],
+    "overall_summary": "[geometry-grader-v2] 5.6/10, 100% of the task done."
+  }
+}

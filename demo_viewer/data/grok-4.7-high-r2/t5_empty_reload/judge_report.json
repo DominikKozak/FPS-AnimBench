@@ -1,0 +1,185 @@
+{
+  "schema": "fps_animbench_judge_report_v2",
+  "grader_revision": 2,
+  "mode": "deterministic",
+  "provider": "geometry",
+  "model": "geometry-grader-v2",
+  "max_score": 10,
+  "max_points": {
+    "mechanics": 2.0,
+    "contacts": 2.5,
+    "collisions": 2.0,
+    "anatomy": 1.0,
+    "readability": 2.5
+  },
+  "judge_locked": true,
+  "total_score": 5.6,
+  "reward": 0.56,
+  "done": 1.0,
+  "carried": 1.0,
+  "steps": {
+    "Magazine out and away": 1.0,
+    "Fresh magazine seated": 1.0,
+    "Slide pulled back and released": 1.0,
+    "Back in the idle grip": 1.0
+  },
+  "quality": {
+    "contacts": 0.252,
+    "collisions": 0.692,
+    "anatomy": 1.0,
+    "readability": 0.241
+  },
+  "contact_parts": {
+    "Firing hand stays on the grip": 1.0,
+    "Magazine held in the palm": 0.417,
+    "Slide pulled with a full grip": 0.102,
+    "Slide released by the hand": 1.0,
+    "Trigger finger stays off the trigger": 1.0
+  },
+  "clipping": {
+    "deepest_mm": 7.0,
+    "deepest_frame": 97,
+    "where": "slide, left hand",
+    "frames": [
+      97,
+      98
+    ]
+  },
+  "anatomy": {
+    "max_wrist_bend_deg": 68.4,
+    "max_wrist_twist_deg": 33.7,
+    "frames": []
+  },
+  "motion": {
+    "end": 1.0,
+    "settle": 0.0,
+    "smooth": 0.284,
+    "frames": [
+      83,
+      84,
+      85,
+      86,
+      87,
+      88,
+      90,
+      91,
+      95,
+      97,
+      99
+    ]
+  },
+  "notes": [
+    {
+      "kind": "end",
+      "text": "A hand still moves 17 mm into the last frame.",
+      "frames": [
+        100
+      ],
+      "loss": 1.0
+    },
+    {
+      "kind": "contact",
+      "text": "The slide moves back without the whole hand pulling it (frames 91-98).",
+      "frames": [
+        91,
+        92,
+        93,
+        94,
+        98
+      ],
+      "loss": 0.9
+    },
+    {
+      "kind": "jerk",
+      "text": "A hand jumps or stops dead instead of easing (frames 83-99).",
+      "frames": [
+        83,
+        84,
+        85,
+        86,
+        87,
+        88,
+        90,
+        91,
+        95,
+        97,
+        99
+      ],
+      "loss": 0.72
+    },
+    {
+      "kind": "contact",
+      "text": "The magazine is not held in the palm with the fingers around it (frames 36-76).",
+      "frames": [
+        36,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47,
+        48,
+        49,
+        50,
+        51,
+        52,
+        53,
+        54,
+        55,
+        56,
+        57,
+        58,
+        59,
+        60,
+        61,
+        62,
+        63,
+        64,
+        65,
+        66,
+        67,
+        68,
+        69,
+        70,
+        71,
+        72,
+        73,
+        74,
+        75,
+        76
+      ],
+      "loss": 0.58
+    },
+    {
+      "kind": "clipping",
+      "text": "Clipping up to 7 mm at frame 97 (slide, left hand), 2 frame(s) in total.",
+      "frames": [
+        97,
+        98
+      ],
+      "loss": 0.31
+    }
+  ],
+  "evaluation": {
+    "mechanics": 2.0,
+    "contacts": 0.63,
+    "collisions": 1.38,
+    "anatomy": 1.0,
+    "readability": 0.6,
+    "mechanics_reason": "100% of the task done. Every step is there.",
+    "contacts_reason": "The slide moves back without the whole hand pulling it (frames 91-98). The magazine is not held in the palm with the fingers around it (frames 36-76).",
+    "collisions_reason": "Clipping up to 7 mm at frame 97 (slide, left hand), 2 frame(s) in total.",
+    "anatomy_reason": "Wrists and fingers stay in human range.",
+    "readability_reason": "A hand still moves 17 mm into the last frame. A hand jumps or stops dead instead of easing (frames 83-99).",
+    "telekinesis_flags": [
+      "The slide moves back without the whole hand pulling it (frames 91-98).",
+      "The magazine is not held in the palm with the fingers around it (frames 36-76)."
+    ],
+    "overall_summary": "[geometry-grader-v2] 5.6/10, 100% of the task done."
+  }
+}

@@ -1,0 +1,117 @@
+{
+  "_comment": "Plain viewer, not for posting: the first attempt of one model, task by task, first at real speed and then slowly. Left: the player's view. Right: from the side. show: model id from the manifest in data. Tasks that are missing are skipped. slow: speed of the second pass. rest: seconds the last picture stays.",
+  "fps": 30,
+  "crf": 20,
+  "data": "../../demo_viewer/",
+  "models": [
+    "claude-opus-5-6-high"
+  ],
+  "show": "mistral-large-4-high",
+  "tasks": [
+    "t1_ready_up",
+    "t2_controlled_pair",
+    "t3_aimed_shot",
+    "t4_tap_rack",
+    "t5_empty_reload"
+  ],
+  "slow": 0.35,
+  "rest": 0.6,
+  "views": [
+    {
+      "eye": true,
+      "fov": 46,
+      "zoom": 1.1,
+      "shift": [
+        -0.13,
+        -0.06
+      ]
+    },
+    {
+      "from": [
+        0.85,
+        0.12,
+        0.12
+      ],
+      "at": [
+        0,
+        -0.05,
+        0.0
+      ],
+      "fov": 30,
+      "zoom": 1.0,
+      "shift": [
+        0.03,
+        0.0
+      ]
+    }
+  ],
+  "labels": [
+    "Player's view",
+    "From the side"
+  ],
+  "speeds": [
+    "real speed",
+    "slow"
+  ],
+  "fade": {
+    "left": 0,
+    "bottom": 120
+  },
+  "xray": {
+    "touch": 4,
+    "deep": [
+      0.7,
+      1.4
+    ],
+    "weapon": {
+      "Mat_Wpn_Slide": "#4b525d",
+      "Mat_Wpn_Frame": "#343a43",
+      "Mat_Wpn_Mag": "#6d7684",
+      "Mat_Wpn_Barrel": "#6d7580",
+      "Mat_Wpn_Trigger": "#6d7580",
+      "Mat_Wpn_Sight": "#6d7580"
+    }
+  },
+  "colors": {
+    "paper": "#0a0b0e",
+    "glow": "#1c2129",
+    "ink": "#ffffff",
+    "soft": "#9aa1ac",
+    "accent": "#f0682a",
+    "touch": "#ff8a3d",
+    "bad": "#ff1f4b",
+    "line": "#2a2f38",
+    "skin": "#7f93ad",
+    "logo": "logo-light"
+  },
+  "look": {
+    "ambient": 0.45,
+    "keyStrength": 2.6,
+    "keyFrom": [
+      0.7,
+      1.2,
+      0.3
+    ],
+    "rim": "#a9c4ea",
+    "rimStrength": 2.6,
+    "rimFrom": [
+      -0.7,
+      0.6,
+      -1
+    ],
+    "materials": {
+      "Mat_Skin": "#d39c82",
+      "Mat_Wpn_Slide": "#5a616c",
+      "Mat_Wpn_Frame": "#333841",
+      "Mat_Wpn_Mag": "#f0682a",
+      "Mat_Wpn_Barrel": "#8b929c",
+      "Mat_Wpn_Trigger": "#8b929c",
+      "Mat_Wpn_Sight": "#c9ced6"
+    }
+  },
+  "sound": {
+    "bed": null,
+    "music": 0,
+    "foley": 1.0
+  }
+}

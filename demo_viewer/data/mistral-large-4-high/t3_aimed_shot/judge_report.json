@@ -1,0 +1,103 @@
+{
+  "schema": "fps_animbench_judge_report_v2",
+  "grader_revision": 2,
+  "mode": "deterministic",
+  "provider": "geometry",
+  "model": "geometry-grader-v2",
+  "max_score": 10,
+  "max_points": {
+    "mechanics": 2.0,
+    "contacts": 2.5,
+    "collisions": 2.0,
+    "anatomy": 1.0,
+    "readability": 2.5
+  },
+  "judge_locked": true,
+  "total_score": 9.4,
+  "reward": 0.94,
+  "done": 1.0,
+  "carried": 1.0,
+  "steps": {
+    "Sights on target before the shot": 1.0,
+    "One shot": 1.0,
+    "Sights back on target": 1.0
+  },
+  "quality": {
+    "contacts": 0.762,
+    "collisions": 1.0,
+    "anatomy": 1.0,
+    "readability": 1.0
+  },
+  "contact_parts": {
+    "Firing hand stays on the grip": 1.0,
+    "Support hand stays on the grip": 1.0,
+    "Finger presses the trigger": 0.703,
+    "Magazine stays in the pistol": 1.0,
+    "Slide moves only when fired": 1.0
+  },
+  "clipping": {
+    "deepest_mm": 2.0,
+    "deepest_frame": 13,
+    "where": "a hand passes through the pistol between frames",
+    "frames": []
+  },
+  "anatomy": {
+    "max_wrist_bend_deg": 56.1,
+    "max_wrist_twist_deg": 4.9,
+    "frames": []
+  },
+  "motion": {
+    "end": 1.0,
+    "settle": 1.0,
+    "smooth": 1.0,
+    "frames": []
+  },
+  "notes": [
+    {
+      "kind": "contact",
+      "text": "The trigger moves without the finger on it (frames 32-56).",
+      "frames": [
+        32,
+        33,
+        34,
+        35,
+        36,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47,
+        48,
+        49,
+        50,
+        51,
+        52,
+        53,
+        54,
+        55,
+        56
+      ],
+      "loss": 0.3
+    }
+  ],
+  "evaluation": {
+    "mechanics": 2.0,
+    "contacts": 1.91,
+    "collisions": 2.0,
+    "anatomy": 1.0,
+    "readability": 2.5,
+    "mechanics_reason": "100% of the task done. Every step is there.",
+    "contacts_reason": "The trigger moves without the finger on it (frames 32-56).",
+    "collisions_reason": "Nothing clips.",
+    "anatomy_reason": "Wrists and fingers stay in human range.",
+    "readability_reason": "Smooth and settled.",
+    "telekinesis_flags": [],
+    "overall_summary": "[geometry-grader-v2] 9.4/10, 100% of the task done."
+  }
+}

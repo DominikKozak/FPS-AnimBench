@@ -1,12 +1,14 @@
 // Entry point of the research report (index.html).
 
-import { EVIDENCE, buildLeaderboard, cellScore, familyIcon, isAiRow, loadConfig, loadManifest, unscoredReason } from "./data.js";
+import { scatterPointers } from "./pointers.js";
+import { EVIDENCE, buildLeaderboard, cellScore, familyIcon, isAiRow, loadConfig, loadManifest, publicTiers, unscoredReason } from "./data.js";
 import { badge, clear, el, fmtDuration, fmtReward, fmtScore, fmtTokens, fmtUsd, plural, scoreTone } from "./dom.js";
 import { renderBreakdown, renderRanking } from "./charts.js";
 import { raceHeadline, renderRace } from "./race.js";
 import { readLink } from "./links.js";
 import { ReportStage } from "./stage.js";
 import { HeroScene } from "./hero.js";
+import { Playground } from "./playground.js";
 import { Arena } from "./arena.js";
 
 const $ = (id) => document.getElementById(id);
@@ -60,9 +62,10 @@ function shortTitle(tier) {
   return (tier.title || tier.id).replace(/^Tier \d+:\s*/, "");
 }
 
+// Without onClick it is a plain score: private tasks have nothing to play.
 function scoreButton(text, reward, stage, label, onClick) {
-  const btn = el("button", "lb-cell");
-  btn.type = "button";
+  const btn = el(onClick ? "button" : "span", "lb-cell");
+  if (onClick) btn.type = "button";
   btn.setAttribute("aria-label", label);
   btn.appendChild(el("span", "lb-score", text));
   const bar = el("span", "lb-bar");
@@ -70,7 +73,7 @@ function scoreButton(text, reward, stage, label, onClick) {
   fill.style.width = `${Math.max(0, Math.min(1, reward ?? 0)) * 100}%`;
   bar.appendChild(fill);
   btn.appendChild(bar);
-  btn.addEventListener("click", onClick);
+  if (onClick) btn.addEventListener("click", onClick);
   return btn;
 }
 
@@ -87,10 +90,11 @@ function tierCell(row, tier) {
   const cell = attempt.cells[tier.id];
   const text = `${fmtScore(score.mean)}/10`;
   const usd = score.costUsd === null ? null : fmtUsd(score.costUsd);
-  const label = `Play ${row.fullLabel} on ${tier.title}: ${text}${usd ? `, API cost ${usd}` : ""}`;
-  const btn = scoreButton(text, score.mean / 10, cell.stage, label, () => selectRun(attempt.id, tier.id));
+  const attempts = score.values.map(fmtScore).join(", ");
+  const label = `${tier.private ? "" : "Play "}${row.fullLabel} on ${tier.title}: ${text}${score.n > 1 ? ` (attempts: ${attempts})` : ""}${usd ? `, API cost ${usd}` : ""}`;
+  const btn = scoreButton(text, score.mean / 10, cell.stage, label, tier.private ? null : () => selectRun(attempt.id, tier.id));
   btn.dataset.tone = scoreTone(score.mean / 10, cell.stage); // not for grader demos: there a low score is the right result
-  if (score.n > 1) btn.appendChild(el("span", "lb-sub lb-attempts", `runs: ${score.values.map(fmtScore).join(", ")}`));
+  if (score.n > 1) btn.appendChild(el("span", "lb-sub lb-attempts", attempts));
   const reasons = row.attempts.map((r) => unscoredReason(r.cells[tier.id])).filter(Boolean);
   for (const reason of new Set(reasons)) {
     const count = reasons.filter((r) => r === reason).length;
@@ -118,11 +122,11 @@ function priceCell(row) {
 
 function costCell(row) {
   const td = el("td", "col-cost");
-  td.dataset.label = "Time / Tokens";
+  td.dataset.label = "Model time, tokens";
   const t = row.totals;
   td.appendChild(el("span", "lb-cost num", t.hasDuration ? fmtDuration(t.duration) : "not recorded"));
   if (t.hasTokens) td.appendChild(el("span", "lb-meta", `${fmtTokens(t.tokensIn)} in / ${fmtTokens(t.tokensOut)} out`));
-  td.title = `Sum over ${plural(row.coverage, "task")}${row.attempts.length > 1 ? ", averaged over attempts" : ""}`;
+  td.title = `Sum over ${plural(row.coverage, "task")}${row.attempts.length > 1 ? ", averaged over attempts" : ""}. Only the model's own work, without Blender running on the test computer.`;
   return td;
 }
 
@@ -163,10 +167,10 @@ function renderLeaderboard() {
   const heads = [
     ["rank", "#", "col-rank num"],
     ["name", "Model", "col-model"],
-    ...tiers.map((t, i) => [t.id, `T${i + 1} · ${shortTitle(t)}`, "col-tier num"]),
     ["mean", "Mean", "col-mean num"],
+    ...tiers.map((t) => [t.id, shortTitle(t), "col-tier num"]),
     ["price", "API cost", "col-price num"],
-    ["cost", "Time / Tokens", "col-cost"],
+    ["cost", "Model time, tokens", "col-cost"],
   ];
   for (const [key, label, cls] of heads) {
     const th = el("th", cls);
@@ -191,7 +195,6 @@ function renderLeaderboard() {
   for (const row of sortedRows(aiRows)) {
     const tr = el("tr", `lb-row${row.id === state.activeRowId ? " is-active" : ""}`);
     const rankTd = el("td", "col-rank num", row.rank !== null ? (row.tied ? `=${row.rank}` : String(row.rank)) : "—");
-    if (row.tied) rankTd.appendChild(el("span", "lb-tie", " (tie)"));
     tr.appendChild(rankTd);
     const modelTd = el("td", "col-model");
     const name = el("span", "lb-model-name", row.fullLabel);
@@ -208,7 +211,6 @@ function renderLeaderboard() {
     if (row.attempts.length > 1) modelTd.appendChild(el("span", "lb-meta", `mean of ${row.attempts.length} attempts`));
     else if (aiRows.some((r) => r.attempts.length > 1)) modelTd.appendChild(el("span", "lb-meta", "single attempt"));
     tr.appendChild(modelTd);
-    for (const t of tiers) tr.appendChild(tierCell(row, t));
     const meanTd = el("td", "col-mean num");
     meanTd.dataset.label = "Mean";
     meanTd.dataset.tone = scoreTone(row.mean);
@@ -216,6 +218,7 @@ function renderLeaderboard() {
     const partial = row.coverage < tiers.length;
     meanTd.appendChild(el("span", "lb-sub", partial ? `${row.coverage} of ${tiers.length} tasks` : `reward ${fmtReward(row.mean)}`));
     tr.appendChild(meanTd);
+    for (const t of tiers) tr.appendChild(tierCell(row, t));
     tr.appendChild(priceCell(row));
     tr.appendChild(costCell(row));
     tbody.appendChild(tr);
@@ -245,7 +248,7 @@ function renderDemos() {
     const tr = el("tr", "lb-row is-demo");
     const label = row.runLabels[tier.id] || row.shortName;
     tr.appendChild(el("td", "lb-model-name", label));
-    tr.appendChild(el("td", "", `T${i + 1} · ${shortTitle(tier)}`));
+    tr.appendChild(el("td", "", shortTitle(tier)));
     const td = el("td", "col-tier num");
     const text = `${cellScore(cell)}/${cell.maxScore}`;
     const btn = scoreButton(text, cell.reward, cell.stage, `Play grader demo ${label}: ${text}`, () => selectRun(row.id, tier.id));
@@ -262,33 +265,29 @@ function renderDemos() {
 // ---------- Charts ----------
 
 function renderRaceChart() {
+  renderShares();
+  scatterPointers();
   const { rows, tiers } = state.leaderboard;
   setText("race-title", raceHeadline(rows));
-  const { shown, total } = renderRace($("chart-race"), { rows, tiers, config: state.config, onSelect: selectRun });
-  setText("race-foot", `${shown < total ? `The best ${shown} of ${total} are drawn. ` : ""}Averages of one to three attempts, so small gaps can be chance.`);
-}
-
-// SVG text does not wrap, so the chart is redrawn whenever its width changes.
-function wireRace() {
-  let width = 0;
-  new ResizeObserver(([entry]) => {
-    const next = Math.round(entry.contentRect.width);
-    if (next === width) return;
-    width = next;
-    requestAnimationFrame(renderRaceChart);
-  }).observe($("chart-race"));
+  const { shown, waiting, tied } = renderRace($("chart-race"), { rows, tiers, config: state.config, onSelect: selectRun });
+  const notes = [
+    tied ? "Models share a place when the gap between them is small enough to be chance." : null,
+    shown && waiting.length ? `Still running, not ranked yet: ${waiting.join(", ")}.` : null,
+    state.config.not_tested_note || null,
+  ];
+  setText("race-foot", notes.filter(Boolean).join(" "));
 }
 
 function renderCharts() {
   const { rows, tiers } = state.leaderboard;
-  renderRanking($("chart-ranking"), { rows, tiers, config: state.config, onSelect: selectRun });
+  renderRanking($("chart-ranking"), { rows, tiers, onSelect: selectRun });
 
   // The strips need per-frame telemetry of every run, so they load only when scrolled near.
   const tier = tiers.find((t) => t.id === state.config.breakdown_tier);
   const host = $("chart-breakdown");
   $("chart-breakdown-card").hidden = !tier;
   if (!tier) return;
-  setText("chart-breakdown-title", `When the hand goes through the weapon: ${shortTitle(tier)}`);
+  setText("chart-breakdown-title", `When something clips: ${shortTitle(tier)}`);
   const observer = new IntersectionObserver(
     (entries) => {
       if (!entries.some((e) => e.isIntersecting)) return;
@@ -318,14 +317,32 @@ function wireChrome() {
   ).observe(document.querySelector(".hero"));
 }
 
-function fillTierBindings(manifest) {
-  for (const node of document.querySelectorAll("[data-tier-frames]")) {
-    const t = manifest.tiers.find((x) => x.id === node.dataset.tierFrames);
-    if (t) node.textContent = `${t.frame_count} frames @ ${t.fps} fps`;
-  }
-  for (const node of document.querySelectorAll("[data-tier-desc]")) {
-    const t = manifest.tiers.find((x) => x.id === node.dataset.tierDesc);
-    if (t?.description) node.textContent = t.description;
+// How much people and the grader count in the overall ranking (config.arena.people_weight), wherever the page says it.
+function renderShares() {
+  const people = Math.round((Number(state.config.arena?.people_weight) || 0) * 100);
+  for (const node of document.querySelectorAll("[data-people-share]")) node.textContent = `${people}%`;
+  for (const node of document.querySelectorAll("[data-grader-share]")) node.textContent = `${100 - people}%`;
+  document.querySelector(".split-people").style.flexGrow = people;
+  document.querySelector(".split-grader").style.flexGrow = 100 - people;
+}
+
+function renderTasks(manifest) {
+  const total = manifest.tiers.length;
+  const name = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight"][total] || String(total);
+  setText("tasks-title", `${name[0].toUpperCase()}${name.slice(1)} tasks`);
+  for (const node of document.querySelectorAll("[data-task-count]")) node.textContent = name;
+  for (const node of document.querySelectorAll("[data-task-last]")) node.textContent = String(publicTiers(manifest).length);
+  const grid = $("task-grid");
+  for (const t of manifest.tiers) {
+    const card = el("article", `task-card is-${t.private ? "private" : state.config.task_cards?.[t.id] || "dark"}`);
+    if (!t.private) {
+      const img = el("img");
+      Object.assign(img, { src: `./img/${t.id}.webp`, alt: "", loading: "lazy" });
+      card.appendChild(img);
+    }
+    card.append(el("h3", "", t.title), el("p", "", t.description));
+    if (!t.private) card.append(el("p", "task-frames num", `${(t.frame_count / t.fps).toFixed(1)} s, ${t.frame_count} frames`));
+    grid.appendChild(card);
   }
 }
 
@@ -346,6 +363,7 @@ window.__FPS_BENCH_REPORT__ = {
     state.stage.state.playing = false;
     state.stage.applyProgress(p);
   },
+  getPlayground: () => state.playground?.getDebugState(),
   sampleBonePositions: () => state.stage?.vp?.sampleBoneWorldPositions() || {},
 };
 
@@ -355,16 +373,18 @@ async function init() {
     state.manifest = manifest;
     state.config = config;
     state.leaderboard = await buildLeaderboard(manifest, config);
-    fillTierBindings(manifest);
+    renderTasks(manifest);
     renderFacts(state);
     renderLeaderboard();
     renderPriceDate(config);
     renderDemos();
-    wireRace();
+    renderRaceChart();
     renderCharts();
     wireChrome();
     state.arena = new Arena(state);
     state.arena.init();
+    state.playground = new Playground(state);
+    state.playground.init();
     new HeroScene(state).init().catch((err) => console.warn("[report] Hero scene unavailable:", err));
     state.stage = new ReportStage({ manifest, config, leaderboard: state.leaderboard, onSelect: onStageSelect });
     await state.stage.init(readLink());

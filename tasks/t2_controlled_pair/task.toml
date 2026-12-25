@@ -1,0 +1,31 @@
+schema_version = "1.4"
+
+[task]
+name = "fps-animbench/t2_controlled_pair"
+version = "0.2.0"
+description = "Fire two aimed shots with real trigger presses, slide cycles and recoil, and bring the muzzle back between them."
+keywords = ["blender", "3d-animation", "fps", "first-person"]
+
+[agent]
+timeout_sec = 3600
+
+[environment]
+network_mode = "no-network"
+cpus = 2
+memory_mb = 4096
+storage_mb = 10240
+
+# Grading is geometry-grader-v2: offline, deterministic, no API keys.
+[verifier]
+environment_mode = "separate"
+timeout_sec = 1800.0
+network_mode = "no-network"
+
+[verifier.environment]
+network_mode = "no-network"
+cpus = 2
+memory_mb = 4096
+storage_mb = 10240
+
+[[artifacts]]
+source = "/workspace/scene.blend"

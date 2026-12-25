@@ -1,6 +1,6 @@
 // Vote server for the blind A/B duels. Cloudflare Worker + D1; setup steps are in README.md.
 //   POST /vote       { round, duel, winner }  -> { counted, tally: { clipId: votes } }
-//   GET  /standings?round=v0.1                -> { total, rows: [{ id, wins, duels }] }
+//   GET  /standings?round=v0.1                -> { total, rows: [{ id, wins, duels }], pairs: { duel: votes } }
 
 import { buildDuels, standings } from "../../demo_viewer/js/report/duels.js";
 
@@ -63,8 +63,10 @@ async function postVote(request, env) {
 
 async function getStandings(url, env) {
   const { manifest } = await loadSite(env);
-  const { results } = await env.DB.prepare("SELECT winner, loser, n FROM tallies WHERE round = ?").bind(url.searchParams.get("round") || "").all();
-  return [200, { total: results.reduce((sum, r) => sum + r.n, 0), rows: standings(results, manifest) }];
+  const { results } = await env.DB.prepare("SELECT duel, winner, loser, n FROM tallies WHERE round = ?").bind(url.searchParams.get("round") || "").all();
+  const pairs = {}; // the page offers the pairs with the fewest votes first
+  for (const { duel, n } of results) pairs[duel] = (pairs[duel] || 0) + n;
+  return [200, { total: results.reduce((sum, r) => sum + r.n, 0), rows: standings(results, manifest), pairs }];
 }
 
 export default {

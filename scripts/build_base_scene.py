@@ -1,24 +1,14 @@
 #!/usr/bin/env python3
-"""Build the canonical FPS-AnimBench base scene (`environment/scene.blend`).
+"""Build the FPS-AnimBench v0.2 base scene (`environment/scene.blend`) and its manifest.
 
-Generates a 100% procedural, CC0-clean, real-metric (~0.20 m pistol) scene:
-- Unified armature `FPS_Rig` with API-friendly bone names:
-    wpn_root -> wpn_slide, wpn_mag (with Child Of -> hand_ik.L), wpn_trigger
-    hand_ik.L/R -> forearm.L/R + thumb/index/middle/ring/pinky_01..03.L/R
-    elbow_anchor.L/R (use_deform=False, off-screen DAMPED_TRACK targets)
-- Finger flexion: all 30 finger bones flex around local +X (inward palmar curl)
-  with realistic LOCAL LIMIT_ROTATION constraints. `*_02`/`*_03` lock Y and Z;
-  `*_01` allows small realistic Z splay (+/-12 deg fingers, +/-25 deg thumb).
-  Frame 1 idle pose sets rot_y == 0 and rot_z == 0 on all 30 finger bones.
-- Hidden reference sockets (bone-parented Empties, world poses captured prior
-  to hiding in viewport/render):
-    socket_trigger, socket_grip, socket_mag_well, socket_slide_grab
-- Matte anti-blowout materials differentiating pistol mechanics, warm (R) vs
-  cool (L) hands/cuffs, and 3-step phalanx shading.
-- Fixed cameras: `cam_fps` (74 deg H-FOV hip-fire viewmodel, pistol slightly right of
-  centre with recoil headroom above the slide) and `cam_side` (perpendicular, keeps
-  >= 1.5x magazine length clearance below the seated magazine bottom).
-- Zero BVHTree mesh collisions across all hand/weapon pairs in Frame 1 idle pose.
+- Pistol: procedural, about 0.20 m long, real units. `wpn_root` carries `wpn_slide` and `wpn_trigger`.
+  `wpn_mag` has no parent; `ChildOf_wpn_root` (on) and `ChildOf_hand_ik_L` (off) decide who carries it.
+- Hands: `environment/hands/hand.blend`, a bare right hand; the left one is its mirror image. They hold the
+  pistol as written in `environment/hands/grip.json`. Fingers curl on local +X, the first bone also spreads on Z.
+- Forearms always point at the off-screen `elbow_anchor.L/R`.
+- Hidden sockets mark the places that matter (trigger, grip, magazine, slide, sights).
+- Cameras: `cam_fps` (player view) and `cam_side`.
+- Nothing clips in the idle grip: the skin is pressed flat where it touches.
 
 Usage:
     uv run python scripts/build_base_scene.py
@@ -58,6 +48,9 @@ except ImportError:
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_OUT_BLEND = ROOT / "environment" / "scene.blend"
 DEFAULT_OUT_MANIFEST = ROOT / "environment" / "scene_manifest.json"
+# Editable in Blender / a text editor; the scene is rebuilt from them.
+HAND_BLEND = ROOT / "environment" / "hands" / "hand.blend"
+HAND_GRIP = ROOT / "environment" / "hands" / "grip.json"
 
 ARMATURE_NAME = "FPS_Rig"
 FPS_CAM_NAME = "cam_fps"
@@ -75,6 +68,20 @@ MAG_S_BODY_END = 0.108
 MAG_S_BASE_START = 0.1085
 MAG_S_BOTTOM = 0.120
 L_MAG = MAG_S_BOTTOM - MAG_S_TOP  # 0.106 m
+
+# Right elbow, off screen; the left one is mirrored. The forearms always point at them.
+ELBOW_ANCHOR_XYZ = (0.30, -0.58, -0.34)
+# The arm mesh is stretched past the elbow so that its cut end stays out of the player's view.
+ARM_STRETCH_FROM_M = 0.20
+ARM_STRETCH_FACTOR = 2.8
+
+# (curl min, curl max, sideways spread) of the three bones of a finger
+FINGER_LIMITS_DEG = {
+    "thumb": ((-15.0, 65.0, 25.0), (-5.0, 75.0, 0.0), (-5.0, 80.0, 0.0)),
+    "finger": ((-10.0, 95.0, 12.0), (0.0, 105.0, 0.0), (0.0, 80.0, 0.0)),
+}
+
+SIGHT_TOP_Z = 0.0587
 
 WEAPON_MESH_NAMES = ("mesh_wpn_frame", "mesh_wpn_slide", "mesh_wpn_mag", "mesh_wpn_trigger")
 HAND_MESH_NAMES = ("mesh_hand_R", "mesh_hand_L")
@@ -287,22 +294,6 @@ def _bm_add_cylinder_y(
     return new_verts
 
 
-def _bm_add_bridge_between(
-    bm: Any,
-    p0: Vector,
-    p1: Vector,
-    size_xz: tuple[float, float],
-    mat_idx: int = 0,
-    bevel_width: float = 0.0012,
-) -> list[Any]:
-    """Create a beveled box spanning cleanly from point p0 to point p1 (along local +Y)."""
-    vec = p1 - p0
-    length = max(vec.length, 0.004)
-    mid = 0.5 * (p0 + p1)
-    rot = vec.normalized().to_track_quat("Y", "Z").to_matrix().to_4x4()
-    return _bm_add_box(bm, (size_xz[0], length, size_xz[1]), Matrix.Translation(mid) @ rot, mat_idx=mat_idx, bevel_width=bevel_width)
-
-
 def _finalize_mesh_obj(
     name: str,
     bm: Any,
@@ -366,124 +357,66 @@ def _look_at(obj: Any, target: Vector) -> None:
 # ---------------------------------------------------------------------------
 
 
-def _finger_specs() -> dict[str, dict[str, Any]]:
-    """Define finger knuckle rest positions, phalanx lengths, curl dir, and idle local-X angles.
+FINGERS = ("thumb", "index", "middle", "ring", "pinky")
+FINGER_BONES = tuple(f"{f}_{i:02d}" for f in FINGERS for i in (1, 2, 3))
 
-    Every finger extends straight along its local rest vector when pose rotations are (0, 0, 0).
-    In Pose Mode (Frame 1 idle), every finger bone bends purely around local +X (rot_y == 0, rot_z == 0).
+
+def load_hand_asset() -> dict[str, Any]:
+    """Read the right hand (mesh, own bones, weights) from HAND_BLEND without keeping its objects."""
+    with bpy.data.libraries.load(str(HAND_BLEND)) as (_, dst):
+        dst.objects = ["hand_mesh", "hand_rig"]
+    mesh_obj, rig = dst.objects
+    group_names = {g.index: g.name for g in mesh_obj.vertex_groups}
+    hand = {
+        "verts": [v.co.copy() for v in mesh_obj.data.vertices],
+        "faces": [tuple(p.vertices) for p in mesh_obj.data.polygons],
+        "weights": [{group_names[g.group]: float(g.weight) for g in v.groups if g.weight > 0.0} for v in mesh_obj.data.vertices],
+        "bones": {b.name: (b.matrix_local.copy(), float(b.length)) for b in rig.data.bones},
+    }
+    arm = hand["bones"]["forearm"][0]
+    for i, v in enumerate(hand["verts"]):
+        local = arm.inverted() @ v
+        if local.y > ARM_STRETCH_FROM_M:
+            local.y = ARM_STRETCH_FROM_M + (local.y - ARM_STRETCH_FROM_M) * ARM_STRETCH_FACTOR
+            hand["verts"][i] = arm @ local
+    for obj in (mesh_obj, rig):
+        data = obj.data
+        bpy.data.objects.remove(obj)
+        (bpy.data.meshes if isinstance(data, bpy.types.Mesh) else bpy.data.armatures).remove(data)
+    bpy.ops.outliner.orphans_purge(do_recursive=True)
+    return hand
+
+
+def place_hand(hand: dict[str, Any], grip: dict[str, Any], side: str) -> dict[str, Any]:
+    """Put the hand on the pistol. The pistol is symmetric, so the left hand is the right one mirrored in x.
+
+    A mirrored bone keeps its Y (length) and Z (palm) axes, which makes +X curl the finger on both hands
+    and flips the sign of the sideways spread.
     """
+    place = Matrix.Translation(Vector(grip["wrist_mm"]) * 0.001) @ Euler([math.radians(v) for v in grip["wrist_deg"]], "XYZ").to_matrix().to_4x4()
+    mirror = Matrix.Diagonal((-1.0, 1.0, 1.0, 1.0))
+    left = side == "L"
+
+    def bone_frame(m: Matrix) -> Matrix:
+        m = place @ m
+        return mirror @ m @ mirror if left else m
+
     return {
-        # --- RIGHT HAND (firing hand, inner grip wrap, index straight along frame) ---
-        "thumb.R": {
-            "side": "R",
-            "hand_bone": "hand_ik.R",
-            "base": grip_pt(0.0305, -0.017, 0.020),
-            "dir": Vector((0.0, 0.94, 0.34)).normalized(),
-            "curl_dir": Vector((-1.0, 0.0, 0.0)),
-            "lengths": (0.022, 0.019, 0.015),
-            "radii": ((0.0058, 0.0062), (0.0052, 0.0056), (0.0046, 0.0049)),
-            "idle_deg": (3.0, 2.0, 2.0),
-        },
-        "index.R": {
-            "side": "R",
-            "hand_bone": "hand_ik.R",
-            # Straight along right side of receiver (clear trigger discipline!)
-            "base": Vector((0.0235, 0.012, -0.006)),
-            "dir": Vector((0.0, 1.0, 0.0)).normalized(),
-            "curl_dir": Vector((-1.0, 0.0, 0.0)),
-            "lengths": (0.030, 0.022, 0.017),
-            "radii": ((0.0053, 0.0059), (0.0048, 0.0054), (0.0042, 0.0046)),
-            "idle_deg": (2.0, 2.0, 1.0),
-        },
-        "middle.R": {
-            "side": "R",
-            "hand_bone": "hand_ik.R",
-            "base": grip_pt(0.024, 0.034, 0.043),
-            "dir": _grip_basis()[2],  # +GRIP_FWD
-            "curl_dir": Vector((-1.0, 0.0, 0.0)),
-            "lengths": (0.029, 0.016, 0.012),
-            "radii": ((0.0050, 0.0056), (0.0046, 0.0051), (0.0040, 0.0044)),
-            "idle_deg": (66.0, 34.0, 20.0),
-        },
-        "ring.R": {
-            "side": "R",
-            "hand_bone": "hand_ik.R",
-            "base": grip_pt(0.024, 0.034, 0.060),
-            "dir": _grip_basis()[2],
-            "curl_dir": Vector((-1.0, 0.0, 0.0)),
-            "lengths": (0.028, 0.015, 0.011),
-            "radii": ((0.0048, 0.0054), (0.0044, 0.0049), (0.0038, 0.0042)),
-            "idle_deg": (66.0, 34.0, 20.0),
-        },
-        "pinky.R": {
-            "side": "R",
-            "hand_bone": "hand_ik.R",
-            "base": grip_pt(0.0235, 0.034, 0.077),
-            "dir": _grip_basis()[2],
-            "curl_dir": Vector((-1.0, 0.0, 0.0)),
-            "lengths": (0.025, 0.014, 0.010),
-            "radii": ((0.0044, 0.0050), (0.0040, 0.0045), (0.0036, 0.0040)),
-            "idle_deg": (66.0, 32.0, 20.0),
-        },
-        # --- LEFT HAND (support hand, thumbs-forward outer layer around right fingers) ---
-        "thumb.L": {
-            "side": "L",
-            "hand_bone": "hand_ik.L",
-            # Extended forward cleanly along left side of frame (below slide)
-            "base": Vector((-0.0285, 0.006, 0.008)),
-            "dir": Vector((0.0, 1.0, 0.0)).normalized(),
-            "curl_dir": Vector((1.0, 0.0, 0.0)),
-            "lengths": (0.024, 0.021, 0.016),
-            "radii": ((0.0056, 0.0062), (0.0050, 0.0055), (0.0044, 0.0048)),
-            "idle_deg": (2.0, 2.0, 1.0),
-        },
-        "index.L": {
-            "side": "L",
-            "hand_bone": "hand_ik.L",
-            "base": grip_pt(-0.0365, 0.055, 0.036),
-            "dir": _grip_basis()[2],
-            "curl_dir": Vector((1.0, 0.0, 0.0)),
-            "lengths": (0.036, 0.020, 0.015),
-            "radii": ((0.0048, 0.0054), (0.0044, 0.0049), (0.0038, 0.0043)),
-            "idle_deg": (68.0, 36.0, 22.0),
-        },
-        "middle.L": {
-            "side": "L",
-            "hand_bone": "hand_ik.L",
-            "base": grip_pt(-0.0365, 0.056, 0.0525),
-            "dir": _grip_basis()[2],
-            "curl_dir": Vector((1.0, 0.0, 0.0)),
-            "lengths": (0.038, 0.021, 0.015),
-            "radii": ((0.0048, 0.0054), (0.0044, 0.0049), (0.0038, 0.0043)),
-            "idle_deg": (68.0, 36.0, 22.0),
-        },
-        "ring.L": {
-            "side": "L",
-            "hand_bone": "hand_ik.L",
-            "base": grip_pt(-0.0365, 0.056, 0.069),
-            "dir": _grip_basis()[2],
-            "curl_dir": Vector((1.0, 0.0, 0.0)),
-            "lengths": (0.036, 0.019, 0.014),
-            "radii": ((0.0046, 0.0052), (0.0042, 0.0047), (0.0036, 0.0041)),
-            "idle_deg": (68.0, 36.0, 22.0),
-        },
-        "pinky.L": {
-            "side": "L",
-            "hand_bone": "hand_ik.L",
-            "base": grip_pt(-0.0355, 0.055, 0.085),
-            "dir": _grip_basis()[2],
-            "curl_dir": Vector((1.0, 0.0, 0.0)),
-            "lengths": (0.031, 0.018, 0.013),
-            "radii": ((0.0042, 0.0048), (0.0038, 0.0043), (0.0034, 0.0038)),
-            "idle_deg": (68.0, 34.0, 20.0),
+        "verts": [(mirror @ place if left else place) @ v for v in hand["verts"]],
+        "faces": [tuple(reversed(f)) if left else f for f in hand["faces"]],
+        "weights": hand["weights"],
+        "bones": {name: (bone_frame(m), length) for name, (m, length) in hand["bones"].items()},
+        "idle_deg": {
+            f"{f}_{i + 1:02d}": (pose["curl"][i], (-pose["spread"] if left else pose["spread"]) if i == 0 else 0.0)
+            for f, pose in grip["fingers_deg"].items() for i in range(3)
         },
     }
 
 
 def build_armature(
-    scene: Any,
     collection: Any,
-) -> tuple[Any, dict[str, dict[str, Any]], dict[str, Any], dict[str, float]]:
+    hands: dict[str, dict[str, Any]],
+) -> tuple[Any, dict[str, float]]:
     arm_data = bpy.data.armatures.new(ARMATURE_NAME)
     arm_data.display_type = "OCTAHEDRAL"
     rig_obj = bpy.data.objects.new(ARMATURE_NAME, arm_data)
@@ -509,8 +442,7 @@ def build_armature(
     # wpn_mag: head at top of mag, tail pointing down along MAG_AXIS so local +Y = extraction direction
     mag_head = grip_pt(0.0, 0.0, MAG_S_TOP)
     mag_tail = grip_pt(0.0, 0.0, MAG_S_BOTTOM)
-    b_wpn_mag = eb.new("wpn_mag")
-    b_wpn_mag.parent = b_wpn_root
+    b_wpn_mag = eb.new("wpn_mag")  # no parent: two Child Of constraints decide who carries it
     b_wpn_mag.head = mag_head
     b_wpn_mag.tail = mag_tail
     b_wpn_mag.align_roll(_grip_basis()[2])
@@ -522,101 +454,24 @@ def build_armature(
     b_wpn_trig.tail = Vector((0.0, 0.045, -0.022))
     b_wpn_trig.align_roll(Vector((0.0, -1.0, 0.0)))
 
-    # --- Hand IK & forearm bones ---
-    hand_r_head = grip_pt(0.030, -0.040, 0.052)
-    hand_r_tail = grip_pt(0.030, 0.004, 0.052)
-    b_hand_r = eb.new("hand_ik.R")
-    b_hand_r.head = hand_r_head
-    b_hand_r.tail = hand_r_tail
-    b_hand_r.align_roll(Vector((-1.0, 0.0, 0.0)))
-
-    hand_l_head = grip_pt(-0.042, -0.036, 0.058)
-    hand_l_tail = grip_pt(-0.042, 0.008, 0.058)
-    b_hand_l = eb.new("hand_ik.L")
-    b_hand_l.head = hand_l_head
-    b_hand_l.tail = hand_l_tail
-    b_hand_l.align_roll(Vector((1.0, 0.0, 0.0)))
-
-    # Push elbow anchors far back & low as off-screen DAMPED_TRACK targets (mesh stays human ~0.27 m!)
-    elbow_r_pos = Vector((0.30, -0.58, -0.34))
-    elbow_l_pos = Vector((-0.30, -0.58, -0.34))
-
-    b_elbow_r = eb.new("elbow_anchor.R")
-    b_elbow_r.head = elbow_r_pos
-    b_elbow_r.tail = elbow_r_pos + Vector((0.0, -0.05, 0.0))
-    b_elbow_r.use_deform = False
-
-    b_elbow_l = eb.new("elbow_anchor.L")
-    b_elbow_l.head = elbow_l_pos
-    b_elbow_l.tail = elbow_l_pos + Vector((0.0, -0.05, 0.0))
-    b_elbow_l.use_deform = False
-
-    # Forearms: realistic human length (0.27 m) pointing toward off-screen elbow_anchor
-    forearm_len = 0.270
-    fa_r_dir = (elbow_r_pos - hand_r_head).normalized()
-    forearm_r_head = hand_r_head + fa_r_dir * 0.012
-    forearm_r_tail = forearm_r_head + fa_r_dir * forearm_len
-    b_forearm_r = eb.new("forearm.R")
-    b_forearm_r.parent = b_hand_r
-    b_forearm_r.head = forearm_r_head
-    b_forearm_r.tail = forearm_r_tail
-    b_forearm_r.align_roll(Vector((0.0, 0.0, 1.0)))
-
-    fa_l_dir = (elbow_l_pos - hand_l_head).normalized()
-    forearm_l_head = hand_l_head + fa_l_dir * 0.012
-    forearm_l_tail = forearm_l_head + fa_l_dir * forearm_len
-    b_forearm_l = eb.new("forearm.L")
-    b_forearm_l.parent = b_hand_l
-    b_forearm_l.head = forearm_l_head
-    b_forearm_l.tail = forearm_l_tail
-    b_forearm_l.align_roll(Vector((0.0, 0.0, 1.0)))
-
-    # --- 30 finger bones (straight rest pose, local +Z = inward palmar curl dir) ---
-    finger_specs = _finger_specs()
-    bone_rest_info: dict[str, dict[str, Any]] = {}
-
-    for key, spec in finger_specs.items():
-        fname, side = key.split(".")
-        parent_eb = eb[spec["hand_bone"]]
-        cur_head = spec["base"].copy()
-        direction = spec["dir"].normalized()
-        curl_dir = spec["curl_dir"].normalized()
-        for idx in range(3):
-            bname = f"{fname}_{idx + 1:02d}.{side}"
-            length = spec["lengths"][idx]
-            cur_tail = cur_head + direction * length
-            fb = eb.new(bname)
-            fb.parent = parent_eb
-            fb.use_connect = idx > 0
-            fb.head = cur_head
-            fb.tail = cur_tail
-            fb.align_roll(curl_dir)
-            bone_rest_info[bname] = {
-                "head": cur_head.copy(),
-                "tail": cur_tail.copy(),
-                "dir": direction.copy(),
-                "curl_dir": curl_dir.copy(),
-                "radius": spec["radii"][idx],
-                "length": length,
-                "side": side,
-                "finger": fname,
-                "index": idx + 1,
-                "idle_deg": spec["idle_deg"][idx],
-                "z_axis": fb.z_axis.copy(),
-                "x_axis": fb.x_axis.copy(),
-                "matrix": fb.matrix.copy(),
-            }
-            parent_eb = fb
-            cur_head = cur_tail
+    # --- Hands ---
+    for side, hand in hands.items():
+        anchor = eb.new(f"elbow_anchor.{side}")
+        anchor.head = Vector(ELBOW_ANCHOR_XYZ) * Vector((1.0 if side == "R" else -1.0, 1.0, 1.0))
+        anchor.tail = anchor.head + Vector((0.0, -0.05, 0.0))
+        anchor.use_deform = False
+        for name in ("hand_ik", "forearm", *FINGER_BONES):
+            matrix, length = hand["bones"][name]
+            bone = eb.new(f"{name}.{side}")
+            bone.head, bone.tail = Vector((0.0, 0.0, 0.0)), Vector((0.0, length, 0.0))
+            bone.matrix = matrix
+            bone.length = length
+            if name != "hand_ik":
+                chained = name in FINGER_BONES and not name.endswith("_01")
+                bone.parent = eb[f"{name[:-1]}{int(name[-1]) - 1}.{side}" if chained else f"hand_ik.{side}"]
+                bone.use_connect = chained
 
     true_rolls: dict[str, float] = {b.name: round(float(b.roll), 6) for b in eb}
-    rig_frames = {
-        "hand_ik.R": {"head": hand_r_head.copy(), "matrix": b_hand_r.matrix.copy()},
-        "hand_ik.L": {"head": hand_l_head.copy(), "matrix": b_hand_l.matrix.copy()},
-        "forearm.R": {"head": b_forearm_r.head.copy(), "tail": b_forearm_r.tail.copy(), "matrix": b_forearm_r.matrix.copy()},
-        "forearm.L": {"head": b_forearm_l.head.copy(), "tail": b_forearm_l.tail.copy(), "matrix": b_forearm_l.matrix.copy()},
-        "wpn_mag": {"head": mag_head.copy(), "tail": mag_tail.copy()},
-    }
     bpy.ops.object.mode_set(mode="OBJECT")
 
     # --- Pose constraints, locks & Frame 1 neutral FPS idle pose ---
@@ -654,18 +509,15 @@ def build_armature(
     con_trig.min_x = 0.0
     con_trig.max_x = math.radians(28.0)
 
-    # Magazine: pre-equipped Child Of constraint targeting hand_ik.L (POSE/POSE for rig-transform safety)
-    pb_mag = pb["wpn_mag"]
-    con_mag = pb_mag.constraints.new("CHILD_OF")
-    con_mag.name = "ChildOf_hand_ik_L"
-    con_mag.target = rig_obj
-    con_mag.subtarget = "hand_ik.L"
-    con_mag.owner_space = "POSE"
-    con_mag.target_space = "POSE"
-    con_mag.use_location_x = con_mag.use_location_y = con_mag.use_location_z = True
-    con_mag.use_rotation_x = con_mag.use_rotation_y = con_mag.use_rotation_z = True
-    con_mag.use_scale_x = con_mag.use_scale_y = con_mag.use_scale_z = False
-    con_mag.influence = 0.0
+    # Magazine: carried by the pistol by default, by the left hand while that influence is 1
+    for target, influence in (("wpn_root", 1.0), ("hand_ik.L", 0.0)):
+        con = pb["wpn_mag"].constraints.new("CHILD_OF")
+        con.name = "ChildOf_" + target.replace(".", "_")
+        con.target = rig_obj
+        con.subtarget = target
+        con.owner_space = con.target_space = "POSE"
+        con.use_scale_x = con.use_scale_y = con.use_scale_z = False
+        con.influence = influence
 
     # Forearm tracking toward off-screen elbow anchors
     for side in ("R", "L"):
@@ -677,52 +529,36 @@ def build_armature(
         dt.subtarget = f"elbow_anchor.{side}"
         dt.track_axis = "TRACK_Y"
 
-    # Finger local-X limits & Frame 1 neutral FPS idle curl (strictly Y=0, Z=0)
-    for bname, info in bone_rest_info.items():
-        pbone = pb[bname]
-        pbone.lock_location = (True, True, True)
-        is_thumb = info["finger"] == "thumb"
-        idx = info["index"]
-        if idx == 1:
-            pbone.lock_rotation = (False, True, False)
-            min_x, max_x = (-15.0, 65.0) if is_thumb else (-10.0, 95.0)
-            z_lim = 25.0 if is_thumb else 12.0
-        elif idx == 2:
-            pbone.lock_rotation = (False, True, True)
-            min_x, max_x = (-5.0, 75.0) if is_thumb else (0.0, 105.0)
-            z_lim = 0.0
-        else:
-            pbone.lock_rotation = (False, True, True)
-            min_x, max_x = (-5.0, 80.0) if is_thumb else (0.0, 80.0)
-            z_lim = 0.0
-
-        lim = pbone.constraints.new("LIMIT_ROTATION")
-        lim.name = "Limit_Finger_Curl"
-        lim.owner_space = "LOCAL"
-        lim.use_transform_limit = True
-        lim.use_limit_x = True
-        lim.use_limit_y = True
-        lim.use_limit_z = True
-        lim.min_x = math.radians(min_x)
-        lim.max_x = math.radians(max_x)
-        lim.min_y = 0.0
-        lim.max_y = 0.0
-        lim.min_z = math.radians(-z_lim)
-        lim.max_z = math.radians(z_lim)
-
-        pbone.rotation_euler = Euler((math.radians(info["idle_deg"]), 0.0, 0.0), "XYZ")
+    # Finger limits (curl on X, spread on Z of the first bone only) and the idle grip
+    for side, hand in hands.items():
+        for name in FINGER_BONES:
+            pbone = pb[f"{name}.{side}"]
+            first = name.endswith("_01")
+            pbone.lock_location = (True, True, True)
+            pbone.lock_rotation = (False, True, not first)
+            curl_min, curl_max, spread = FINGER_LIMITS_DEG["thumb" if name.startswith("thumb") else "finger"][int(name[-1]) - 1]
+            lim = pbone.constraints.new("LIMIT_ROTATION")
+            lim.name = "Limit_Finger_Curl"
+            lim.owner_space = "LOCAL"
+            lim.use_transform_limit = True
+            lim.use_limit_x = lim.use_limit_y = lim.use_limit_z = True
+            lim.min_x, lim.max_x = math.radians(curl_min), math.radians(curl_max)
+            lim.min_z, lim.max_z = math.radians(-spread), math.radians(spread)
+            curl, sideways = hand["idle_deg"][name]
+            pbone.rotation_euler = Euler((math.radians(curl), 0.0, math.radians(sideways)), "XYZ")
 
     bpy.context.view_layer.update()
 
-    # Initialize ChildOf_hand_ik_L inverse matrix cleanly for zero-jump at idle pose (POSE space)
-    con_mag.inverse_matrix = pb["hand_ik.L"].matrix.inverted()
+    # Both carriers start with zero offset in the idle grip
+    for con in pb["wpn_mag"].constraints:
+        con.inverse_matrix = pb[con.subtarget].matrix.inverted()
 
     bpy.ops.object.mode_set(mode="OBJECT")
-    return rig_obj, bone_rest_info, rig_frames, true_rolls
+    return rig_obj, true_rolls
 
 
 # ---------------------------------------------------------------------------
-# Procedural pistol & articulated gloved hands meshes
+# Pistol and hand meshes
 # ---------------------------------------------------------------------------
 
 
@@ -800,198 +636,92 @@ def build_weapon_meshes(rig_obj: Any, collection: Any, mat_reg: dict[str, dict[s
     _finalize_mesh_obj("mesh_wpn_trigger", bm_t, [mat_trigger], rig_obj, single_bone="wpn_trigger", collection=collection)
 
 
-def _add_phalanx_segment(
-    bm: Any,
-    bone_info: dict[str, Any],
-    mat_idx: int,
-    vert_group_map: dict[str, list[Any]],
-    bname: str,
-) -> None:
-    """Create a beveled phalanx box along the rest bone with 1.6 mm joint gaps between segments."""
-    head = bone_info["head"]
-    tail = bone_info["tail"]
-    length = bone_info["length"]
-    rx, rz = bone_info["radius"]
-    mid = 0.5 * (head + tail)
-    rot4 = bone_info["matrix"].to_3x3().to_4x4()
-    seg_len = max(length - 0.0016, 0.006)
-    xform = Matrix.Translation(mid) @ rot4
-    verts = _bm_add_box(bm, (rx * 2.0, seg_len, rz * 2.0), xform, mat_idx=mat_idx, bevel_width=min(rx, rz) * 0.30)
-    vert_group_map.setdefault(bname, []).extend(verts)
+def build_hand_meshes(rig_obj: Any, hands: dict[str, dict[str, Any]], collection: Any, mat_reg: dict[str, dict[str, Any]]) -> None:
+    skin = make_matte_material("Mat_Skin", "#BC8B71", roughness=0.62, specular_ior=0.25, material_registry=mat_reg)
+    for side, hand in hands.items():
+        name = f"mesh_hand_{side}"
+        mesh = bpy.data.meshes.new(name)
+        mesh.from_pydata([tuple(v) for v in hand["verts"]], [], hand["faces"])
+        mesh.materials.append(skin)
+        mesh.shade_smooth()
+        obj = bpy.data.objects.new(name, mesh)
+        collection.objects.link(obj)
+        obj.parent = rig_obj
+        obj.lock_scale = (True, True, True)
+        mod = obj.modifiers.new(name="Armature", type="ARMATURE")
+        mod.object = rig_obj
+        for bone in hand["bones"]:
+            group = obj.vertex_groups.new(name=f"{bone}.{side}")
+            for i, weights in enumerate(hand["weights"]):
+                if bone in weights:
+                    group.add([i], weights[bone], "REPLACE")
+    press_skin("mesh_hand_R", WEAPON_MESH_NAMES)
+    press_skin("mesh_hand_L", (*WEAPON_MESH_NAMES, "mesh_hand_R"))
 
 
-def _add_forearm_mesh(
-    bm: Any,
-    head: Vector,
-    tail: Vector,
-    rot_mat: Matrix,
-    radius_wrist: float,
-    radius_elbow: float,
-    mat_idx: int,
-    vert_group_map: dict[str, list[Any]],
-    bname: str,
-) -> None:
-    """Create a realistic tapered sleeve (~0.27 m long, ~0.064->0.090 m diameter) with beveled elbow cap."""
-    vec = tail - head
-    seg_len = vec.length
-    mid = head + vec.normalized() * (0.5 * seg_len)
-    rot4 = rot_mat.to_3x3().to_4x4()
-    xform = Matrix.Translation(mid) @ rot4 @ Matrix.Rotation(-math.pi * 0.5, 4, "X")
-    prev_verts = set(bm.verts)
-    prev_faces = set(bm.faces)
-    bmesh.ops.create_cone(
-        bm,
-        cap_ends=True,
-        cap_tris=False,
-        segments=14,
-        radius1=radius_wrist,
-        radius2=radius_elbow,
-        depth=seg_len,
-        matrix=xform,
-    )
-    # Gently bevel end-cap rings so sleeves have clean rounded cuffs/elbow ends
-    new_verts = [v for v in bm.verts if v not in prev_verts]
-    new_vert_set = set(new_verts)
-    cap_edges = [
-        e for e in bm.edges
-        if e.verts[0] in new_vert_set and e.verts[1] in new_vert_set
-        and any(len(f.verts) > 4 for f in e.link_faces)
-    ]
-    if cap_edges:
-        bmesh.ops.bevel(
-            bm,
-            geom=cap_edges,
-            offset=0.004,
-            segments=1,
-            affect="EDGES",
-            clamp_overlap=True,
-        )
-        new_verts = [v for v in bm.verts if v not in prev_verts]
-    for f in bm.faces:
-        if f not in prev_faces:
-            f.material_index = mat_idx
-            f.smooth = True
-    vert_group_map.setdefault(bname, []).extend(new_verts)
+def press_skin(hand_name: str, obstacles: tuple[str, ...], step: float = 0.0004, max_rounds: int = 60) -> None:
+    """Flatten the skin where the idle grip presses into the pistol or the other hand.
+
+    Real skin gives way by a few millimetres. The idle pose must start with zero clipping, so the touching
+    vertices are moved inwards along their own normals until nothing crosses, with a soft edge around them.
+    """
+    bpy.context.view_layer.update()
+    depsgraph = bpy.context.evaluated_depsgraph_get()
+    obj = bpy.data.objects[hand_name]
+    mesh = obj.data
+    posed = obj.evaluated_get(depsgraph).to_mesh()
+    base = [v.co.copy() for v in posed.vertices]
+    normals = [v.normal.copy() for v in posed.vertices]
+    faces = [tuple(p.vertices) for p in mesh.polygons]
+    neighbours: list[set[int]] = [set() for _ in base]
+    for e in mesh.edges:
+        a, b = e.vertices
+        neighbours[a].add(b)
+        neighbours[b].add(a)
+    walls = [_eval_world_bvh(bpy.data.objects[n], depsgraph) for n in obstacles]
+    inward = [0.0] * len(base)
+    for _ in range(max_rounds):
+        coords = [p - n * d for p, n, d in zip(base, normals, inward)]
+        tree = BVHTree.FromPolygons(coords, faces)
+        touching = {v for wall in walls for f, _ in tree.overlap(wall) for v in faces[f]}
+        for wall in walls:
+            for i, p in enumerate(coords):
+                loc, normal, _, dist = wall.find_nearest(p, 0.006)
+                if loc is not None and (p - loc).dot(normal) < 0.0 and _is_inside(wall, p):
+                    touching.add(i)
+        if not touching:
+            break
+        for i in touching:
+            inward[i] += step
+        for _ in range(2):
+            inward = [max(d, 0.75 * sum(inward[k] for k in near) / len(near)) for d, near in zip(inward, neighbours)]
+    else:
+        raise RuntimeError(f"{hand_name} still clips in the idle grip")
+
+    bones = obj.parent.pose.bones
+    skin = {g.index: bones[g.name].matrix @ bones[g.name].bone.matrix_local.inverted() for g in obj.vertex_groups}
+    for v, n, d in zip(mesh.vertices, normals, inward):
+        if d > 0.0:
+            total = sum(g.weight for g in v.groups)
+            blend = sum((skin[g.group] * (g.weight / total) for g in v.groups), Matrix.Diagonal((0.0, 0.0, 0.0, 0.0)))
+            v.co = v.co - blend.to_3x3().inverted() @ (n * d)
+    mesh.update()
+    print(f"[build_base_scene] {hand_name}: skin pressed by up to {max(inward) * 1000:.1f} mm at {sum(d > 0.0005 for d in inward)} vertices")
 
 
-def build_hand_meshes(
-    rig_obj: Any,
-    bone_rest_info: dict[str, dict[str, Any]],
-    rig_frames: dict[str, Any],
-    collection: Any,
-    mat_reg: dict[str, dict[str, Any]],
-) -> None:
-    # Distinct warm (R) vs cool (L) matte palettes; cuffs lifted from #647080 backdrop & #4B5563 floor
-    mats_r = [
-        make_matte_material("Mat_Hand_R_Palm", "#5E6454", roughness=0.80, specular_ior=0.14, material_registry=mat_reg),
-        make_matte_material("Mat_Hand_R_Mid", "#7A836E", roughness=0.78, specular_ior=0.15, material_registry=mat_reg),
-        make_matte_material("Mat_Hand_R_Tip", "#ADB296", roughness=0.76, specular_ior=0.15, material_registry=mat_reg),
-        make_matte_material("Mat_Hand_R_Cuff", "#8A8172", roughness=0.82, specular_ior=0.12, material_registry=mat_reg),
-    ]
-    mats_l = [
-        make_matte_material("Mat_Hand_L_Palm", "#3A4F63", roughness=0.80, specular_ior=0.14, material_registry=mat_reg),
-        make_matte_material("Mat_Hand_L_Mid", "#567999", roughness=0.78, specular_ior=0.15, material_registry=mat_reg),
-        make_matte_material("Mat_Hand_L_Tip", "#8AB4D6", roughness=0.76, specular_ior=0.15, material_registry=mat_reg),
-        make_matte_material("Mat_Hand_L_Cuff", "#6F87A3", roughness=0.82, specular_ior=0.12, material_registry=mat_reg),
-    ]
-
-    grip_r = _grip_rot_matrix().to_4x4()
-
-    # --- Right Hand Mesh (`mesh_hand_R`) ---
-    bm_r = bmesh.new()
-    vg_r: dict[str, list[Any]] = {}
-    palm_r_verts = _bm_add_box(
-        bm_r,
-        (0.013, 0.068, 0.068),
-        Matrix.Translation(grip_pt(0.0255, 0.000, 0.052)) @ grip_r,
-        mat_idx=0,
-        bevel_width=0.0022,
-    )
-    vg_r.setdefault("hand_ik.R", []).extend(palm_r_verts)
-
-    # Backstrap web (behind grip, clears backstrap by ~4 mm)
-    web_r_verts = _bm_add_box(
-        bm_r,
-        (0.036, 0.009, 0.058),
-        Matrix.Translation(grip_pt(0.014, -0.032, 0.052)) @ grip_r,
-        mat_idx=0,
-        bevel_width=0.002,
-    )
-    vg_r.setdefault("hand_ik.R", []).extend(web_r_verts)
-
-    # Metacarpal bridge connecting upper-front palm.R cleanly to index_01.R base (eliminates floating index!)
-    idx_r_base = bone_rest_info["index_01.R"]["head"]
-    bridge_idx_r = _bm_add_bridge_between(
-        bm_r,
-        grip_pt(0.0255, -0.004, 0.020),
-        idx_r_base + Vector((0.0, -0.002, 0.0)),
-        (0.0115, 0.014),
-        mat_idx=0,
-        bevel_width=0.0014,
-    )
-    vg_r.setdefault("hand_ik.R", []).extend(bridge_idx_r)
-
-    # Wrist collar socket bridging palm.R back edge to forearm.R cuff
-    fa_r = rig_frames["forearm.R"]
-    wrist_r = _bm_add_box(
-        bm_r,
-        (0.024, 0.022, 0.030),
-        Matrix.Translation(rig_frames["hand_ik.R"]["head"]) @ grip_r,
-        mat_idx=0,
-        bevel_width=0.003,
-    )
-    vg_r.setdefault("hand_ik.R", []).extend(wrist_r)
-
-    _add_forearm_mesh(bm_r, fa_r["head"], fa_r["tail"], fa_r["matrix"], 0.032, 0.045, 3, vg_r, "forearm.R")
-
-    for bname, info in bone_rest_info.items():
-        if info["side"] == "R":
-            _add_phalanx_segment(bm_r, info, info["index"] - 1, vg_r, bname)
-
-    _finalize_mesh_obj("mesh_hand_R", bm_r, mats_r, rig_obj, vert_group_map=vg_r, collection=collection)
-
-    # --- Left Hand Mesh (`mesh_hand_L`) ---
-    bm_l = bmesh.new()
-    vg_l: dict[str, list[Any]] = {}
-    palm_l_verts = _bm_add_box(
-        bm_l,
-        (0.013, 0.084, 0.066),
-        Matrix.Translation(grip_pt(-0.0415, 0.013, 0.058)) @ grip_r,
-        mat_idx=0,
-        bevel_width=0.0022,
-    )
-    vg_l.setdefault("hand_ik.L", []).extend(palm_l_verts)
-
-    # Thenar / thumb-metacarpal bridge connecting palm.L directly up to thumb_01.L base (eliminates floating thumb!)
-    th_l_base = bone_rest_info["thumb_01.L"]["head"]
-    bridge_th_l = _bm_add_bridge_between(
-        bm_l,
-        grip_pt(-0.040, 0.004, 0.028),
-        th_l_base + Vector((-0.002, -0.002, -0.001)),
-        (0.012, 0.014),
-        mat_idx=0,
-        bevel_width=0.0015,
-    )
-    vg_l.setdefault("hand_ik.L", []).extend(bridge_th_l)
-
-    # Wrist collar socket bridging palm.L back edge to forearm.L cuff
-    fa_l = rig_frames["forearm.L"]
-    wrist_l = _bm_add_box(
-        bm_l,
-        (0.024, 0.022, 0.030),
-        Matrix.Translation(rig_frames["hand_ik.L"]["head"]) @ grip_r,
-        mat_idx=0,
-        bevel_width=0.003,
-    )
-    vg_l.setdefault("hand_ik.L", []).extend(wrist_l)
-
-    _add_forearm_mesh(bm_l, fa_l["head"], fa_l["tail"], fa_l["matrix"], 0.031, 0.044, 3, vg_l, "forearm.L")
-
-    for bname, info in bone_rest_info.items():
-        if info["side"] == "L":
-            _add_phalanx_segment(bm_l, info, info["index"] - 1, vg_l, bname)
-
-    _finalize_mesh_obj("mesh_hand_L", bm_l, mats_l, rig_obj, vert_group_map=vg_l, collection=collection)
+def _is_inside(tree: Any, point: Vector) -> bool:
+    """Odd number of surface crossings along a ray, majority of three directions."""
+    votes = 0
+    for direction in (Vector((0.31, 0.17, 0.93)), Vector((-0.87, 0.41, 0.27)), Vector((0.23, -0.95, -0.19))):
+        origin, crossings = point.copy(), 0
+        while crossings < 32:
+            loc, _, _, _ = tree.ray_cast(origin, direction, 1.0)
+            if loc is None:
+                break
+            crossings += 1
+            origin = loc + direction.normalized() * 1e-6
+        votes += crossings % 2
+    return votes >= 2
 
 
 # ---------------------------------------------------------------------------
@@ -1000,11 +730,15 @@ def build_hand_meshes(
 
 
 def build_sockets(rig_obj: Any, collection: Any) -> dict[str, dict[str, Any]]:
+    straight = Matrix.Identity(3)
     socket_defs = [
-        ("socket_trigger", "wpn_root", Vector((0.0, 0.044, -0.012)), Matrix.Identity(3)),
+        ("socket_trigger", "wpn_trigger", Vector((0.0, 0.0478, -0.0135)), straight),  # front face, where the finger presses
         ("socket_grip", "wpn_root", grip_pt(0.0, 0.0, 0.052), _grip_rot_matrix()),
         ("socket_mag_well", "wpn_root", grip_pt(0.0, 0.0, 0.100), _grip_rot_matrix()),
-        ("socket_slide_grab", "wpn_slide", Vector((0.0, -0.015, 0.038)), Matrix.Identity(3)),
+        ("socket_mag_base", "wpn_mag", grip_pt(0.0, 0.0, MAG_S_BOTTOM), _grip_rot_matrix()),
+        ("socket_slide_grab", "wpn_slide", Vector((0.0, -0.0175, 0.0355)), straight),
+        ("socket_sight_rear", "wpn_slide", Vector((0.0, -0.031, SIGHT_TOP_Z)), straight),
+        ("socket_sight_front", "wpn_slide", Vector((0.0, 0.119, SIGHT_TOP_Z)), straight),
     ]
     bpy.context.view_layer.update()
     manifest_sockets: dict[str, dict[str, Any]] = {}
@@ -1196,33 +930,6 @@ def _fps_composition_report(scene: Any, cam: Any) -> dict[str, Any]:
     }
 
 
-def _create_camera(
-    name: str,
-    location: tuple[float, float, float],
-    target: tuple[float, float, float],
-    collection: Any,
-    fov_deg: float | None = None,
-    lens_mm: float | None = None,
-) -> Any:
-    cdata = bpy.data.cameras.new(name)
-    cdata.clip_start = 0.01
-    cdata.clip_end = 50.0
-    cdata.sensor_fit = "HORIZONTAL"
-    cdata.sensor_width = 36.0
-    if fov_deg is not None:
-        cdata.lens_unit = "FOV"
-        cdata.angle = math.radians(fov_deg)
-    elif lens_mm is not None:
-        cdata.lens_unit = "MILLIMETERS"
-        cdata.lens = lens_mm
-    cobj = bpy.data.objects.new(name, cdata)
-    collection.objects.link(cobj)
-    cobj.location = Vector(location)
-    _look_at(cobj, Vector(target))
-    _lock_obj_scale(cobj)
-    return cobj
-
-
 def build_cameras_and_check_framing(scene: Any, collection: Any) -> dict[str, Any]:
     cam_fps = _create_camera(
         FPS_CAM_NAME,
@@ -1407,6 +1114,98 @@ def _serialize_constraint(con: Any) -> dict[str, Any]:
     return data
 
 
+def collect_solids(rig_obj: Any) -> list[dict[str, Any]]:
+    """The pistol as closed convex solids, each as planes (normal, offset) in the rest space of its bone.
+
+    The grader measures how deep a hand sinks into them. The hollow grip and the hollow slide count as
+    filled, because no hand may be inside them either. The magazine is tested against the real walls.
+    """
+    def name_of(mesh_name: str, lo: Any, hi: Any) -> str | None:
+        if mesh_name == "mesh_wpn_trigger":
+            return "trigger"
+        if mesh_name == "mesh_wpn_mag":
+            return "mag_body" if hi.z > -0.05 else "mag_base"
+        if mesh_name == "mesh_wpn_slide":
+            if hi.z > 0.054:
+                return "sight_front" if lo.y > 0.0 else ("sight_rear_left" if hi.x < 0.0 else "sight_rear_right")
+            return "slide" if hi.y - lo.y > 0.1 else None  # the serrations are only decoration
+        if lo.z > 0.025:
+            return "barrel"
+        if hi.y - lo.y > 0.15:
+            return "receiver"
+        if lo.y > 0.06:
+            return "guard_front"
+        return "guard_bottom" if hi.z < -0.02 else "grip"
+
+    solids: list[dict[str, Any]] = []
+    for mesh_name in WEAPON_MESH_NAMES:
+        obj = bpy.data.objects[mesh_name]
+        bone = obj.vertex_groups[0].name
+        parts: dict[str, list[Any]] = {}
+        for island in _mesh_islands(obj.data):
+            lo, hi = (Vector([pick(co[i] for co in island) for i in range(3)]) for pick in (min, max))
+            part = name_of(mesh_name, lo, hi)
+            if part:
+                parts.setdefault(part, []).extend(island)
+            if part == "grip":
+                parts[f"magwell_wall_{len(parts)}"] = island
+        to_bone = rig_obj.data.bones[bone].matrix_local.inverted()
+        for part, points in parts.items():
+            bm = bmesh.new()
+            for co in points:
+                bm.verts.new(to_bone @ co)
+            bmesh.ops.convex_hull(bm, input=bm.verts[:])
+            planes = sorted({(*(round(float(c), 5) for c in f.normal), round(float(f.normal.dot(f.verts[0].co)), 6)) for f in bm.faces if f.calc_area() > 1e-10})
+            corners = sorted({tuple(round(float(c), 6) for c in v.co) for v in bm.verts if v.link_faces})
+            bm.free()
+            solids.append({"name": part, "mesh": mesh_name, "bone": bone, "planes": planes, "corners": corners})
+    return solids
+
+
+def collect_hand_regions(rig_obj: Any, hand: dict[str, Any]) -> dict[str, list[int]]:
+    """Vertices of the palm and of the finger pads, the same for both hands."""
+    normals = bpy.data.objects["mesh_hand_R"].data.vertices
+    regions: dict[str, list[int]] = {}
+    for i, weights in enumerate(hand["weights"]):
+        bone = max(weights, key=weights.get)
+        if bone == "forearm":
+            continue
+        towards_palm = rig_obj.data.bones[f"{bone}.R"].z_axis.dot(normals[i].normal)
+        if towards_palm > 0.5:
+            regions.setdefault("palm" if bone == "hand_ik" else bone.split("_")[0], []).append(i)
+    return regions
+
+
+def _mesh_islands(mesh: Any) -> list[list[Any]]:
+    """Vertex positions of the separate parts of a mesh, in the order they were added."""
+    owner = list(range(len(mesh.vertices)))
+
+    def find(i: int) -> int:
+        while owner[i] != i:
+            i = owner[i]
+        return i
+
+    for e in mesh.edges:
+        a, b = sorted((find(e.vertices[0]), find(e.vertices[1])))
+        owner[b] = a
+    groups: dict[int, list[Any]] = {}
+    for i, v in enumerate(mesh.vertices):
+        groups.setdefault(find(i), []).append(v.co.copy())
+    return [groups[k] for k in sorted(groups)]
+
+
+def save_blend(path: Path) -> None:
+    """Save without the machine's own folders, which Blender stores with the interface."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    bpy.context.preferences.filepaths.save_version = 0
+    bpy.ops.wm.save_as_mainfile(filepath=str(path), compress=False)
+    data = path.read_bytes()
+    for home in {str(Path.home()), Path.home().as_posix()}:
+        for text in {home, home.replace("\\", "\\\\")}:
+            data = data.replace(text.encode(), b"." * len(text.encode()))
+    path.write_bytes(data)
+
+
 def collect_manifest(
     scene: Any,
     rig_obj: Any,
@@ -1415,6 +1214,7 @@ def collect_manifest(
     collisions: dict[str, int],
     true_rolls: dict[str, float],
     mat_reg: dict[str, dict[str, Any]],
+    hand_regions: dict[str, list[int]],
 ) -> dict[str, Any]:
     meshes_info: dict[str, Any] = {}
     for name in list(WEAPON_MESH_NAMES) + list(HAND_MESH_NAMES):
@@ -1452,7 +1252,7 @@ def collect_manifest(
 
     _, _, _, mag_axis = _grip_basis()
     return {
-        "schema": "fps_animbench_scene_manifest_v2",
+        "schema": "fps_animbench_scene_manifest_v3",
         "blender_version": bpy.app.version_string,
         "animation": {
             "frame_start": int(scene.frame_start),
@@ -1472,19 +1272,9 @@ def collect_manifest(
         },
         "armature": ARMATURE_NAME,
         "armature_matrix_world": [[round(float(c), 6) for c in row] for row in rig_obj.matrix_world],
-        "child_of_contract": {
-            "bone": "wpn_mag",
-            "constraint": "ChildOf_hand_ik_L",
-            "target_bone": "hand_ik.L",
-            "space": "POSE/POSE",
-            "note": (
-                "inverse_matrix is not keyframeable in Blender. For single-grab reloads, snap "
-                "hand_ik.L to mag baseplate, update inverse_matrix = hand_ik.L.matrix.inverted(), "
-                "and use CONSTANT interpolation on influence. For multi-stage reloads (drop old + "
-                "grab fresh), bake per-frame transforms to wpn_mag. Always export glTF with "
-                "export_bake_animation=True and export_force_sampling=True."
-            ),
-        },
+        "grip_pose": {b.name: [[round(float(c), 6) for c in row] for row in rig_obj.pose.bones[b.name].matrix] for b in rig_obj.data.bones},
+        "solids": collect_solids(rig_obj),
+        "hand_regions": hand_regions,
         "materials": mat_reg,
         "meshes": meshes_info,
         "bone_count": len(bones_info),
@@ -1541,25 +1331,27 @@ def blender_main(args: argparse.Namespace) -> None:
     scene.collection.children.link(col_sock)
 
     mat_reg: dict[str, dict[str, Any]] = {}
-    rig_obj, bone_rest_info, rig_frames, true_rolls = build_armature(scene, col_rig)
+    grip = json.loads(HAND_GRIP.read_text(encoding="utf-8"))
+    hand = load_hand_asset()
+    hands = {"R": place_hand(hand, grip["right"], "R"), "L": place_hand(hand, grip["left"], "L")}
+    rig_obj, true_rolls = build_armature(col_rig, hands)
     build_weapon_meshes(rig_obj, col_rig, mat_reg)
-    build_hand_meshes(rig_obj, bone_rest_info, rig_frames, col_rig, mat_reg)
+    build_hand_meshes(rig_obj, hands, col_rig, mat_reg)
     sockets = build_sockets(rig_obj, col_sock)
     build_studio_environment(scene, col_env, mat_reg)
     framing = build_cameras_and_check_framing(scene, col_env)
 
     collisions = check_all_collisions(scene, frame=1)
     total_hits = sum(collisions.values())
-    manifest = collect_manifest(scene, rig_obj, sockets, framing, collisions, true_rolls, mat_reg)
+    manifest = collect_manifest(scene, rig_obj, sockets, framing, collisions, true_rolls, mat_reg, collect_hand_regions(rig_obj, hand))
 
     out_blend = Path(args.out).resolve()
-    out_blend.parent.mkdir(parents=True, exist_ok=True)
-    bpy.ops.wm.save_as_mainfile(filepath=str(out_blend))
+    save_blend(out_blend)
 
     out_manifest = Path(args.manifest).resolve()
     out_manifest.parent.mkdir(parents=True, exist_ok=True)
     with open(out_manifest, "w", encoding="utf-8", newline="\n") as fh:
-        fh.write(json.dumps(manifest, indent=2) + "\n")
+        fh.write(json.dumps(manifest, separators=(",", ":")) + "\n")
 
     print(
         f"[build_base_scene] Saved {out_blend} | pistol={manifest['units']['pistol_length_m']:.4f}m | "

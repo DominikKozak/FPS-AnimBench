@@ -57,6 +57,14 @@ ALL_MESH_NAMES = WEAPON_MESH_NAMES + HAND_MESH_NAMES
 STUDIO_FLOOR_NAME = "env_studio_floor"
 HEADER_HEIGHT = 40
 SUBHEADER_HEIGHT = 24
+# Wrists bend 38-46 deg in the idle grip; a person reaches about 70-80.
+WRIST_LIMIT_DEG = 75.0
+# A finger or palm this close to a part counts as touching it.
+GRASP_TOUCH_M = 0.005
+# Overlap up to this depth is skin contact, not clipping (same as `clip_free_mm` in the task limits).
+CLIP_VISIBLE_M = 0.003
+# Two soft hands pressed together may overlap this much more.
+HANDS_SOFT_M = 0.002
 # Interpolated positions tested between two frames for hand-through-weapon tunnelling.
 SWEEP_STEPS = (0.25, 0.5, 0.75)
 
@@ -182,7 +190,7 @@ def composite_xray_outputs(telemetry: dict[str, Any], out_dir: Path, make_clip: 
         slide_mm = float(tf["mechanics"]["slide_travel_m"]) * 1000.0
         mag_mm = float(tf["mechanics"]["mag_axis_disp_m"]) * 1000.0
         trig_deg = float(tf["mechanics"]["trigger_pull_deg"])
-        idx_trig_mm = float(tf["contacts"]["index_to_trigger_m"]) * 1000.0
+        idx_trig_mm = float(tf["contacts"]["index_trigger_gap_m"]) * 1000.0
         child_inf = float(tf["mechanics"]["child_of_influence"])
         wrist_l = float(tf["anatomy"]["wrist_bend_deg"]["L"])
         wrist_r = float(tf["anatomy"]["wrist_bend_deg"]["R"])
@@ -374,124 +382,148 @@ def _eval_world_bvh(obj: Any, depsgraph: Any) -> tuple[Any, Any]:
     return tree, coords
 
 
-def _unique_directions(vectors: Any) -> list[int]:
-    """Indices of vectors that point in distinct directions (sign-insensitive)."""
-    keep: list[int] = []
-    for i, v in enumerate(vectors):
-        if np.linalg.norm(v) < 1e-9:
-            continue
-        u = v / np.linalg.norm(v)
-        if all(abs(float(np.dot(u, vectors[k] / np.linalg.norm(vectors[k])))) < 0.9995 for k in keep):
-            keep.append(i)
-    return keep
+class Solids:
+    """The pistol as convex solids (manifest `solids`), each moving with its bone."""
+
+    def __init__(self, manifest: dict[str, Any]) -> None:
+        self.items = []
+        for solid in manifest["solids"]:
+            planes = np.array(solid["planes"], dtype=float)
+            self.items.append({
+                "name": solid["name"], "bone": solid["bone"],
+                "normals": planes[:, :3], "offsets": planes[:, 3],
+                "samples": _surface_samples(solid["corners"]),
+            })
+
+    def named(self, *names: str) -> list[dict[str, Any]]:
+        return [s for s in self.items if s["name"] in names]
+
+    def walls(self) -> list[dict[str, Any]]:
+        return [s for s in self.items if s["name"].startswith("magwell_wall") or s["name"] == "receiver"]
+
+    def outer(self) -> list[dict[str, Any]]:
+        return [s for s in self.items if not s["name"].startswith("magwell_wall")]
 
 
-def _build_convex_islands(mesh: Any) -> list[dict[str, Any]]:
-    """Split a mesh into its closed, rigid blockout islands for exact convex overlap depth.
-
-    Every weapon and hand part of the rig is a separate convex solid bound to one bone. Islands
-    that are not convex (the sleeve cuff) are flagged so a hull depth is only trusted when the
-    BVH also reports crossing polygons.
-    """
-    coords = np.array([v.co[:] for v in mesh.vertices], dtype=float)
-    parent = list(range(len(coords)))
-
-    def find(i: int) -> int:
-        while parent[i] != i:
-            parent[i] = parent[parent[i]]
-            i = parent[i]
-        return i
-
-    for e in mesh.edges:
-        a, b = find(e.vertices[0]), find(e.vertices[1])
-        if a != b:
-            parent[a] = b
-    groups: dict[int, list[int]] = {}
-    for i in range(len(coords)):
-        groups.setdefault(find(i), []).append(i)
-
-    islands: list[dict[str, Any]] = []
-    for verts in groups.values():
-        members = set(verts)
-        tris = [tuple(p.vertices[:3]) for p in mesh.polygons if p.vertices[0] in members]
-        edges = [tuple(e.vertices) for e in mesh.edges if e.vertices[0] in members]
-        normals = np.array([np.cross(coords[b] - coords[a], coords[c] - coords[a]) for a, b, c in tris])
-        dirs = np.array([coords[b] - coords[a] for a, b in edges])
-        pts = coords[verts]
-        convex = True
-        for (a, _b, _c), n in zip(tris, normals):
-            ln = np.linalg.norm(n)
-            if ln > 1e-12 and float(((pts - coords[a]) @ (n / ln)).max()) > 2e-4:
-                convex = False
-                break
-        islands.append({
-            "verts": np.array(verts),
-            "tris": np.array([tris[i] for i in _unique_directions(normals)]),
-            "edges": np.array([edges[i] for i in _unique_directions(dirs)]),
-            "convex": convex,
-        })
-    return islands
+def _surface_samples(corners: list[list[float]], spacing: float = 0.004) -> Any:
+    """Points spread over the surface of a convex solid."""
+    bm = bmesh.new()
+    for co in corners:
+        bm.verts.new(co)
+    bmesh.ops.convex_hull(bm, input=bm.verts[:])
+    for _ in range(8):
+        long_edges = [e for e in bm.edges if e.calc_length() > spacing]
+        if not long_edges:
+            break
+        bmesh.ops.subdivide_edges(bm, edges=long_edges, cuts=1)
+        bmesh.ops.triangulate(bm, faces=bm.faces[:])
+    points = np.array([v.co[:] for v in bm.verts], dtype=float)
+    bm.free()
+    return points
 
 
-def _sat_depth(pa: Any, ia: dict[str, Any], pb: Any, ib: dict[str, Any]) -> float:
-    """Minimum translation (m) separating two convex islands; 0.0 when they do not overlap."""
-    def face_axes(p: Any, isl: dict[str, Any]) -> Any:
-        t = isl["tris"]
-        return np.cross(p[t[:, 1]] - p[t[:, 0]], p[t[:, 2]] - p[t[:, 0]])
-
-    ea = pa[ia["edges"][:, 1]] - pa[ia["edges"][:, 0]]
-    eb = pb[ib["edges"][:, 1]] - pb[ib["edges"][:, 0]]
-    cross = np.cross(ea[:, None, :], eb[None, :, :]).reshape(-1, 3)
-    axes = np.concatenate([face_axes(pa, ia), face_axes(pb, ib), cross])
-    norms = np.linalg.norm(axes, axis=1)
-    scale = np.concatenate([
-        np.full(len(ia["tris"]) + len(ib["tris"]), 1e-12),
-        np.full(len(cross), 1e-3 * float(np.linalg.norm(ea, axis=1).max() * np.linalg.norm(eb, axis=1).max())),
-    ])
-    axes = axes[norms > scale] / norms[norms > scale][:, None]
-    qa = pa[ia["verts"]] @ axes.T
-    qb = pb[ib["verts"]] @ axes.T
-    overlap = np.minimum(qa.max(0) - qb.min(0), qb.max(0) - qa.min(0))
-    return max(0.0, float(overlap.min()))
+def _to_local(points: Any, bone_matrix: Any) -> Any:
+    return (points - bone_matrix[:3, 3]) @ bone_matrix[:3, :3]
 
 
-def _hand_weapon_depth(
-    coords: dict[str, Any],
-    islands: dict[str, list[dict[str, Any]]],
-    crossing_pairs: dict[str, int] | None = None,
-) -> tuple[float, str | None]:
-    """Deepest hand-vs-weapon overlap in metres and the mesh pair causing it."""
-    boxes = {
-        mn: [(coords[mn][i["verts"]].min(0), coords[mn][i["verts"]].max(0)) for i in islands[mn]]
-        for mn in ALL_MESH_NAMES
-    }
-    best, best_pair = 0.0, None
-    for wn in WEAPON_MESH_NAMES:
-        for hn in HAND_MESH_NAMES:
-            pair = f"{wn}__{hn}"
-            for wi, w_isl in enumerate(islands[wn]):
-                w_lo, w_hi = boxes[wn][wi]
-                for hi, h_isl in enumerate(islands[hn]):
-                    h_lo, h_hi = boxes[hn][hi]
-                    if not bool(((w_lo < h_hi) & (h_lo < w_hi)).all()):
-                        continue
-                    if not (w_isl["convex"] and h_isl["convex"]) and not (crossing_pairs or {}).get(pair):
-                        continue
-                    depth = _sat_depth(coords[wn], w_isl, coords[hn], h_isl)
-                    if depth > best:
-                        best, best_pair = depth, pair
-    return best, best_pair
+def _to_world(points: Any, bone_matrix: Any) -> Any:
+    return points @ bone_matrix[:3, :3].T + bone_matrix[:3, 3]
 
 
-def _mesh_gap(tree_a: Any, coords_a: Any, tree_b: Any, coords_b: Any) -> float:
-    """Vertex-to-surface distance between two meshes (0 when a vertex touches the other surface)."""
-    best = math.inf
-    for tree, pts in ((tree_a, coords_b), (tree_b, coords_a)):
-        for pt in pts:
-            hit = tree.find_nearest(Vector(pt), best) if best < math.inf else tree.find_nearest(Vector(pt))
-            if hit[3] is not None and hit[3] < best:
-                best = float(hit[3])
+def _distance_to_solid(points: Any, solid: dict[str, Any], bones: dict[str, Any]) -> Any:
+    """Signed distance of points to a convex solid; negative inside."""
+    return (_to_local(points, bones[solid["bone"]]) @ solid["normals"].T - solid["offsets"]).max(axis=1)
+
+
+def _gap(points: Any, solids: list[dict[str, Any]], bones: dict[str, Any]) -> float:
+    """Distance of the nearest of the points to the nearest solid (0 when touching)."""
+    return max(0.0, min(float(_distance_to_solid(points, s, bones).min()) for s in solids))
+
+
+def _inside_depth(points: Any, tree: Any, box: tuple[Any, Any]) -> float:
+    """How deep the deepest of the points sits inside a closed mesh."""
+    keep = points[((points > box[0]) & (points < box[1])).all(axis=1)]
+    best = 0.0
+    for p in keep:
+        point = Vector(p)
+        loc, normal, _, dist = tree.find_nearest(point)
+        if loc is not None and dist > best and (point - loc).dot(normal) < 0.0 and _ray_inside(tree, point):
+            best = float(dist)
     return best
+
+
+def _ray_inside(tree: Any, point: Any) -> bool:
+    """Odd number of surface crossings, majority of three directions."""
+    votes = 0
+    for direction in ((0.31, 0.17, 0.93), (-0.87, 0.41, 0.27), (0.23, -0.95, -0.19)):
+        d = Vector(direction).normalized()
+        origin, crossings = point.copy(), 0
+        while crossings < 32:
+            loc = tree.ray_cast(origin, d, 1.0)[0]
+            if loc is None:
+                break
+            crossings += 1
+            origin = loc + d * 1e-6
+        votes += crossings % 2
+    return votes >= 2
+
+
+def _hand_weapon_depth(coords: dict[str, Any], trees: dict[str, Any] | None, solids: Solids, bones: dict[str, Any]) -> tuple[float, str | None]:
+    """Deepest hand-vs-pistol overlap in metres and the parts causing it.
+
+    Skin points are tested against the solids; with trees the surface of the solids is also tested against
+    the hand, which finds thin parts (trigger guard) running through a finger.
+    """
+    best, where = 0.0, None
+    for hand in HAND_MESH_NAMES:
+        points = coords[hand]
+        lo, hi = points.min(0), points.max(0)
+        for solid in solids.outer():
+            samples = _to_world(solid["samples"], bones[solid["bone"]])
+            if not bool(((samples.min(0) < hi) & (samples.max(0) > lo)).all()):
+                continue
+            depth = max(0.0, -float(_distance_to_solid(points, solid, bones).min()))
+            if trees is not None:
+                depth = max(depth, _inside_depth(samples, trees[hand], (lo, hi)))
+            if depth > best:
+                best, where = depth, f"{solid['name']}__{hand[-1]}"
+    return best, where
+
+
+def _magazine_depth(solids: Solids, bones: dict[str, Any]) -> float:
+    """How deep the magazine cuts into the walls of the grip."""
+    best = 0.0
+    for mag in solids.named("mag_body", "mag_base"):
+        for wall in solids.walls():
+            for a, b in ((mag, wall), (wall, mag)):
+                pts = _to_world(a["samples"], bones[a["bone"]])
+                best = max(best, -float(_distance_to_solid(pts, b, bones).min()))
+    return best
+
+
+def _grasp(points: Any, regions: dict[str, Any], solids: list[dict[str, Any]], bones: dict[str, Any]) -> dict[str, Any]:
+    """How a hand holds a part: distance of the palm and of every finger, and how far the touches wrap around it."""
+    gaps: dict[str, float] = {}
+    sides = []
+    for region, idx in regions.items():
+        near, direction = math.inf, None
+        for solid in solids:
+            local = _to_local(points[idx], bones[solid["bone"]]) @ solid["normals"].T - solid["offsets"]
+            dist = local.max(axis=1)
+            k = int(dist.argmin())
+            if dist[k] < near:
+                near = float(dist[k])
+                direction = bones[solid["bone"]][:3, :3] @ solid["normals"][int(local[k].argmax())]
+        gaps[region] = max(0.0, near)
+        if near <= GRASP_TOUCH_M:
+            sides.append(direction)
+    wrap = max((math.degrees(math.acos(max(-1.0, min(1.0, float(a @ b))))) for a in sides for b in sides), default=0.0)
+    return {
+        "palm_gap_m": round(gaps["palm"], 5),
+        "touching_fingers": sum(1 for r, g in gaps.items() if r != "palm" and g <= GRASP_TOUCH_M),
+        "nearest_gap_m": round(min(gaps.values()), 5),
+        "wrap_deg": round(wrap, 1),
+    }
 
 
 def _twist_deg(q: Any) -> float:
@@ -576,7 +608,7 @@ def _select_contact_frames(frames_data: list[dict[str, Any]], max_count: int) ->
     candidates = (
         worst_col["frame"] if worst_col["collisions"]["total_colliding_polygons"] > 0 else None,
         worst_wrist["frame"]
-        if max(float(worst_wrist["anatomy"]["wrist_bend_deg"]["L"]), float(worst_wrist["anatomy"]["wrist_bend_deg"]["R"])) > 85.0
+        if max(float(worst_wrist["anatomy"]["wrist_bend_deg"]["L"]), float(worst_wrist["anatomy"]["wrist_bend_deg"]["R"])) > WRIST_LIMIT_DEG
         else None,
         worst_jv["frame"] if worst_jv["anatomy"]["finger_limit_violations"] else None,
         peak_trig["frame"] if float(peak_trig["mechanics"]["trigger_pull_deg"]) > 5.0 else None,
@@ -714,7 +746,6 @@ def run_xray_in_blender(args: argparse.Namespace) -> int:
     pb_root = rig.pose.bones["wpn_root"]
     pb_slide = rig.pose.bones["wpn_slide"]
     pb_mag = rig.pose.bones["wpn_mag"]
-    pb_trig = rig.pose.bones["wpn_trigger"]
     con_mag = pb_mag.constraints.get("ChildOf_hand_ik_L")
 
     rest_root_mat = rig.data.bones["wpn_root"].matrix_local.copy()
@@ -728,27 +759,22 @@ def run_xray_in_blender(args: argparse.Namespace) -> int:
         if any(bn.startswith(f"{fn}_") for fn in ("thumb", "index", "middle", "ring", "pinky"))
     ]
 
-    islands = {mn: _build_convex_islands(bpy.data.objects[mn].data) for mn in ALL_MESH_NAMES}
-    # Neutral two-handed grip of each hand relative to the weapon (rig rest pose = T2/T3 idle).
-    neutral_hand_rel = {
-        side: rest_root_mat.inverted() @ rig.data.bones[f"hand_ik.{side}"].matrix_local for side in ("L", "R")
-    }
-    neutral_arm_rel = {
-        side: rig.data.bones[f"forearm.{side}"].matrix_local.inverted() @ rig.data.bones[f"hand_ik.{side}"].matrix_local
-        for side in ("L", "R")
-    }
+    solids = Solids(manifest)
+    regions = {name: np.array(idx) for name, idx in manifest["hand_regions"].items()}
+    # The two-handed idle grip, the same for every task even when the task starts elsewhere.
+    grip = {bn: Matrix(m) for bn, m in manifest["grip_pose"].items()}
+    grip_hand_rel = {side: grip["wpn_root"].inverted() @ grip[f"hand_ik.{side}"] for side in ("L", "R")}
+    grip_arm_rel = {side: grip[f"forearm.{side}"].inverted() @ grip[f"hand_ik.{side}"] for side in ("L", "R")}
+    grip_finger_rot = {bn: _pose_local_rel_mat(rig, bn, grip).to_quaternion() for bn in finger_bones}
+    cam_pos = cam_fps.matrix_world.translation.copy()
+    cam_axes = cam_fps.matrix_world.to_3x3()
+    cam_forward, cam_right = -cam_axes.col[2].normalized(), cam_axes.col[0].normalized()
     prev: dict[str, Any] | None = None
 
     frames_data: list[dict[str, Any]] = []
     colliding_faces_cache: dict[int, dict[str, set[int]]] = {}
     primary_track_bones = ("wpn_root", "wpn_slide", "wpn_mag", "wpn_trigger", "hand_ik.L", "hand_ik.R")
     deform_bones = sorted(bn for bn, bi in manifest_bones.items() if bi.get("use_deform", True))
-    canon_pose_mats: dict[str, Matrix] = {
-        bn: Matrix(bi["idle_pose_matrix"])
-        for bn, bi in manifest_bones.items()
-        if "idle_pose_matrix" in bi
-    }
-    start_pose_mats: dict[str, Matrix] = {}
     end_pose_mats: dict[str, Matrix] = {}
     end_tails: dict[str, Vector] = {}
 
@@ -757,8 +783,6 @@ def run_xray_in_blender(args: argparse.Namespace) -> int:
         bpy.context.view_layer.update()
         deps = bpy.context.evaluated_depsgraph_get()
 
-        if frame == f_start:
-            start_pose_mats = {bn: rig.pose.bones[bn].matrix.copy() for bn in manifest_bones.keys()}
         if frame == f_end:
             end_pose_mats = {bn: rig.pose.bones[bn].matrix.copy() for bn in manifest_bones.keys()}
             end_tails = {bn: (rig.matrix_world @ rig.pose.bones[bn].tail).copy() for bn in deform_bones}
@@ -769,6 +793,7 @@ def run_xray_in_blender(args: argparse.Namespace) -> int:
         }
         pair_counts: dict[str, int] = {}
         hit_faces: dict[str, set[int]] = {mn: set() for mn in ALL_MESH_NAMES}
+        overlap_faces: dict[tuple[str, str], list[tuple[int, int]]] = {}
         hand_wpn_pairs = 0
         total_pair_hits = 0
         for i in range(len(ALL_MESH_NAMES)):
@@ -780,19 +805,37 @@ def run_xray_in_blender(args: argparse.Namespace) -> int:
                 total_pair_hits += cnt
                 if (a in WEAPON_MESH_NAMES and b in HAND_MESH_NAMES) or (a in HAND_MESH_NAMES and b in WEAPON_MESH_NAMES):
                     hand_wpn_pairs += cnt
-                for fa, fb in overlaps:
-                    hit_faces[a].add(int(fa))
-                    hit_faces[b].add(int(fb))
+                overlap_faces[(a, b)] = [(int(fa), int(fb)) for fa, fb in overlaps]
 
+        coords = {mn: bvh_map[mn][1] for mn in ALL_MESH_NAMES}
+        bones = {pb.name: np.array(rig.matrix_world @ pb.matrix) for pb in rig.pose.bones}
+        trees = {mn: bvh_map[mn][0] for mn in HAND_MESH_NAMES}
+        depth_m, depth_pair = _hand_weapon_depth(coords, trees, solids, bones)
+        left, right = coords["mesh_hand_L"], coords["mesh_hand_R"]
+        hands_depth_m = _inside_depth(left, trees["mesh_hand_R"], (right.min(0), right.max(0)))
+        mag_depth_m = _magazine_depth(solids, bones)
+        # Skin resting on a part always crosses it a little; only overlap deep enough to be a fault turns red
+        for (a, b), faces in overlap_faces.items():
+            if a in HAND_MESH_NAMES:
+                deep = hands_depth_m - HANDS_SOFT_M > CLIP_VISIBLE_M
+            elif b in HAND_MESH_NAMES:
+                deep = depth_m > CLIP_VISIBLE_M
+            else:
+                deep = mag_depth_m > CLIP_VISIBLE_M
+            if deep:
+                hit_faces[a].update(fa for fa, _ in faces)
+                hit_faces[b].update(fb for _, fb in faces)
         colliding_faces_cache[frame] = hit_faces
         total_col_polys = sum(len(s) for s in hit_faces.values())
-        coords = {mn: bvh_map[mn][1] for mn in ALL_MESH_NAMES}
-        depth_m, depth_pair = _hand_weapon_depth(coords, islands, pair_counts)
         sweep_depth_m = 0.0
         if prev is not None:
             for t in SWEEP_STEPS:
-                mid = {mn: prev["coords"][mn] * (1.0 - t) + coords[mn] * t for mn in ALL_MESH_NAMES}
-                sweep_depth_m = max(sweep_depth_m, _hand_weapon_depth(mid, islands)[0])
+                mid = {mn: prev["coords"][mn] * (1.0 - t) + coords[mn] * t for mn in HAND_MESH_NAMES}
+                mid_bones = {
+                    bn: np.array(prev["mats"][bn].lerp(rig.matrix_world @ rig.pose.bones[bn].matrix, t))
+                    for bn in ("wpn_root", "wpn_slide", "wpn_mag", "wpn_trigger")
+                }
+                sweep_depth_m = max(sweep_depth_m, _hand_weapon_depth(mid, None, solids, mid_bones)[0])
 
         # Anatomy checks (30 finger bones + L/R wrist bend)
         joint_violations: list[dict[str, Any]] = []
@@ -833,54 +876,55 @@ def run_xray_in_blender(args: argparse.Namespace) -> int:
         root_x_deg, _, _ = _local_rel_euler_xyz(rig, "wpn_root")
         mag_rot_deg = _quat_angle_deg(rest_mag_rel.to_quaternion(), mag_rel.to_quaternion())
         weapon_tilt_deg = _quat_angle_deg(rest_root_mat.to_quaternion(), pb_root.matrix.to_quaternion())
+        muzzle_dir = (rig.matrix_world @ pb_root.matrix).to_3x3().col[1].normalized()
         index_curl_deg = sum(abs(_local_rel_euler_xyz(rig, f"index_0{i}.R")[0]) for i in (1, 2, 3))
         root_z_delta_m = (rig.matrix_world @ pb_root.matrix).translation.z - (rig.matrix_world @ rest_root_mat).translation.z
 
-        # Contacts using live evaluated sockets & true BVHTree.find_nearest surface distance
-        sock_trig = _live_socket_pos(rig, manifest_sockets, "socket_trigger")
-        sock_grip = _live_socket_pos(rig, manifest_sockets, "socket_grip")
-        sock_slide = _live_socket_pos(rig, manifest_sockets, "socket_slide_grab")
-        idx_r_tail = (rig.matrix_world @ rig.pose.bones["index_03.R"].tail).copy()
-        index_to_trigger_m = (idx_r_tail - sock_trig).length
+        # Contacts, all measured skin to part
+        trigger_gap_m = _gap(right[regions["index"]], solids.named("trigger"), bones)
+        mag_grasp = _grasp(left, regions, solids.named("mag_body", "mag_base"), bones)
+        slide_grasp = _grasp(left, regions, solids.named("slide"), bones)
+        palm_to_mag_base_m = _gap(left[regions["palm"]], solids.named("mag_base"), bones)
 
-        mag_bvh = bvh_map["mesh_wpn_mag"][0]
-        hand_l_probes = [
-            (rig.matrix_world @ rig.pose.bones["hand_ik.L"].head).copy(),
-            (rig.matrix_world @ rig.pose.bones["hand_ik.L"].tail).copy(),
-            (rig.matrix_world @ rig.pose.bones["thumb_03.L"].tail).copy(),
-            (rig.matrix_world @ rig.pose.bones["index_03.L"].tail).copy(),
-            (rig.matrix_world @ rig.pose.bones["middle_02.L"].tail).copy(),
-        ]
-        mag_dists = [mag_bvh.find_nearest(pt)[3] for pt in hand_l_probes]
-        left_hand_to_mag_m = min(d for d in mag_dists if d is not None)
-        left_hand_to_grip_m = (hand_l_probes[0] - sock_grip).length
-        left_hand_to_slide_m = min((pt - sock_slide).length for pt in hand_l_probes)
-
-        # Hands relative to the weapon, grasp gaps, magazine slip and per-frame hand steps
+        # Hands relative to the idle grip, magazine slip and per-frame hand steps
         root_inv = pb_root.matrix.inverted()
         hand_rel = {side: root_inv @ rig.pose.bones[f"hand_ik.{side}"].matrix for side in ("L", "R")}
         hand_drift = {
             side: (
-                (hand_rel[side].translation - neutral_hand_rel[side].translation).length,
-                _quat_angle_deg(neutral_hand_rel[side].to_quaternion(), hand_rel[side].to_quaternion()),
+                (hand_rel[side].translation - grip_hand_rel[side].translation).length,
+                _quat_angle_deg(grip_hand_rel[side].to_quaternion(), hand_rel[side].to_quaternion()),
             )
             for side in ("L", "R")
+        }
+        finger_off = {
+            bn: _quat_angle_deg(grip_finger_rot[bn], _pose_local_rel_mat(rig, bn).to_quaternion()) for bn in finger_bones
         }
         twist = {}
         for side in ("L", "R"):
             arm_rel = rig.pose.bones[f"forearm.{side}"].matrix.inverted() @ rig.pose.bones[f"hand_ik.{side}"].matrix
-            twist[side] = _twist_deg(neutral_arm_rel[side].to_quaternion().inverted() @ arm_rel.to_quaternion())
-        lh_mag_gap = _mesh_gap(*bvh_map["mesh_hand_L"], *bvh_map["mesh_wpn_mag"])
-        lh_slide_gap = _mesh_gap(*bvh_map["mesh_hand_L"], *bvh_map["mesh_wpn_slide"])
-        rh_frame_gap = _mesh_gap(*bvh_map["mesh_hand_R"], *bvh_map["mesh_wpn_frame"])
+            twist[side] = _twist_deg(grip_arm_rel[side].to_quaternion().inverted() @ arm_rel.to_quaternion())
         mag_in_hand = rig.pose.bones["hand_ik.L"].matrix.inverted() @ pb_mag.matrix
+
+        # Aim: angle of both sights off the middle of the player's view, and the cant of the pistol
+        sights = [_live_socket_pos(rig, manifest_sockets, f"socket_sight_{end}") - cam_pos for end in ("rear", "front")]
+        sight_off = [math.degrees(v.angle(cam_forward)) for v in sights]
+        cant_deg = math.degrees((rig.matrix_world @ pb_slide.matrix).to_3x3().col[0].normalized().angle(cam_right))
+        # How far each side of the pistol is turned away from the player's eye (0 = facing it).
+        root_world = rig.matrix_world @ pb_root.matrix
+        right_side = root_world.to_3x3().col[0].normalized()
+        to_eye = cam_pos - (rig.matrix_world @ pb_slide.matrix).translation
+        side_to_eye = {"left": math.degrees((-right_side).angle(to_eye)), "right": math.degrees(right_side.angle(to_eye))}
         now = {
             "coords": coords,
+            "mats": {bn: (rig.matrix_world @ rig.pose.bones[bn].matrix) for bn in ("wpn_root", "wpn_slide", "wpn_mag", "wpn_trigger")},
             "mag_in_hand": mag_in_hand.translation.copy(),
             "hand_pos": {side: rig.pose.bones[f"hand_ik.{side}"].matrix.translation.copy() for side in ("L", "R")},
         }
+        mag_step_m = (now["mats"]["wpn_mag"].translation - prev["mats"]["wpn_mag"].translation).length if prev else 0.0
         mag_slip_m = (now["mag_in_hand"] - prev["mag_in_hand"]).length if prev else 0.0
-        hand_step = {side: (now["hand_pos"][side] - prev["hand_pos"][side]).length if prev else 0.0 for side in ("L", "R")}
+        now["hand_move"] = {side: now["hand_pos"][side] - prev["hand_pos"][side] if prev else Vector() for side in ("L", "R")}
+        hand_step = {side: now["hand_move"][side].length for side in ("L", "R")}
+        hand_accel = {side: (now["hand_move"][side] - prev["hand_move"][side]).length if prev else 0.0 for side in ("L", "R")}
         prev = now
 
         frames_data.append(
@@ -895,11 +939,13 @@ def run_xray_in_blender(args: argparse.Namespace) -> int:
                     "hand_weapon_depth_m": round(depth_m, 5),
                     "hand_weapon_depth_pair": depth_pair,
                     "sweep_depth_m": round(sweep_depth_m, 5),
+                    "hands_depth_m": round(hands_depth_m, 5),
+                    "mag_depth_m": round(max(0.0, mag_depth_m), 5),
                 },
                 "anatomy": {
                     "finger_limit_violations": joint_violations,
                     "wrist_bend_deg": {"L": round(wrist_l_deg, 2), "R": round(wrist_r_deg, 2)},
-                    "wrist_overbent": bool(wrist_l_deg > 85.0 or wrist_r_deg > 85.0),
+                    "wrist_overbent": bool(max(wrist_l_deg, wrist_r_deg) > WRIST_LIMIT_DEG),
                     "wrist_twist_deg": {"L": round(twist["L"], 2), "R": round(twist["R"], 2)},
                 },
                 "mechanics": {
@@ -911,35 +957,55 @@ def run_xray_in_blender(args: argparse.Namespace) -> int:
                     "trigger_pull_deg": round(_clean_zero(trig_x_deg), 2),
                     "recoil_pitch_deg": round(_clean_zero(root_x_deg), 2),
                     "weapon_tilt_deg": round(weapon_tilt_deg, 2),
+                    "muzzle_rise_deg": round(math.degrees(math.asin(max(-1.0, min(1.0, muzzle_dir.z)))), 2),
                     "index_curl_deg": round(index_curl_deg, 2),
                     "wpn_root_z_delta_m": round(_clean_zero(root_z_delta_m), 5),
                     "child_of_influence": round(float(con_mag.influence) if con_mag else 0.0, 4),
                 },
                 "contacts": {
-                    "index_to_trigger_m": round(float(index_to_trigger_m), 5),
-                    "left_hand_to_grip_m": round(float(left_hand_to_grip_m), 5),
-                    "left_hand_to_mag_m": round(float(left_hand_to_mag_m), 5),
-                    "left_hand_to_slide_grab_m": round(float(left_hand_to_slide_m), 5),
-                    "left_hand_mag_gap_m": round(lh_mag_gap, 5),
-                    "left_hand_slide_gap_m": round(lh_slide_gap, 5),
-                    "right_hand_frame_gap_m": round(rh_frame_gap, 5),
-                    "left_hand_drift_m": round(hand_drift["L"][0], 5),
-                    "left_hand_drift_deg": round(hand_drift["L"][1], 2),
-                    "right_hand_drift_m": round(hand_drift["R"][0], 5),
-                    "right_hand_drift_deg": round(hand_drift["R"][1], 2),
+                    "index_trigger_gap_m": round(trigger_gap_m, 5),
+                    "left_mag_grasp": mag_grasp,
+                    "left_slide_grasp": slide_grasp,
+                    "left_palm_mag_base_gap_m": round(palm_to_mag_base_m, 5),
+                    **{
+                        f"{name}_hand_{key}": value
+                        for side, name in (("L", "left"), ("R", "right"))
+                        for key, value in (
+                            ("drift_m", round(hand_drift[side][0], 5)),
+                            ("drift_deg", round(hand_drift[side][1], 2)),
+                            ("finger_off_deg", round(max(v for bn, v in finger_off.items() if bn.endswith(side) and not (side == "R" and bn.startswith("index"))), 1)),
+                        )
+                    },
+                    "right_index_off_deg": round(max(v for bn, v in finger_off.items() if bn.endswith("R") and bn.startswith("index")), 1),
                     # Rearward (+) travel of the left hand along the slide axis, in weapon space.
                     "left_hand_rearward_m": round(float(-hand_rel["L"].translation.y), 5),
                 },
+                "weapon": {
+                    "off_idle_m": round((pb_root.matrix.translation - grip["wpn_root"].translation).length, 5),
+                    "off_idle_deg": round(_quat_angle_deg(grip["wpn_root"].to_quaternion(), pb_root.matrix.to_quaternion()), 2),
+                },
+                "aim": {
+                    "rear_sight_off_deg": round(sight_off[0], 3),
+                    "front_sight_off_deg": round(sight_off[1], 3),
+                    "cant_deg": round(cant_deg, 3),
+                    "eye_distance_m": round(float(sights[0].length), 4),
+                    "left_side_to_eye_deg": round(side_to_eye["left"], 2),
+                    "right_side_to_eye_deg": round(side_to_eye["right"], 2),
+                },
                 "motion": {
                     "mag_slip_in_left_hand_m": round(mag_slip_m, 5),
+                    "mag_step_m": round(mag_step_m, 5),
                     "left_hand_step_m": round(hand_step["L"], 5),
                     "right_hand_step_m": round(hand_step["R"], 5),
+                    # Change of speed from one frame to the next
+                    "left_hand_accel_m": round(hand_accel["L"], 5),
+                    "right_hand_accel_m": round(hand_accel["R"], 5),
                 },
             }
         )
 
-    # Idle return error (frame_end vs canonical Frame 1 across ALL deform bones)
-    ref_pose_mats = canon_pose_mats if len(canon_pose_mats) == len(manifest_bones) else start_pose_mats
+    # Idle return error (last frame vs the two-handed idle grip, all deform bones)
+    ref_pose_mats = grip
     idle_return_err: dict[str, dict[str, float]] = {}
     max_ret_pos = 0.0
     max_ret_deg = 0.0
@@ -979,15 +1045,10 @@ def run_xray_in_blender(args: argparse.Namespace) -> int:
         "max_trigger_pull_deg": max(r["mechanics"]["trigger_pull_deg"] for r in frames_data),
         "max_abs_recoil_pitch_deg": max(abs(r["mechanics"]["recoil_pitch_deg"]) for r in frames_data),
         "max_pos_recoil_pitch_deg": max(r["mechanics"]["recoil_pitch_deg"] for r in frames_data),
-        "min_index_to_trigger_m": min(r["contacts"]["index_to_trigger_m"] for r in frames_data),
-        "min_left_hand_to_grip_m": min(r["contacts"]["left_hand_to_grip_m"] for r in frames_data),
-        "start_left_hand_to_grip_m": frames_data[0]["contacts"]["left_hand_to_grip_m"],
-        "end_left_hand_to_grip_m": frames_data[-1]["contacts"]["left_hand_to_grip_m"],
-        "min_left_hand_to_mag_m": min(r["contacts"]["left_hand_to_mag_m"] for r in frames_data),
-        "min_left_hand_to_slide_grab_m": min(r["contacts"]["left_hand_to_slide_grab_m"] for r in frames_data),
+        "max_hands_depth_m": max(r["collisions"]["hands_depth_m"] for r in frames_data),
+        "max_mag_depth_m": max(r["collisions"]["mag_depth_m"] for r in frames_data),
         "idle_return_max_pos_err_m": round(float(max_ret_pos), 5),
         "idle_return_max_rot_err_deg": round(float(max_ret_deg), 3),
-        "idle_return_ref": "canonical_f1" if len(canon_pose_mats) == len(manifest_bones) else "candidate_f1",
         "idle_return_by_bone": idle_return_err,
     }
 
@@ -1065,7 +1126,7 @@ def run_xray_in_blender(args: argparse.Namespace) -> int:
     total_render_sec = round(time.perf_counter() - t_render_start, 4)
 
     telemetry: dict[str, Any] = {
-        "schema": "fps_animbench_telemetry_v1",
+        "schema": "fps_animbench_telemetry_v2",
         "blender_version": bpy.app.version_string,
         "scene": {
             "frame_start": f_start,

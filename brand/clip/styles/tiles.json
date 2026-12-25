@@ -1,0 +1,17 @@
+{
+  "_comment": "Pictures for the task cards on the site, in the look of the hype film. Picture number = position in tiles. Make them with: render.ts tiles private/clip/tile 0,1,2,3,4 and save them as demo_viewer/img/<task>.webp. paper: orange, white (both with black and white hands) or dark.",
+  "size": [1040, 720],
+  "data": "../../demo_viewer/",
+  "models": ["claude-opus-5-6-high", "gemini-4-neon-high", "claude-sonnet-5-6-high"],
+  "tiles": [
+    { "task": "t1_ready_up", "model": "gemini-4-neon-high", "frame": 24, "paper": "orange", "view": { "from": [0.6, 0.16, 0.55], "at": [0, -0.04, 0.02], "fov": 30, "zoom": 1.05, "shift": [0.08, -0.02] } },
+    { "task": "t2_controlled_pair", "model": "claude-opus-5-6-high", "frame": 16, "paper": "dark", "view": { "from": [0.85, 0.1, -0.2], "at": [0, -0.01, -0.04], "fov": 30, "zoom": 1.3, "shift": [0.06, -0.02] } },
+    { "task": "t3_aimed_shot", "model": "claude-sonnet-5-6-high", "frame": 30, "paper": "white", "view": { "eye": true, "fov": 46, "zoom": 1.5, "shift": [0.0, -0.1] } },
+    { "task": "t4_tap_rack", "model": "claude-opus-5-6-high", "frame": 50, "paper": "white", "view": { "from": [0.5, 0.36, 0.5], "at": [0, 0.0, 0.02], "fov": 30, "zoom": 1.15, "shift": [0.06, -0.04] } },
+    { "task": "t5_empty_reload", "model": "claude-opus-5-6-high", "frame": 46, "paper": "orange", "view": { "from": [0.85, -0.02, 0.05], "at": [0, -0.07, 0.0], "fov": 30, "zoom": 1.0, "shift": [0.06, -0.02] } }
+  ],
+  "fade": { "left": 0, "bottom": 0 },
+  "xray": { "touch": 4, "deep": [0.7, 1.4], "weapon": { "Mat_Wpn_Slide": "#4b525d", "Mat_Wpn_Frame": "#343a43", "Mat_Wpn_Mag": "#6d7684", "Mat_Wpn_Barrel": "#6d7580", "Mat_Wpn_Trigger": "#6d7580", "Mat_Wpn_Sight": "#6d7580" } },
+  "colors": { "paper": "#0b0d11", "glow": "#20262f", "white": "#ffffff", "night": "#0a0b0e", "ink": "#ffffff", "soft": "#9aa1ac", "accent": "#f0682a", "touch": "#ff8a3d", "bad": "#ff1f4b", "line": "#2a2f38", "skin": "#7f93ad", "logo": "logo-light" },
+  "look": { "ambient": 0.45, "keyStrength": 2.9, "keyFrom": [0.7, 1.2, 0.3], "rim": "#a9c4ea", "rimStrength": 2.7, "rimFrom": [-0.7, 0.6, -1], "materials": { "Mat_Skin": "#d39c82", "Mat_Wpn_Slide": "#5a616c", "Mat_Wpn_Frame": "#333841", "Mat_Wpn_Mag": "#f0682a", "Mat_Wpn_Barrel": "#8b929c", "Mat_Wpn_Trigger": "#8b929c", "Mat_Wpn_Sight": "#c9ced6" } }
+}

@@ -63,7 +63,7 @@ export class VoteStore {
     }
   }
 
-  // { total, rows: [{ id, wins, duels }] } over all visitors, or null.
+  // { total, rows: [{ id, wins, duels }], pairs: { key: votes } } over all visitors, or null.
   async standings() {
     if (!this.isShared) return null;
     try {
