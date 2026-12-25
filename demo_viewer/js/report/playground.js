@@ -1,11 +1,14 @@
-// "Try it yourself": shoot, aim and reload with the animations one AI made. Never part of any score.
+// "Try it yourself": shoot, aim and reload with the animations of the AIs. In the blind game two hidden AIs take turns
+// and the visitor then votes on that pair without leaving the game (game-vote.js); hits never count towards any score.
 // Settings live in report_config.json -> try_it.
 
 import * as THREE from "three";
 import { PlaytestViewport } from "../viewport.js";
 import { safeRelativeUrl } from "../inspector.js";
+import { BlindGame } from "./blind.js";
 import { clear, el } from "./dom.js";
 import { duelClips } from "./duels.js";
+import { GameVote } from "./game-vote.js";
 import { GunSounds } from "./gun-sounds.js";
 import { applyPose, bakeClip, findReloadSounds, findShots, mixPoses, restOf, samplePose } from "./playground-clips.js";
 import { Range } from "./range.js";
@@ -13,19 +16,20 @@ import { Round } from "./round.js";
 import { TryEffects } from "./try-effects.js";
 
 const $ = (id) => document.getElementById(id);
-const ACTIONS = { ready_up: "raise", controlled_pair: "shoot", aimed_shot: "aim", empty_reload: "reload" };
+const ACTIONS = { ready_up: "raise", controlled_pair: "shoot", aimed_shot: "aim", empty_reload: "reload", tap_rack: "clear" };
 
 // Numbers remembered on this device, only for the visitor: the best round and the mouse sensitivity.
 const saved = (key) => ({
   get() { try { return Number(localStorage.getItem(key)) || 0; } catch { return 0; } },
   set(value) { try { localStorage.setItem(key, String(value)); } catch { /* private window */ } },
 });
-const best = saved("fps-animbench-try-best");
 const sensitivity = saved("fps-animbench-try-sensitivity");
 
 export class Playground {
-  constructor({ manifest, config, leaderboard }) {
+  constructor({ manifest, config, leaderboard, arena }) {
     this.manifest = manifest;
+    this.arena = arena;
+    this.blind = null; // the BlindGame on screen, or null when one named AI plays
     this.settings = config.try_it || {};
     this.fps = manifest.tiers[0]?.fps || 30;
     this.frame = $("try-stage");
@@ -39,13 +43,18 @@ export class Playground {
     this.wantAim = false;
     this.wantShot = false;
     this.round = new Round(Number(this.settings.round_s) || 30);
+    const best = `fps-animbench-try-best-${this.round.length / 1000}s`; // another length of a round = another record
+    this.best = saved(best);
+    this.bestBlind = saved(`${best}-blind`); // smaller magazine, so not comparable
     this.calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    this.ending = 0; // milliseconds the game still stands still after the last second of a blind round
     this.level = 1; // 1 = looking straight ahead, 0 = the camera of the tasks
   }
 
   // Best-ranked AI first. The clips are the ones people vote on: the first valid attempt of each task.
   playable(manifest, config, leaderboard) {
     const actionOf = Object.fromEntries(manifest.tiers.map((t) => [t.id, ACTIONS[t.task_type]]));
+    this.taskOf = Object.fromEntries(Object.entries(actionOf).filter(([, action]) => action).map(([tier, action]) => [action, tier]));
     const sets = new Map();
     for (const { id, group, tier } of duelClips(manifest, config)) {
       if (!actionOf[tier]) continue;
@@ -59,6 +68,11 @@ export class Playground {
     if (!this.models.length) {
       $("try").hidden = true;
       return;
+    }
+    const settings = this.settings.blind;
+    if (settings && this.arena?.drawForGame(this.blindTasks())) {
+      this.judge = new GameVote({ arena: this.arena, share: this.settings.share, onNext: (ev) => this.start(ev.pointerType === "touch") });
+      $("try-models").hidden = true; // see openBlind
     }
     this.buttons = this.models.map((model, i) => {
       const btn = el("button", "try-model");
@@ -79,6 +93,7 @@ export class Playground {
     new IntersectionObserver(
       ([entry]) => {
         this.visible = entry.isIntersecting;
+        this.judge?.setVisible(entry.isIntersecting);
         if (entry.isIntersecting && !this.vp) this.build();
         if (!entry.isIntersecting && this.active) this.stop();
       },
@@ -86,11 +101,22 @@ export class Playground {
     ).observe(this.frame);
   }
 
+  // Tasks a round can be about: report_config.json names the actions.
+  blindTasks() {
+    return Object.keys(this.settings.blind.actions).map((a) => this.taskOf[a]).filter(Boolean);
+  }
+
+  // The visitor has seen this AI's name together with these moves, so they are no longer blind.
+  learn(model, action = "reload") {
+    this.arena?.learn(model.id, ["raise", "shoot", "aim", action].map((a) => this.taskOf[a]).filter(Boolean));
+  }
+
   async build() {
     this.sounds.preload();
     this.vp = new PlaytestViewport($("try-canvas"), this.frame, "try", { background: 0x0a0b0e, cover: true });
     this.range = new Range(this.settings.range || {}, this.settings.papers, this.calm);
-    await this.choose(this.models[0]);
+    if (this.judge) await this.chooseBlind();
+    if (!this.kit) await this.choose(this.models[0]);
     const loop = (now) => {
       requestAnimationFrame(loop);
       this.tick(now);
@@ -100,26 +126,106 @@ export class Playground {
 
   // ---------- Models ----------
 
+  kitOf(model) {
+    if (!this.kits.has(model.id)) {
+      const kit = this.loadKit(model);
+      kit.catch(() => this.kits.delete(model.id)); // the next click tries again
+      this.kits.set(model.id, kit);
+    }
+    return this.kits.get(model.id);
+  }
+
+  async setStage(model) {
+    if (this.vp.modelRoot) return;
+    await this.vp.loadRun({ glbUrl: model.urls.shoot }, null);
+    this.taskView = this.vp.fpsCamera.quaternion.clone();
+    this.range.attach(this.vp.scene, this.vp.fpsCamera);
+    this.look(0);
+    this.dress();
+    this.vp.canvas.style.touchAction = "auto"; // the page scrolls over the picture until the game starts
+  }
+
+  markChoice() {
+    this.buttons.forEach((b, i) => b.setAttribute("aria-pressed", String(this.models[i] === this.model)));
+    this.frame.classList.toggle("is-blind", !this.model);
+  }
+
+  clearResult() {
+    if (this.judge?.open) this.judge.close();
+    this.frame.classList.remove("is-judging");
+    $("try-result").hidden = true;
+    $("try-vote").hidden = true;
+    $("try-start").textContent = "Play";
+  }
+
+  // Two AIs whose names stay hidden until the vote. The same pair stays until it is judged or skipped.
+  chooseBlind() {
+    if (!this.wanted) this.choosing = this.openBlind(); // otherwise a pair is already on its way
+    return this.choosing;
+  }
+
+  async openBlind() {
+    if (!this.vp) return;
+    if (this.active) this.stop();
+    if (this.blind && !this.blind.finished) return;
+    const duel = this.arena.drawForGame(this.blindTasks(), this.blind?.duel.key);
+    if (!duel) {
+      if (this.judge.open) return; // the visitor still reads the last names
+      // Only now can the visitor choose an AI by name: before that it would spoil the blind votes.
+      $("try-models").hidden = false;
+      if (!this.model) await this.choose(this.models[0]);
+      return;
+    }
+    this.model = null;
+    this.blind = null;
+    this.markChoice();
+    if (!this.judge.open) this.clearResult(); // after a vote the next pair loads behind the names
+    this.say("Loading two AIs…");
+    const wanted = (this.wanted = duel);
+    try {
+      const groupOf = (id) => this.manifest.models.find((m) => m.id === id).repeat_of || id;
+      const models = [duel.left, duel.right].map((id) => this.models.find((m) => m.id === groupOf(id)));
+      const kits = await Promise.all(models.map((m) => this.kitOf(m)));
+      await this.setStage(models[0]);
+      if (this.wanted !== wanted) return; // something else was picked while loading
+      const action = Object.keys(this.taskOf).find((a) => this.taskOf[a] === duel.tier);
+      this.blind = new BlindGame({ duel, action, rules: this.settings.blind.actions[action], kits, rooms: this.drawRooms() });
+      this.wanted = null;
+      this.newRound();
+      this.equip(this.blind.kit);
+    } catch (err) {
+      if (this.wanted !== wanted) return;
+      this.wanted = null;
+      console.warn("[try] Could not load a pair:", err);
+      this.say("The pair could not be loaded. Press Play to retry.");
+    }
+  }
+
+  // Which room belongs to A is a coin toss, so that a color cannot help one letter.
+  drawRooms() {
+    const rooms = this.settings.blind.rooms.map((name) => ({ name, index: Math.max(0, this.settings.papers.findIndex((p) => p.name === name)) }));
+    return Math.random() < 0.5 ? rooms : rooms.reverse();
+  }
+
   async choose(model) {
     if (!this.vp || this.model === model) return;
+    const wasBlind = !this.model;
+    if (wasBlind && this.active) this.stop();
     this.model = model;
-    this.buttons.forEach((b, i) => b.setAttribute("aria-pressed", String(this.models[i] === model)));
+    this.blind = null;
+    this.wanted = null;
+    if (this.active) this.learn(model);
+    this.markChoice();
+    if (wasBlind || this.judge?.open) this.clearResult();
     this.say(`Loading ${model.name}…`);
     try {
-      if (!this.kits.has(model.id)) this.kits.set(model.id, this.loadKit(model));
-      const kit = await this.kits.get(model.id);
+      const kit = await this.kitOf(model);
       if (this.model !== model) return; // switched again while loading
-      if (!this.vp.modelRoot) {
-        await this.vp.loadRun({ glbUrl: model.urls.shoot }, null);
-        this.taskView = this.vp.fpsCamera.quaternion.clone();
-        this.range.attach(this.vp.scene, this.vp.fpsCamera);
-        this.look(0);
-        this.dress();
-        this.vp.canvas.style.touchAction = "auto"; // the page scrolls over the picture until the game starts
-      }
+      await this.setStage(model);
+      if (this.model !== model) return;
+      if (wasBlind) this.newRound();
       this.equip(kit);
     } catch (err) {
-      this.kits.delete(model.id);
       if (this.model !== model) return;
       console.warn("[try] Could not load a model:", err);
       this.model = null;
@@ -144,6 +250,7 @@ export class Playground {
     kit.hipShots = cut(kit.shoot);
     kit.aimShots = kit.aim ? cut(kit.aim).slice(0, 1) : [];
     kit.reloadSounds = kit.reload ? findReloadSounds(kit.reload, rest) : [];
+    kit.clearSounds = kit.clear ? findReloadSounds(kit.clear, rest) : [];
     return kit;
   }
 
@@ -171,7 +278,8 @@ export class Playground {
   newRound() {
     this.round.reset();
     this.range.reset();
-    this.usePaper(0);
+    this.blind?.reset();
+    this.usePaper(this.blind ? this.blind.room.index : 0);
   }
 
   // Another AI may take over in the middle of a round: the hits stay.
@@ -181,7 +289,8 @@ export class Playground {
     this.wantShot = false;
     this.nextHip = 0;
     this.rounds = this.magazine;
-    this.say(this.active && !this.round.running ? "Shoot to start the clock" : "");
+    const start = this.active && !this.round.running ? "Shoot to start the clock" : "";
+    this.say([this.blind?.text("intro"), start].filter(Boolean).join(". "));
     this.renderScore();
     this.pose = null;
     if (this.active && kit.raise) this.play({ clip: kit.raise, blend: 0 });
@@ -189,7 +298,7 @@ export class Playground {
   }
 
   get magazine() {
-    return Number(this.settings.rounds) || 8;
+    return Number((this.blind?.rules || this.settings).rounds) || 8;
   }
 
   // ---------- Animation ----------
@@ -239,7 +348,17 @@ export class Playground {
   // The camera of the tasks looks slightly down, so a level pistol seems to point above the target.
   // Between shots the player looks straight ahead instead; aiming and reloading use the view the AI animated for.
   get wantLevel() {
-    return this.aimed || (this.kit?.reload && this.now?.clip === this.kit.reload) ? 0 : 1;
+    return this.aimed || this.handling ? 0 : 1;
+  }
+
+  // The hands are reloading or clearing a jam right now.
+  get handling() {
+    return Boolean(this.now && [this.kit?.reload, this.kit?.clear].includes(this.now.clip));
+  }
+
+  // Time to watch: the first moves of each AI in a round. Later ones cost time, or a round would take twice as long.
+  get watching() {
+    return Boolean(this.blind && this.handling && this.blind.turn < 2 * (Number(this.settings.blind.free_looks) || 0));
   }
 
   look(ms) {
@@ -259,6 +378,7 @@ export class Playground {
     this.rounds -= 1;
     const color = this.range.paper.ball, result = this.range.shoot();
     this.effects.shot(result, color);
+    this.blind?.shot(result.hit);
     this.round.shot(result.hit);
     this.say("");
     if (result.hit) {
@@ -278,12 +398,12 @@ export class Playground {
     // Raising and lowering the sights can be turned around halfway.
     if (this.now?.aimMove && this.wantAim !== this.aimed) this.setAim(this.wantAim, this.now.frame);
     if (this.busy) {
-      if (this.now.clip === this.kit.reload || this.now.clip === this.kit.raise) this.wantShot = false;
+      if (this.handling || this.now.clip === this.kit.raise) this.wantShot = false;
       return;
     }
     if (this.wantReload) {
       this.wantReload = false;
-      this.reload();
+      if (!this.jamIn) this.reload();
     } else if (this.wantShot) {
       this.wantShot = false;
       this.shoot();
@@ -295,6 +415,11 @@ export class Playground {
   shoot() {
     if (!this.rounds) {
       this.sounds.play("empty");
+      return;
+    }
+    if (this.jamIn && this.magazine - this.rounds >= this.jamIn) {
+      this.sounds.play("empty"); // the trigger clicks, nothing fires
+      this.handle("clear");
       return;
     }
     const list = this.aimed ? this.kit.aimShots : this.kit.hipShots;
@@ -326,34 +451,64 @@ export class Playground {
     this.now.aimMove = true;
   }
 
+  // After how many shots the pistol jams; 0 in rounds without a jam. Such a round has no reload, so that the player
+  // sees only what the vote is about.
+  get jamIn() {
+    return Number(this.blind?.rules.jam_after) || 0;
+  }
+
   reload() {
     if (this.rounds === this.magazine) return;
-    this.aimed = false;
-    this.nextHip = 0;
-    this.say(this.kit.reload ? "" : "This AI has no valid reload, so the pistol was simply refilled.");
-    this.reloading = true;
-    if (!this.kit.reload) {
-      this.refill();
-      this.idle();
+    if (this.kit.reload) {
+      this.handle("reload");
       return;
     }
+    this.aimed = false;
+    this.nextHip = 0;
+    this.say("This AI has no valid reload, so the pistol was simply refilled.");
+    this.reloading = true;
+    this.refill();
+    this.idle();
+  }
+
+  // The whole animation of a reload or of a cleared jam. In the blind game the other hands take over after it.
+  handle(action) {
+    this.aimed = false;
+    this.nextHip = 0;
+    this.reloading = true;
     this.play({
-      clip: this.kit.reload,
-      events: this.kit.reloadSounds,
+      clip: this.kit[action],
+      events: this.kit[`${action}Sounds`],
       then: () => {
         this.refill(); // for a reload in which the slide never moved
+        this.nextHands();
         this.idle();
       },
     });
+    this.say(this.watching ? this.blind.text("watch") : "");
   }
 
   refill() {
     if (!this.reloading) return;
     this.reloading = false;
     this.rounds = this.magazine;
-    this.usePaper(this.range.paperIndex + 1, true);
-    this.sounds.play("turn");
+    if (!this.blind) this.turnRoom(this.range.paperIndex + 1);
     this.renderScore();
+  }
+
+  turnRoom(paper) {
+    this.usePaper(paper, true);
+    this.sounds.play("turn");
+  }
+
+  // Blind game: the whole reload belongs to one AI, then the other one takes over together with its room.
+  nextHands() {
+    if (!this.blind) return;
+    this.blind.next();
+    this.kit = this.blind.kit;
+    this.turnRoom(this.blind.room.index);
+    this.renderScore();
+    this.say(`Hands ${this.blind.letter}`);
   }
 
   tick(now) {
@@ -362,42 +517,80 @@ export class Playground {
     if (!this.visible || !this.kit) return;
     if (!this.active && this.now?.holding && !this.blend && this.level === this.wantLevel && this.settled === this.kit && !this.range.moving && !this.effects.moving) return;
     this.settled = this.kit;
-    if (this.active) this.decide();
+    if (this.active && !this.ending) this.decide();
     this.step(ms);
     if (this.level !== this.wantLevel) this.look(ms);
     this.range.tick(ms);
     this.effects.tick(ms);
     if (this.active) this.clock(ms);
     this.frame.classList.toggle("is-aiming", this.aimed);
+    this.frame.classList.toggle("is-watching", Boolean(this.active && (this.watching || this.ending)));
     this.vp.render();
   }
 
   clock(ms) {
+    if (this.ending) {
+      this.ending = Math.max(0, this.ending - ms);
+      if (!this.ending) this.askForVote();
+      return;
+    }
+    if (this.watching) return; // the clock stands still
     const before = Math.ceil(this.round.left / 1000), over = this.round.tick(ms), after = Math.ceil(this.round.left / 1000);
     if (after < before && after <= 5 && after) this.sounds.play("tick");
     this.renderClock();
-    if (over) this.finish();
+    // A trigger pulled in time still counts: that shot starts the clock again and the round ends right after it.
+    if (over && !this.now?.events.some((e) => e.shot)) this.finish();
   }
 
   finish() {
-    const { hits, accuracy, best: streak } = this.round, record = best.get();
-    if (hits > record) best.set(hits);
+    const book = this.blind ? this.bestBlind : this.best;
+    const { hits, accuracy, best: streak } = this.round, record = book.get();
+    if (hits > record) book.set(hits);
     this.sounds.play("over");
+    const line = `hits in ${this.round.length / 1000} seconds. ${accuracy}% accuracy, best streak ${streak}.`;
+    const news = hits > record && record ? "Your new record." : record ? `Your record: ${record}.` : "";
+    if (this.blind) {
+      this.resultLine = `${line} ${news}`;
+      this.ending = Number(this.settings.blind.over_ms) || 1; // the mouse stays in the game, so a late shot clicks on nothing
+      this.say(this.blind.text("over"));
+      return;
+    }
     this.stop();
     $("try-result").hidden = false;
     $("try-result-hits").textContent = String(hits);
-    $("try-result-line").textContent = `hits in ${this.round.length / 1000} seconds. ${accuracy}% accuracy, best streak ${streak}.`;
-    $("try-result-best").textContent = hits > record && record ? "Your new record." : record ? `Your record: ${record}.` : "";
+    $("try-result-line").textContent = line;
+    $("try-result-best").textContent = news;
     $("try-start").textContent = "Play again";
     $("try-vote").hidden = false;
   }
 
+  // What the round was about plays side by side in the frame of the game. The names and the hits per AI come only after
+  // the vote.
+  askForVote() {
+    this.ending = 0;
+    this.stop();
+    const game = this.blind;
+    game.reveal = () => {
+      game.finished = true;
+      for (const kit of game.kits) this.learn(kit.model, game.action);
+      if (this.blind === game) this.chooseBlind(); // the next pair gets ready while the visitor reads
+    };
+    this.frame.classList.add("is-judging");
+    this.judge.show({ game, duel: game.duel, round: this.round, line: this.resultLine, question: game.text("question") });
+    if (this.touch) this.frame.scrollIntoView({ block: "end" }); // on a phone the frame is taller now
+  }
+
   // ---------- Controls ----------
 
-  start(touch = false) {
-    if (!this.kit) return;
+  async start(touch = false) {
     this.sounds.unlock();
+    // The visitor has meanwhile seen one of the two by name (Play any run, the voting section): another pair.
+    if (this.blind && this.arena.recognizable(this.blind.duel)) this.blind.finished = true;
+    if (!this.model) await this.chooseBlind(); // a new pair when the last one was judged or skipped
+    if (!this.kit || (!this.model && !this.blind)) return;
+    if (this.model) this.learn(this.model);
     this.active = true;
+    this.clearResult();
     this.newRound();
     this.touch = touch;
     this.frame.classList.toggle("is-touch", touch);
@@ -437,6 +630,10 @@ export class Playground {
   }
 
   stop() {
+    if (this.ending) {
+      this.askForVote(); // stopped after the last second: the round counts
+      return;
+    }
     this.active = false;
     if (this.vp) this.vp.canvas.style.touchAction = "auto";
     $("try-aim").setAttribute("aria-pressed", "false");
@@ -510,7 +707,7 @@ export class Playground {
           this.setSensitivity(this.sensitivity + (key === "-" ? -1 : 1) * (Number(this.settings.sensitivity?.step) || 0.05));
           this.say(`Sensitivity ${this.sensitivity.toFixed(2)}`);
         }
-        else if (/^[1-9]$/.test(key) && this.models[key - 1]) this.choose(this.models[key - 1]);
+        else if (/^[1-9]$/.test(key) && !this.blind && this.models[key - 1]) this.choose(this.models[key - 1]);
         else return;
         ev.preventDefault();
         ev.stopImmediatePropagation();
@@ -526,7 +723,8 @@ export class Playground {
   }
 
   renderScore() {
-    $("try-name").textContent = this.kit.model.name;
+    $("try-who").textContent = this.blind ? "Whose hands?" : "Hands animated by";
+    $("try-name").textContent = this.blind ? this.blind.letter : this.kit.model.name;
     this.range.write(String(this.round.hits));
     const streak = this.round.streak;
     $("try-streak").textContent = streak >= (Number(this.settings.streak_from) || 3) ? `×${streak}` : "";
@@ -546,7 +744,7 @@ export class Playground {
 
   getDebugState() {
     return {
-      model: this.model?.id, active: this.active, aimed: this.aimed, rounds: this.rounds, hits: this.round.hits, shots: this.round.shots, left: this.round.left, paper: this.range?.paper.name,
+      model: this.model?.id, blind: this.blind && { duel: this.blind.duel, letter: this.blind.letter, rooms: this.blind.rooms.map((r) => r.name), action: this.blind.action, names: this.blind.names, turn: this.blind.turn, hits: this.blind.hits }, judge: this.judge && { open: this.judge.open, phase: this.judge.box.phase, duel: this.judge.duel, card: Boolean(this.judge.blob) }, active: this.active, ending: this.ending, message: $("try-message").textContent, aimed: this.aimed, rounds: this.rounds, hits: this.round.hits, shots: this.round.shots, left: this.round.left, paper: this.range?.paper.name,
       busy: this.busy, frame: this.now?.frame, holding: Boolean(this.now?.holding),
       hipShots: this.kit?.hipShots.map(({ clip, ...s }) => s), aimShots: this.kit?.aimShots.map(({ clip, ...s }) => s), reload: this.kit?.reloadSounds,
     };

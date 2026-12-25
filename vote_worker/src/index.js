@@ -1,5 +1,5 @@
 // Vote server for the blind A/B duels. Cloudflare Worker + D1; setup steps are in README.md.
-//   POST /vote       { round, duel, winner }  -> { counted, tally: { clipId: votes } }
+//   POST /vote       { round, duel, winner, side, ms, source, room, lead }  -> { counted, tally: { clipId: votes } }
 //   GET  /standings?round=v0.1                -> { total, rows: [{ id, wins, duels }], pairs: { duel: votes } }
 
 import { buildDuels, standings } from "../../demo_viewer/js/report/duels.js";
@@ -34,6 +34,17 @@ async function voterId(request, env) {
   return [...new Uint8Array(mac)].slice(0, 16).map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
+// How the vote was made. It never decides whether a vote counts; anything unexpected is stored as empty.
+function voteDetails({ side, ms, source, room, lead }) {
+  return [
+    ["A", "B"].includes(side) ? side : null,
+    Number.isFinite(ms) && ms >= 0 ? Math.min(Math.round(ms), 3600000) : null,
+    ["pairs", "game"].includes(source) ? source : null,
+    typeof room === "string" && /^[a-z]{1,16}$/.test(room) ? room : null,
+    Number.isInteger(lead) && Math.abs(lead) < 1000 ? lead : null,
+  ];
+}
+
 async function postVote(request, env) {
   const body = await request.json().catch(() => null);
   const find = ({ config, duels }) => {
@@ -50,12 +61,12 @@ async function postVote(request, env) {
   // Both limits are checked in the same statement as the insert, so parallel requests cannot pass them.
   // The tallies table is updated by a trigger (schema.sql).
   const insert = await env.DB.prepare(
-    `INSERT INTO votes (round, duel, winner, loser, voter)
-     SELECT ?1, ?2, ?3, ?4, ?5
+    `INSERT INTO votes (round, duel, winner, loser, voter, side, ms, source, room, lead)
+     SELECT ?1, ?2, ?3, ?4, ?5, ?8, ?9, ?10, ?11, ?12
      WHERE (SELECT COUNT(*) FROM votes WHERE voter = ?5) < ?6
        AND (SELECT COUNT(*) FROM votes WHERE voter = ?5 AND round = ?1 AND duel = ?2) < ?7`
   )
-    .bind(body.round, duel.key, clip.id, loser.id, voter, Number(env.MAX_VOTES_PER_DAY), Number(env.MAX_VOTES_PER_PAIR))
+    .bind(body.round, duel.key, clip.id, loser.id, voter, Number(env.MAX_VOTES_PER_DAY), Number(env.MAX_VOTES_PER_PAIR), ...voteDetails(body))
     .run();
   const { results } = await env.DB.prepare("SELECT winner, n FROM tallies WHERE round = ? AND duel = ?").bind(body.round, duel.key).all();
   return [200, { counted: insert.meta.changes > 0, tally: Object.fromEntries(results.map((r) => [r.winner, r.n])) }];

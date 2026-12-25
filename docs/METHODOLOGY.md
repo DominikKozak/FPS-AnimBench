@@ -35,6 +35,17 @@ itself was reasoning and writing, without Blender running on the test computer (
 score. The left and the right hand are the same
 mesh, mirrored. All limits used for scoring are in `task_src/common/limits.json` and `task_src/<task>/task.json`.
 
+### What the agents could do
+
+| | The same for all |
+|---|---|
+| Start | The same scene and brief, one task at a time, no memory of earlier attempts |
+| Tools | Their own agent program with a shell, Blender 4.5 from the command line and Python |
+| Seeing the result | Yes. A script renders preview frames from the player's view and the side, and every agent opened them as pictures (checked in the records of one T4 attempt per model) |
+| Feedback from the grader | None. The rules are described in the brief, the score is not shown |
+| Limits | 60 minutes, 2 CPUs, 4 GB, no internet except the connection to its own model |
+| Different | The agent program. It belongs to the result, see the next table |
+
 ### Models and attempts
 
 | Models | Agent program |
@@ -112,8 +123,22 @@ is the smaller part of the result, and its table alone is not the final ranking.
 The site shows two anonymous animations of the same task and asks which looks better. Once every model has about 100 votes,
 the overall rank is 60 % people and 40 % grader. Until then it is marked as
 waiting for votes. Both numbers are always shown separately. Voters judge the
-player's view, because that is what the tasks ask for; the side view opens after the vote. The playable range on the site is
-for fun and counts towards nothing. Nothing is recomputed for v0.1.
+player's view, because that is what the tasks ask for; the side view opens after the vote. Nothing is recomputed for v0.1.
+
+These rules were added on 26 December 2026, long before any model had 100 votes, and they do not touch earlier votes:
+
+- **Both animations play once before you can vote.** No vote is thrown away for being quick.
+- **Which pair you get** depends on how many votes a task and a pair already have, never on who won. As long as possible you
+  only get animations of AIs whose name you have not been shown on that task yet, also when you played them by name in
+  "Play any run". Your browser remembers this.
+- **Votes after a game.** In "Try it yourself" two hidden AIs take turns with the hands. Every round is
+  about one action, the reload or a jammed pistol, and says so before the first shot. The clock stops the first time each AI does it.
+  At the end the visitor sees the usual side by side comparison of that action and the vote counts like any other. The other
+  tasks are voted on only in the voting section, because a shooting game does not show them well. The number of hits never counts. Which AI is A and which color its room has are both random.
+- **A check before the ranking opens.** Votes from the game are marked, and also keep the color of the room and the difference
+  in hits. If players clearly vote for a color or for the hands they scored more with, or if they disagree with the other voters
+  on the same pairs by more than chance (95 %), votes from the game will be shown separately and left out of the ranking.
+  The queries are in `vote_worker/audit.sql`.
 
 ## 6. Limits of this version
 

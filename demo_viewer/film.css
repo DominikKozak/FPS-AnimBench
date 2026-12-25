@@ -119,10 +119,36 @@
 
 .hero-caption,
 .hero-caption:hover {
-  right: auto;
-  left: 65%;
   color: var(--night);
-  font-weight: 500;
+}
+
+.hero-caption {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font: 600 20px/1.2 var(--display);
+  letter-spacing: -0.02em;
+}
+
+.hero-caption[hidden] {
+  display: none;
+}
+
+.hero-caption-icons {
+  display: flex;
+}
+
+.hero-caption-icons img {
+  box-sizing: border-box;
+  width: 40px;
+  height: 40px;
+  padding: 9px;
+  background: #fff;
+  border-radius: 50%;
+}
+
+.hero-caption-icons img + img {
+  margin-left: 6px;
 }
 
 body:not(.is-past-hero) .nav-vote {

@@ -81,7 +81,7 @@
             <a class="btn btn-quiet" href="#race">See results</a>
           </div>
         </div>
-        <a class="hero-caption" id="hero-caption" href="#playtest" hidden><span id="hero-caption-text"></span></a>
+        <a class="hero-caption" id="hero-caption" href="#vote" hidden><span id="hero-caption-text"></span><span class="hero-caption-icons" id="hero-caption-icons"></span></a>
       </section>
       <p class="report-error wrap" id="report-error" role="alert" hidden></p>
 
@@ -173,7 +173,7 @@
       <section class="try wrap" id="try" aria-labelledby="try-title">
         <div class="section-head">
           <h2 id="try-title">Try it yourself</h2>
-          <p>You aim, the AI moves the hands. How many hits can you get in 30 seconds? Just for fun: this does not change any score.</p>
+          <p>You aim, two hidden AIs take turns with the hands, each in a room of its own color. Watch how they reload or fix a stuck pistol: the clock stops the first time each does it, and that is what you vote on at the end. Your vote counts, your hits don't.</p>
         </div>
         <div class="try-models" id="try-models" role="group" aria-label="Whose animations to play with"></div>
         <div class="try-stage" id="try-stage" tabindex="-1">
@@ -181,7 +181,7 @@
           <span class="try-cross" aria-hidden="true"></span>
           <strong class="try-streak" id="try-streak" aria-hidden="true"></strong>
           <div class="try-hud">
-            <div class="try-who"><span>Hands animated by</span><strong id="try-name"></strong></div>
+            <div class="try-who"><span id="try-who"></span><strong id="try-name"></strong></div>
             <div class="try-clock" id="try-clock" role="timer" aria-live="off"></div>
             <p id="try-message" role="status"></p>
             <div class="try-rounds" id="try-rounds" role="img"></div>
@@ -193,9 +193,64 @@
             </div>
             <div class="try-buttons">
               <button class="btn btn-primary" id="try-start" type="button">Play</button>
-              <a class="btn try-vote" id="try-vote" href="#vote" hidden>Vote on the animations</a>
+              <a class="btn try-second" id="try-vote" href="#vote" hidden>Vote on the animations</a>
             </div>
             <p class="try-keys"><span><kbd>Click</kbd> shoot</span><span><kbd>Right-click</kbd> aim</span><span><kbd>R</kbd> reload</span><span><kbd>-</kbd> <kbd>+</kbd> sensitivity</span><span><kbd>Esc</kbd> stop</span></p>
+          </div>
+          <!-- After a blind round: the vote, the names and the next round inside the game. Texts to share: report_config.json -> try_it.share -->
+          <div class="judge" id="judge" data-step="vote" hidden>
+            <div class="judge-head">
+              <strong id="judge-hits"></strong>
+              <div>
+                <p id="judge-line"></p>
+                <p class="judge-task" id="judge-task" role="status"></p>
+              </div>
+            </div>
+            <div class="duel" id="judge-duel" data-phase="idle">
+              <div class="duel-grid">
+                <div class="duel-card">
+                  <div class="duel-view">
+                    <canvas aria-label="Animation A"></canvas>
+                    <span class="duel-letter" aria-hidden="true">A</span>
+                    <div class="duel-reveal" aria-live="polite">
+                      <div class="duel-name"></div>
+                      <span class="duel-share num" hidden></span>
+                    </div>
+                  </div>
+                  <button class="duel-pick" type="button" disabled>A looks better</button>
+                </div>
+                <div class="duel-card">
+                  <div class="duel-view">
+                    <canvas aria-label="Animation B"></canvas>
+                    <span class="duel-letter" aria-hidden="true">B</span>
+                    <div class="duel-reveal" aria-live="polite">
+                      <div class="duel-name"></div>
+                      <span class="duel-share num" hidden></span>
+                    </div>
+                  </div>
+                  <button class="duel-pick" type="button" disabled>B looks better</button>
+                </div>
+              </div>
+              <p class="duel-failed">This pair did not load. Skip it and play on.</p>
+            </div>
+            <div class="judge-foot">
+              <button class="judge-skip" id="judge-skip" type="button">Can't decide, skip</button>
+              <div class="judge-done">
+                <p><strong id="judge-verdict" role="status"></strong> <span id="judge-tally"></span></p>
+                <button class="btn judge-quiet" id="judge-share" type="button">Share</button>
+                <button class="btn btn-primary" id="judge-next" type="button">Next round</button>
+              </div>
+            </div>
+            <div class="judge-sharing" id="judge-sharing" hidden>
+              <img id="share-picture" alt="Your score as a picture" />
+              <p id="share-note" role="status"></p>
+              <div class="try-buttons">
+                <button class="btn btn-primary" id="share-post" type="button">Post on X</button>
+                <button class="btn judge-quiet" id="share-copy" type="button">Copy picture</button>
+                <button class="btn judge-quiet" id="share-save" type="button">Save</button>
+                <button class="btn judge-quiet" id="share-back" type="button">Back</button>
+              </div>
+            </div>
           </div>
           <div class="try-touch">
             <button type="button" id="try-exit">Stop</button>
@@ -309,7 +364,7 @@
         <div class="section-head">
           <h2 id="results-title">Results</h2>
           <p>
-            <span id="results-count">—</span>, <span id="results-attempts">one attempt per task</span>, all scored by the
+            <span id="results-count">—</span>, <span id="results-attempts">three attempts per task, averaged</span>, all scored by the
             same offline grader.
           </p>
         </div>

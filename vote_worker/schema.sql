@@ -1,4 +1,8 @@
 -- Raw votes; voter is a daily hash and is erased after a day.
+-- side: which picture was clicked. ms: how long the pair was on screen before the click.
+-- source: pairs = the voting section, game = after a round of "Try it yourself".
+-- Only from the game: room = color of the room the winner had, lead = hits with the winner minus hits with the loser.
+-- All five are empty for votes from before 26 December 2026.
 CREATE TABLE IF NOT EXISTS votes (
   id INTEGER PRIMARY KEY,
   round TEXT NOT NULL,
@@ -6,6 +10,11 @@ CREATE TABLE IF NOT EXISTS votes (
   winner TEXT NOT NULL,
   loser TEXT NOT NULL,
   voter TEXT,
+  side TEXT,
+  ms INTEGER,
+  source TEXT,
+  room TEXT,
+  lead INTEGER,
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 CREATE INDEX IF NOT EXISTS votes_by_voter ON votes (voter, round, duel);

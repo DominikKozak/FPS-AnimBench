@@ -36,7 +36,7 @@ function renderFacts({ manifest, leaderboard }) {
   setText("fact-runs", plural(aiCount, "AI run"));
   setText("fact-configs", plural(aiRows.length, "configuration"));
   setText("results-count", plural(aiCount, "AI run"));
-  if (aiRows.some((r) => r.attempts.length > 1)) setText("results-attempts", "with repeated attempts averaged");
+  if (aiRows.some((r) => r.attempts.length > 1)) setText("results-attempts", `up to ${Math.max(...aiRows.map((r) => r.attempts.length))} attempts per task, averaged`);
   const updated = manifest.updated_at ? new Date(manifest.updated_at) : null;
   if (updated && !Number.isNaN(updated.getTime())) {
     setText("fact-updated", `Updated ${updated.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}`);
@@ -300,6 +300,12 @@ function renderCharts() {
 }
 
 // The model on the stage is the one marked in the table.
+// Seen with its name, so the blind votes avoid this animation from now on.
+function onStageWatch(modelId, tierId) {
+  const model = state.manifest.models.find((m) => m.id === modelId);
+  state.arena.learn(model.repeat_of || model.id, [tierId]);
+}
+
 function onStageSelect(modelId) {
   const picked = state.leaderboard.allRows.find((r) => r.id === modelId);
   if (!picked || !isAiRow(picked)) return;
@@ -386,7 +392,7 @@ async function init() {
     state.playground = new Playground(state);
     state.playground.init();
     new HeroScene(state).init().catch((err) => console.warn("[report] Hero scene unavailable:", err));
-    state.stage = new ReportStage({ manifest, config, leaderboard: state.leaderboard, onSelect: onStageSelect });
+    state.stage = new ReportStage({ manifest, config, leaderboard: state.leaderboard, onSelect: onStageSelect, onWatch: onStageWatch });
     await state.stage.init(readLink());
     state.ready = true;
     document.documentElement.dataset.ready = "true";

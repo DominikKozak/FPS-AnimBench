@@ -550,9 +550,7 @@ export class PlaytestViewport {
     return this.currentFrame;
   }
 
-  syncCameraProjection() {
-    const w = Math.max(1, this.container.clientWidth);
-    const h = Math.max(1, this.container.clientHeight);
+  syncCameraProjection(w = Math.max(1, this.container.clientWidth), h = Math.max(1, this.container.clientHeight)) {
     const aspect = w / h;
 
     // Preserve exact native (74°) horizontal FOV AND never drop below native vertical FOV
@@ -565,6 +563,7 @@ export class PlaytestViewport {
     this.orbitCamera.aspect = aspect;
     this.orbitCamera.updateProjectionMatrix();
 
+    this.fpsCamera.clearViewOffset();
     if (this.shift) {
       this.fpsCamera.setViewOffset(w, h, -this.shift.x * w, -this.shift.y * h, w, h);
     }
@@ -598,6 +597,23 @@ export class PlaytestViewport {
       this.controls.update();
     }
     this.renderer.render(this.scene, this.activeCamera);
+  }
+
+  // A picture of one moment in any size, on a canvas of its own. The window on the page looks the same afterwards.
+  capture(width, height, progress, { zoom = this.fpsZoom, shift = this.shift } = {}) {
+    const before = { progress: this.lastProgress, ratio: this.renderer.getPixelRatio(), zoom: this.fpsZoom, shift: this.shift };
+    const picture = Object.assign(document.createElement("canvas"), { width, height });
+    this.renderer.setPixelRatio(1);
+    this.renderer.setSize(width, height, false);
+    [this.fpsZoom, this.shift] = [zoom, shift];
+    this.syncCameraProjection(width, height);
+    this.setNormalizedProgress(progress);
+    picture.getContext("2d").drawImage(this.canvas, 0, 0);
+    [this.fpsZoom, this.shift] = [before.zoom, before.shift];
+    this.renderer.setPixelRatio(before.ratio);
+    this.resize();
+    this.setNormalizedProgress(before.progress);
+    return picture;
   }
 
   getCameraReadout() {

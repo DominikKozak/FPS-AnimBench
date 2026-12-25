@@ -2,7 +2,8 @@
 
 import { PlaytestViewport } from "../viewport.js";
 import { safeRelativeUrl } from "../inspector.js";
-import { cellScore, isAiRow, publicTiers } from "./data.js";
+import { familyIcon, isAiRow, publicTiers } from "./data.js";
+import { el } from "./dom.js";
 
 const $ = (id) => document.getElementById(id);
 const HOLD_MS = 1100; // pause on the last frame before the run starts over
@@ -58,7 +59,7 @@ export class HeroScene {
     this.vp.setNormalizedProgress(REDUCED.matches ? 0.5 : 0);
     this.copyToPaper();
     this.frame.classList.add("is-ready");
-    this.renderCaption(wanted);
+    this.renderCaption();
     new IntersectionObserver(([entry]) => {
       this.visible = entry.isIntersecting;
     }).observe(this.frame);
@@ -66,12 +67,16 @@ export class HeroScene {
     return wanted;
   }
 
-  renderCaption({ model, tier }) {
-    const row = this.leaderboard.allRows.find((r) => r.id === model);
-    const cell = row?.cells[tier];
-    if (!cell) return;
-    const title = this.manifest.tiers.find((t) => t.id === tier).title.replace(/^Tier \d+:\s*/, "");
-    $("hero-caption-text").textContent = `${row.fullLabel} · ${title} · ${cellScore(cell)}/${cell.maxScore}`;
+  // The logos of every AI in the ranking instead of a name: visitors vote on this animation without knowing whose it is.
+  renderCaption() {
+    const tested = new Set(this.leaderboard.rows.filter(isAiRow).map((r) => r.family));
+    for (const family of Object.keys(this.config.family_icons || {}).filter((f) => tested.has(f))) {
+      const icon = el("img");
+      icon.src = familyIcon({ family }, this.config);
+      icon.alt = family;
+      $("hero-caption-icons").appendChild(icon);
+    }
+    $("hero-caption-text").textContent = this.config.hero?.question || "";
     $("hero-caption").hidden = false;
   }
 

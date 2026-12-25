@@ -40,15 +40,41 @@ export function buildDuels(manifest, config) {
   return duels;
 }
 
-// A random pair the visitor has not judged yet. Tasks with a higher weight come up more often, and
-// within a task the pairs with the fewest votes so far (`votes`: { key: n }), so that every model
-// collects votes even when most visitors judge only a few pairs.
-export function pickDuel(duels, judged, weights = {}, votes = {}, random = Math.random) {
+export function duelsOfTasks(duels, tiers) {
+  return new Map([...duels].filter(([, duel]) => tiers.includes(duel.tier)));
+}
+
+const clipKey = (tier, group) => `${tier}|${group}`;
+
+// Pairs in which the visitor can recognize nobody: `known` are "task|configuration" in the order their names were shown.
+// When no such pair is left, only the last few names are avoided, and after that nothing.
+export function blindDuels(duels, judged, known, recent = 6) {
+  const open = [...duels].filter(([key]) => !judged.has(key));
+  for (const names of [known, known.slice(-recent)]) {
+    const avoid = new Set(names);
+    const pool = open.filter(([, d]) => !d.clips.some((c) => avoid.has(clipKey(d.tier, c.group))));
+    if (pool.length) return new Map(pool);
+  }
+  return new Map(open);
+}
+
+// A random pair the visitor has not judged yet. A task comes up more often when it has a higher weight and fewer votes
+// for that weight, and within a task the pairs with the fewest votes so far (`votes`: { key: n }), so that every model
+// and task collects votes even when most visitors judge only a few pairs. Who won never matters here.
+export function pickDuel(duels, judged, weights = {}, votes = {}, random = Math.random, all = duels) {
   const open = [...duels.values()].filter((d) => !judged.has(d.key));
-  const need = (d) => 1 / (1 + (Number(votes[d.key]) || 0)) ** 2;
-  const perTier = {};
-  for (const d of open) perTier[d.tier] = (perTier[d.tier] || 0) + need(d);
-  const weight = (d) => (Math.max(0.01, Number(weights[d.tier] ?? 1)) * need(d)) / perTier[d.tier];
+  const count = (d) => Number(votes[d.key]) || 0;
+  const need = (d) => 1 / (1 + count(d)) ** 2;
+  const share = (tier) => Math.max(0.01, Number(weights[tier] ?? 1));
+  const tierNeed = {};
+  const openNeed = {};
+  for (const d of open) openNeed[d.tier] = (openNeed[d.tier] || 0) + need(d);
+  for (const tier of Object.keys(openNeed)) {
+    const pairs = [...all.values()].filter((d) => d.tier === tier);
+    const mean = pairs.reduce((sum, d) => sum + count(d), 0) / pairs.length;
+    tierNeed[tier] = share(tier) / (1 + mean / share(tier)) ** 2;
+  }
+  const weight = (d) => (tierNeed[d.tier] * need(d)) / openNeed[d.tier];
   let left = random() * open.reduce((sum, d) => sum + weight(d), 0);
   for (const d of open) {
     left -= weight(d);

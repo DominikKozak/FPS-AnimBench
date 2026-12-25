@@ -34,9 +34,11 @@ function writeFlag(key) {
 }
 
 export class ReportStage {
-  // onSelect(modelId, tierId) runs after every selection change (the report highlights that model).
-  constructor({ manifest, config, leaderboard, onSelect }) {
+  // onSelect(modelId, tierId) runs after every selection change (the report highlights that model),
+  // onWatch(modelId, tierId) when the visitor plays a run or opens one of its frames.
+  constructor({ manifest, config, leaderboard, onSelect, onWatch }) {
     this.onSelect = onSelect;
+    this.onWatch = onWatch;
     this.manifest = manifest;
     this.config = config;
     this.leaderboard = leaderboard;
@@ -416,6 +418,7 @@ export class ReportStage {
     this.updateSelectionUi();
     if (sync) syncAddress({ model: modelId, tier: tierId });
     this.onSelect?.(modelId, tierId);
+    if (runRaw && frame) this.onWatch?.(modelId, tierId);
     if (!runRaw) {
       this.state.slot = null;
       this.renderTimeline();
@@ -601,6 +604,7 @@ export class ReportStage {
 
   restart() {
     if (!this.state.slot) return;
+    this.onWatch?.(this.state.modelId, this.state.tierId);
     this.state.demo = false;
     this.ensureVisibleIfOnScreen();
     this.state.progress = 0;
@@ -614,7 +618,10 @@ export class ReportStage {
     if (!this.state.playing && this.state.progress >= 1) this.state.progress = 0;
     this.state.demo = false;
     this.state.playing = !this.state.playing;
-    if (this.state.playing) this.ensureVisibleIfOnScreen();
+    if (this.state.playing) {
+      this.onWatch?.(this.state.modelId, this.state.tierId);
+      this.ensureVisibleIfOnScreen();
+    }
     this.state.lastTick = performance.now();
     this.updateTransport();
   }

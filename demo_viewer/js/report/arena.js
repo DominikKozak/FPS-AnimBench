@@ -2,17 +2,14 @@
 // Once every model has enough votes they join the grader in the overall ranking; the grader's own
 // scores never change.
 
-import { PlaytestViewport } from "../viewport.js";
 import { safeRelativeUrl } from "../inspector.js";
 import { cellScore, familyIcon } from "./data.js";
 import { append, clear, el, plural } from "./dom.js";
-import { buildDuels, pickDuel } from "./duels.js";
+import { DuelBox, SIDES } from "./duel-box.js";
+import { blindDuels, buildDuels, duelsOfTasks, pickDuel } from "./duels.js";
 import { VoteStore } from "./votes.js";
 
 const $ = (id) => document.getElementById(id);
-const SIDES = ["left", "right"];
-const HOLD_MS = 700; // pause on the last frame before both clips start over
-const REDUCED = window.matchMedia("(prefers-reduced-motion: reduce)");
 
 export class Arena {
   constructor({ manifest, config, leaderboard }) {
@@ -22,15 +19,11 @@ export class Arena {
     this.leaderboard = leaderboard;
     this.duels = buildDuels(manifest, config);
     this.store = new VoteStore(this.settings);
-    this.view = "fps";
-    this.slow = false; // stays on for the following pairs until switched off
     this.duel = null; // { key, tier, left, right } with clip ids per side
     this.next = null;
     this.pairVotes = {}; // votes of all visitors per pair, from the vote server
-    this.phase = "idle"; // idle -> loading -> voting -> revealed, or done
-    this.started = 0;
-    this.visible = false;
-    this.sides = null;
+    this.seenKey = `fpsbench.seen.${this.settings.round}`;
+    this.known = this.readKnown(); // "task|configuration" whose name the visitor has seen, oldest first
   }
 
   init() {
@@ -39,10 +32,7 @@ export class Arena {
       section.hidden = true;
       return;
     }
-    for (const side of SIDES) {
-      $(`duel-pick-${side}`).addEventListener("click", () => this.vote(side));
-      $(`duel-view-${side}`).addEventListener("click", () => this.vote(side));
-    }
+    this.box = new DuelBox($("duel"), this.settings, { name: "arena", onVote: (side) => this.vote(side), onPhase: (phase) => this.onPhase(phase) });
     $("duel-skip").addEventListener("click", () => this.show(this.draw(this.duel?.key)));
     $("duel-next").addEventListener("click", () => this.advance());
     $("duel-again").addEventListener("click", () => {
@@ -50,53 +40,43 @@ export class Arena {
       this.advance();
     });
     for (const btn of document.querySelectorAll("[data-duel-view]")) {
-      btn.addEventListener("click", () => this.setView(btn.dataset.duelView));
+      btn.addEventListener("click", () => {
+        this.box.setView(btn.dataset.duelView);
+        this.renderView();
+      });
     }
-    $("duel-slow").addEventListener("click", () => this.setSlow(!this.slow));
+    $("duel-slow").addEventListener("click", () => {
+      this.box.setSlow(!this.box.slow);
+      $("duel-slow").setAttribute("aria-pressed", String(this.box.slow));
+    });
     window.addEventListener("keydown", (ev) => this.onKey(ev));
+    if (!this.known.length) for (const key of this.store.judged) this.learnDuel(key);
     this.renderProgress();
     this.renderStandings();
 
     // The two 3D windows start only when the visitor gets near them.
     new IntersectionObserver(
       ([entry]) => {
-        if (!entry.isIntersecting || this.sides) return;
-        this.build();
+        if (!entry.isIntersecting || this.box.sides) return;
         this.advance();
-        requestAnimationFrame((t) => this.tick(t));
       },
       { rootMargin: "700px" }
     ).observe(section);
     new IntersectionObserver(
       ([entry]) => {
-        this.visible = entry.isIntersecting;
+        this.box.visible = entry.isIntersecting;
         document.body.classList.toggle("is-voting", entry.isIntersecting);
       },
       { rootMargin: "0px 0px -20% 0px" }
     ).observe(section);
   }
 
-  build() {
-    this.sides = {};
-    for (const side of SIDES) {
-      const vp = new PlaytestViewport($(`duel-canvas-${side}`), $(`duel-view-${side}`), `duel-${side}`, {
-        background: null, // film.css paints the paper behind the hands
-        gridMajor: 0x3a414d,
-        gridMinor: 0x2b313b,
-        cover: true,
-        zoom: this.settings.framing?.zoom,
-        shift: this.settings.framing?.shift,
-      });
-      this.sides[side] = vp;
-    }
-  }
-
   onKey(ev) {
-    if (!this.visible || ev.defaultPrevented || ev.metaKey || ev.ctrlKey || ev.altKey) return;
+    if (!this.box.visible || ev.defaultPrevented || ev.metaKey || ev.ctrlKey || ev.altKey) return;
     if (/^(INPUT|SELECT|TEXTAREA)$/.test(ev.target?.tagName || "") || $("stage-frame").contains(ev.target)) return;
     const key = ev.key.toLowerCase();
-    if (this.phase === "voting" && (key === "a" || key === "b")) this.vote(key === "a" ? "left" : "right");
-    else if (this.phase === "revealed" && key === "enter" && ev.target?.tagName !== "BUTTON") this.advance();
+    if (this.box.phase === "voting" && (key === "a" || key === "b")) this.vote(key === "a" ? "left" : "right");
+    else if (this.box.phase === "revealed" && key === "enter" && ev.target?.tagName !== "BUTTON") this.advance();
   }
 
   // ---------- Choosing and loading a pair ----------
@@ -105,19 +85,63 @@ export class Arena {
   draw(skip = null) {
     const judged = this.store.judged;
     if (skip && this.duels.size - judged.size > 1) judged.add(skip);
-    const duel = pickDuel(this.openingDuels(judged) || this.duels, judged, this.settings.tier_weights, this.pairVotes);
+    return this.deal(this.openingDuels(judged) || this.duels, judged);
+  }
+
+  // A pair for the game out of the tasks it uses, or null when the visitor judged them all.
+  drawForGame(tiers, skip = null) {
+    const pool = duelsOfTasks(this.duels, tiers);
+    return this.deal(new Map([...pool].filter(([key]) => key !== skip)), this.store.judged) || this.deal(pool, this.store.judged);
+  }
+
+  // The visitor has seen this AI's name together with its animations of these tasks.
+  learn(group, tiers) {
+    const keys = tiers.map((tier) => `${tier}|${group}`);
+    this.known = [...this.known.filter((k) => !keys.includes(k)), ...keys];
+    try {
+      window.localStorage.setItem(this.seenKey, JSON.stringify(this.known));
+    } catch {
+      /* private window: remembered until the page closes */
+    }
+    if (this.next && this.recognizable(this.next)) this.next = null;
+    const waiting = this.duel && ["loading", "watching", "voting"].includes(this.box.phase);
+    if (!waiting || !this.recognizable(this.duel)) return;
+    const fresh = this.draw();
+    if (fresh && !this.recognizable(fresh)) this.show(fresh);
+  }
+
+  readKnown() {
+    try {
+      const list = JSON.parse(window.localStorage.getItem(this.seenKey) || "[]");
+      return Array.isArray(list) ? list : [];
+    } catch {
+      return [];
+    }
+  }
+
+  learnDuel(key) {
+    const duel = this.duels.get(key);
+    for (const clip of duel?.clips || []) this.learn(clip.group, [duel.tier]);
+  }
+
+  recognizable({ key, tier }) {
+    return this.duels.get(key).clips.some((c) => this.known.includes(`${tier}|${c.group}`));
+  }
+
+  deal(pool, judged) {
+    const duel = pickDuel(blindDuels(pool, judged, this.known), judged, this.settings.tier_weights, this.pairVotes, Math.random, this.duels);
     if (!duel) return null;
     const [a, b] = Math.random() < 0.5 ? duel.clips : [...duel.clips].reverse();
     return { key: duel.key, tier: duel.tier, left: a.id, right: b.id };
   }
 
-  // A first-time visitor starts with the task that has the highest weight.
+  // A first-time visitor starts with one of the tasks that have the highest weight.
   openingDuels(judged) {
     if (judged.size) return null;
     const weights = this.settings.tier_weights || {};
-    const top = Object.keys(weights).sort((a, b) => weights[b] - weights[a])[0];
-    const pool = [...this.duels].filter(([, duel]) => duel.tier === top);
-    return pool.length ? new Map(pool) : null;
+    const top = Math.max(...Object.values(weights));
+    const pool = duelsOfTasks(this.duels, Object.keys(weights).filter((tier) => weights[tier] === top));
+    return pool.size ? pool : null;
   }
 
   advance() {
@@ -125,167 +149,87 @@ export class Arena {
     return this.show(ready || this.draw());
   }
 
-  run(clipId, tier) {
-    const run = this.manifest.models.find((m) => m.id === clipId).runs[tier];
-    return { ...run, glbUrl: safeRelativeUrl(run.paths?.glb) };
+  // What a DuelBox needs to play a pair.
+  runs({ tier, ...duel }) {
+    const run = (clipId) => {
+      const found = this.manifest.models.find((m) => m.id === clipId).runs[tier];
+      return { ...found, glbUrl: safeRelativeUrl(found.paths?.glb) };
+    };
+    return { left: run(duel.left), right: run(duel.right) };
+  }
+
+  taskTitle(tier) {
+    return this.manifest.tiers.find((t) => t.id === tier).title.replace(/^Tier \d+:\s*/, "");
   }
 
   async show(duel) {
     this.next = null;
     this.duel = duel;
-    this.setView("fps");
-    this.setPhase(duel ? "loading" : "done");
-    if (!duel) return;
-    const tier = this.manifest.tiers.find((t) => t.id === duel.tier);
-    $("duel-task").textContent = tier.title.replace(/^Tier \d+:\s*/, "");
-    $("duel-hint").textContent = this.settings.task_hints?.[duel.tier] || "";
-    try {
-      const loads = SIDES.map((side) => this.sides[side].loadRun(this.run(duel[side], duel.tier), null));
-      await Promise.all(loads);
-      if (this.duel !== duel) return; // skipped while loading
-      this.applyView();
-      this.started = 0;
-      this.setProgress(REDUCED.matches ? 0.5 : 0);
-      this.setPhase("voting");
-    } catch (err) {
-      if (this.duel !== duel) return;
-      console.error("[arena] Could not load a pair:", err);
-      this.setPhase("failed");
+    if (!duel) {
+      this.box.close("done");
+      return;
     }
+    $("duel-task").textContent = this.taskTitle(duel.tier);
+    $("duel-hint").textContent = this.settings.task_hints?.[duel.tier] || "";
+    const shown = this.box.show(duel.tier, this.runs(duel));
+    this.renderView();
+    await shown;
   }
 
   // Downloads the following pair while the visitor reads the reveal, so "Next" is instant.
   preload() {
     this.next = this.draw();
     if (!this.next) return;
-    for (const side of SIDES) fetch(this.run(this.next[side], this.next.tier).glbUrl).catch(() => {});
+    for (const { glbUrl } of Object.values(this.runs(this.next))) fetch(glbUrl).catch(() => {});
   }
 
-  // ---------- Playback ----------
-
-  setProgress(p) {
-    for (const side of SIDES) this.sides[side].setNormalizedProgress(p);
-  }
-
-  tick(now) {
-    requestAnimationFrame((t) => this.tick(t));
-    if (!this.visible || REDUCED.matches || (this.phase !== "voting" && this.phase !== "revealed")) return;
-    const duration = this.loopMs();
-    if (!this.started || now - this.started > duration + HOLD_MS) this.started = now;
-    this.setProgress((now - this.started) / duration);
-  }
-
-  // Length of one pass of the current pair. Both sides always play at the same speed.
-  loopMs() {
-    const speed = Number(this.settings.playback_speed?.[this.duel.tier]) || 1;
-    const slow = this.slow ? Number(this.settings.slow_motion) || 0.4 : 1;
-    return (this.sides.left.getDurationSec() * 1000) / (speed * slow);
-  }
-
-  setSlow(on) {
-    const playing = this.started && (this.phase === "voting" || this.phase === "revealed");
-    const now = performance.now();
-    const progress = playing ? Math.min(1, (now - this.started) / this.loopMs()) : 0;
-    this.slow = on;
-    $("duel-slow").setAttribute("aria-pressed", String(on));
-    if (playing) this.started = now - progress * this.loopMs(); // carry on from the same moment
-  }
-
-  setView(view) {
-    this.view = view === "side" ? "side" : "fps";
+  renderView() {
     for (const btn of document.querySelectorAll("[data-duel-view]")) {
-      btn.setAttribute("aria-pressed", String(btn.dataset.duelView === this.view));
-    }
-    this.applyView();
-  }
-
-  applyView() {
-    if (!this.sides) return;
-    for (const side of SIDES) {
-      const vp = this.sides[side];
-      vp.setCameraMode(this.view === "side" ? "orbit" : "fps");
-      if (this.view === "side") vp.frameWeapon(Number(this.settings.framing?.side_distance) || 2);
-      vp.controls.enabled = false; // a click anywhere on the picture is a vote
-      vp.canvas.style.touchAction = "auto";
+      btn.setAttribute("aria-pressed", String(btn.dataset.duelView === this.box.view));
     }
   }
 
   // ---------- Vote and reveal ----------
 
-  async vote(side) {
-    if (this.phase !== "voting") return;
-    const duel = this.duel;
-    const winner = duel[side];
-    const points = Object.fromEntries(SIDES.map((s) => [s, cellScore(this.row(duel[s]).cells[duel.tier])]));
+  // One vote, no matter in which box it was made: shows the names there, sends it and remembers what the visitor now knows.
+  // details: { source, room, lead }, see votes.js. -> { agreed, names, result: Promise<{ status, tally, share, total }> }
+  castVote(box, duel, side, details) {
+    const names = Object.fromEntries(SIDES.map((s) => {
+      const row = this.row(duel[s]);
+      return [s, { label: row.fullLabel, short: row.shortLabel, icon: familyIcon(row, this.config), points: cellScore(row.cells[duel.tier]) }];
+    }));
     const other = side === "left" ? "right" : "left";
-    const agreed = points.left === points.right ? null : points[side] > points[other];
-    this.renderReveal(duel, side, points, agreed);
-    this.setPhase("revealed");
-    this.preload();
-    const result = this.store.submit({ duel, winner, agreed });
+    const agreed = names.left.points === names.right.points ? null : names[side].points > names[other].points;
+    const ms = Math.round(box.watched);
+    box.reveal(side, names);
+    const sent = this.store.submit({ duel, winner: duel[side], agreed, side: side === "left" ? "A" : "B", ms, ...details });
+    this.learnDuel(duel.key);
     this.renderProgress();
-    const { status, tally } = await result;
+    const result = sent.then(({ status, tally }) => {
+      if (status === "counted") this.renderStandings();
+      const total = tally ? SIDES.reduce((sum, s) => sum + (tally[duel[s]] || 0), 0) : 0;
+      const share = total > 1 ? Object.fromEntries(SIDES.map((s) => [s, Math.round((100 * (tally[duel[s]] || 0)) / total)])) : null;
+      return { status, tally, total, share };
+    });
+    return { agreed, names, result };
+  }
+
+  async vote(side) {
+    const duel = this.duel;
+    const { agreed, names, result } = this.castVote(this.box, duel, side, { source: "pairs" });
+    const verdict = $("duel-verdict");
+    verdict.textContent = verdictText(agreed, names);
+    verdict.dataset.tone = agreed === null ? "tie" : agreed ? "yes" : "no";
+    $("duel-tally").textContent = this.store.isShared ? "Counting votes…" : "";
+    this.preload();
+    const counted = await result;
     if (this.duel !== duel) return;
-    this.renderTally(duel, status, tally);
-    if (status === "counted") this.renderStandings();
+    this.box.renderShares(counted.share);
+    $("duel-tally").textContent = tallyText(counted);
   }
 
   row(clipId) {
     return this.leaderboard.allRows.find((r) => r.id === clipId);
-  }
-
-  renderReveal(duel, picked, points, agreed) {
-    for (const side of SIDES) {
-      const row = this.row(duel[side]);
-      const host = emptied($(`duel-reveal-${side}`));
-      const icon = familyIcon(row, this.config);
-      if (icon) {
-        const img = el("img", "duel-icon");
-        img.src = icon;
-        img.alt = "";
-        host.appendChild(img);
-      }
-      append(host, el("strong", "", row.fullLabel), el("span", "duel-score num", `grader ${points[side]}/10`));
-      $(`duel-card-${side}`).classList.toggle("is-picked", side === picked);
-    }
-    const text = agreed === null
-      ? `The grader calls it a tie, ${points.left}/10 each. Your eye decides.`
-      : agreed
-        ? "The grader agrees with you."
-        : "The grader disagrees with you.";
-    const verdict = $("duel-verdict");
-    verdict.textContent = text;
-    verdict.dataset.tone = agreed === null ? "tie" : agreed ? "yes" : "no";
-    $("duel-tally").textContent = this.store.isShared ? "Counting votes…" : "";
-    this.renderShares(null);
-  }
-
-  renderTally(duel, status, tally) {
-    const host = $("duel-tally");
-    if (status === "failed") {
-      host.textContent = "The vote server did not answer, so this vote was not counted.";
-      return;
-    }
-    if (!tally) {
-      host.textContent = "";
-      return;
-    }
-    const total = SIDES.reduce((sum, side) => sum + (tally[duel[side]] || 0), 0);
-    if (total <= 1) {
-      host.textContent = "You are the first to judge this pair.";
-      return;
-    }
-    const share = Object.fromEntries(SIDES.map((s) => [s, Math.round((100 * (tally[duel[s]] || 0)) / total)]));
-    this.renderShares(share);
-    host.textContent = `${plural(total, "vote")} on this pair so far.${status === "repeat" ? " Your connection already voted on it today." : ""}`;
-  }
-
-  renderShares(share) {
-    for (const side of SIDES) {
-      const node = $(`duel-share-${side}`);
-      node.hidden = !share;
-      if (share) node.textContent = `${share[side]}% chose this`;
-    }
   }
 
   renderProgress() {
@@ -333,14 +277,7 @@ export class Arena {
     }
   }
 
-  setPhase(phase) {
-    this.phase = phase;
-    $("duel").dataset.phase = phase;
-    const voting = phase === "voting";
-    for (const side of SIDES) {
-      $(`duel-pick-${side}`).disabled = !voting;
-      if (phase !== "revealed") $(`duel-card-${side}`).classList.remove("is-picked");
-    }
+  onPhase(phase) {
     // The task is a player's view, so the other camera opens only after the vote.
     const side = document.querySelector('[data-duel-view="side"]');
     side.disabled = phase !== "revealed";
@@ -349,8 +286,21 @@ export class Arena {
   }
 
   getDebugState() {
-    return { phase: this.phase, duel: this.duel, votes: this.store.votes.length, pairs: this.duels.size };
+    const { phase, seen, watched } = this.box || {};
+    return { phase, duel: this.duel, votes: this.store.votes.length, pairs: this.duels.size, seen, watched };
   }
+}
+
+export function verdictText(agreed, names) {
+  if (agreed === null) return `The grader calls it a tie, ${names.left.points}/10 each. Your eye decides.`;
+  return agreed ? "The grader agrees with you." : "The grader disagrees with you.";
+}
+
+export function tallyText({ status, tally, total }) {
+  if (status === "failed") return "The vote server did not answer, so this vote was not counted.";
+  if (!tally) return "";
+  if (total <= 1) return "You are the first to judge this pair.";
+  return `${plural(total, "vote")} on this pair so far.${status === "repeat" ? " Your connection already voted on it today." : ""}`;
 }
 
 function emptied(node) {

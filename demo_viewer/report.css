@@ -492,6 +492,15 @@ section {
   background: var(--ink);
 }
 
+.try-models[hidden] {
+  display: none;
+}
+
+.try-model:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 .try-stage {
   position: relative;
   overflow: hidden;
@@ -527,6 +536,27 @@ section {
 
 .is-aiming .try-cross {
   opacity: 0;
+}
+
+/* Before the round the texts lie over the dark cover. */
+.try-stage:not(.is-active) .try-hud {
+  z-index: 1;
+  color: #fff;
+}
+
+/* The hands reload or fix a stuck pistol and the clock stands still: nothing to aim at, only to watch. */
+.is-watching .try-cross {
+  opacity: 0;
+}
+
+.is-watching .try-clock,
+.is-watching .try-rounds {
+  opacity: 0.35;
+}
+
+.is-watching .try-hud p {
+  font: 600 30px/1.15 var(--display);
+  letter-spacing: -0.02em;
 }
 
 /* A hit draws a short cross around the middle, also while aiming. */
@@ -599,6 +629,11 @@ section {
   display: block;
   font: 600 30px/1.1 var(--display);
   letter-spacing: -0.03em;
+}
+
+.is-blind .try-who strong {
+  font-size: clamp(64px, 8vw, 112px);
+  line-height: 0.95;
 }
 
 .try-clock {
@@ -680,13 +715,13 @@ section {
   font-size: 19px;
 }
 
-.try-cover .try-vote {
+.try-cover .try-second {
   color: var(--night, #0a0b0e);
   background: #fff;
 }
 
 .try-result[hidden],
-.try-vote[hidden] {
+.try-buttons [hidden] {
   display: none;
 }
 
@@ -780,6 +815,17 @@ section {
     aspect-ratio: 4 / 5;
   }
 
+  /* One row to swipe, so the game stays near the title */
+  .try-models {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .try-models > * {
+    flex-shrink: 0;
+  }
+
   .try-foot {
     flex-direction: column;
   }
@@ -825,6 +871,233 @@ section {
   .try-keys,
   .try-model kbd {
     display: none;
+  }
+}
+
+/* ---------- The vote inside the game ---------- */
+.is-judging .try-cover,
+.is-judging .try-hud,
+.is-judging .try-streak {
+  display: none;
+}
+
+.judge {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 12px;
+  padding: 18px 20px 14px;
+  color: #fff;
+  background: var(--night, #0a0b0e);
+}
+
+.judge-head {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
+.judge-head > strong {
+  font: 600 clamp(56px, 7vw, 92px) / 0.8 var(--display);
+  letter-spacing: -0.05em;
+}
+
+.judge-head p {
+  margin: 0;
+  font-size: 15px;
+  color: #b9c0ca;
+}
+
+.judge-head .judge-task {
+  margin-top: 2px;
+  font: 600 24px/1.2 var(--display);
+  letter-spacing: -0.02em;
+  color: #fff;
+}
+
+.judge .duel,
+.judge .duel-grid {
+  height: 100%;
+  min-height: 0;
+}
+
+.judge .duel-card {
+  grid-template-rows: minmax(0, 1fr) auto;
+  min-height: 0;
+}
+
+.judge .duel-view {
+  aspect-ratio: auto;
+  min-height: 0;
+}
+
+.judge .duel-letter {
+  font-size: clamp(44px, 6vw, 84px);
+}
+
+.judge .duel-pick {
+  min-height: 60px;
+  color: var(--night, #0a0b0e);
+  background: #fff;
+}
+
+.judge [data-phase="voting"] .duel-card:hover .duel-pick {
+  color: var(--on-action);
+  background: var(--action);
+}
+
+.judge [data-phase="watching"] .duel-pick {
+  color: #fff;
+  background: linear-gradient(90deg, #4a525f var(--seen, 0%), #262c35 0);
+}
+
+.judge .duel-failed {
+  color: var(--ink);
+}
+
+.judge-foot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 56px;
+}
+
+.judge-skip {
+  min-height: 44px;
+  padding: 8px 16px;
+  font: 500 15px/1.2 var(--sans);
+  color: #b9c0ca;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.judge-skip:hover {
+  color: #fff;
+}
+
+.judge-done {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+}
+
+.judge-done p {
+  flex: 1;
+  margin: 0;
+  font-size: 15px;
+  color: #b9c0ca;
+}
+
+.judge-done p strong {
+  display: block;
+  font: 600 20px/1.25 var(--display);
+  color: #fff;
+}
+
+.judge .btn {
+  min-height: 56px;
+  font-size: 18px;
+}
+
+.judge #judge-next {
+  min-width: 200px;
+}
+
+.judge .judge-quiet {
+  color: #fff;
+  background: #262c35;
+}
+
+.judge .judge-quiet:hover {
+  background: #3a414d;
+}
+
+.judge .judge-quiet:disabled {
+  opacity: 0.45;
+}
+
+.judge-sharing {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 20px;
+  background: var(--night, #0a0b0e);
+}
+
+.judge-sharing img {
+  max-width: 100%;
+  max-height: calc(100% - 130px);
+  border-radius: 12px;
+  box-shadow: 0 0 0 1px #262c35;
+}
+
+.judge-sharing p {
+  margin: 0;
+  font-size: 15px;
+  color: #b9c0ca;
+}
+
+.judge[hidden],
+.judge-sharing[hidden],
+.judge[data-step="vote"] .judge-done,
+.judge [data-phase="loading"] ~ .judge-foot .judge-skip,
+.judge [data-phase="watching"] ~ .judge-foot .judge-skip,
+.judge[data-step="done"] .judge-skip {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  .is-judging.try-stage {
+    aspect-ratio: auto;
+    height: min(660px, calc(100svh - 76px));
+    max-height: none;
+  }
+
+  .judge {
+    padding: 14px 12px;
+  }
+
+  .judge-head .judge-task {
+    font-size: 18px;
+  }
+
+  .judge-head p {
+    font-size: 13px;
+  }
+
+  /* A above B, both buttons in one row under them */
+  .judge .duel-grid {
+    grid-template-rows: minmax(0, 1fr) minmax(0, 1fr) auto;
+  }
+
+  .judge .duel-view {
+    aspect-ratio: auto;
+  }
+
+  .judge .duel-pick {
+    font-size: 16px;
+  }
+
+  .judge-done {
+    flex-wrap: wrap;
+  }
+
+  .judge-done p {
+    flex-basis: 100%;
+  }
+
+  .judge #judge-next {
+    flex: 1;
+    min-width: 0;
   }
 }
 
@@ -957,6 +1230,13 @@ section {
 [data-phase="loading"] .duel-pick {
   opacity: 0.45;
   cursor: default;
+}
+
+/* Both animations play once before the buttons work; the buttons fill up meanwhile. */
+[data-phase="watching"] .duel-pick {
+  color: var(--ink);
+  background: linear-gradient(90deg, #c9c5bb var(--seen, 0%), var(--soft) 0);
+  cursor: progress;
 }
 
 .duel-reveal {

@@ -49,12 +49,13 @@ export class VoteStore {
 
   // Resolves to { status, tally }: status "local" | "counted" | "repeat" | "failed",
   // tally { [clipId]: votes } for this pair, or null when it is not known.
-  async submit({ duel, winner, agreed }) {
+  // `details` { side, ms, source, room, lead } only help to spot careless clicking and to check the votes from the game.
+  async submit({ duel, winner, agreed, ...details }) {
     this.votes.push({ key: duel.key, winner, agreed });
     this.write();
     if (!this.isShared) return { status: "local", tally: null };
     try {
-      const body = JSON.stringify({ round: this.round, duel: duel.key, winner });
+      const body = JSON.stringify({ round: this.round, duel: duel.key, winner, ...details });
       const res = await this.request("/vote", { method: "POST", headers: { "content-type": "application/json" }, body });
       return { status: res.counted ? "counted" : "repeat", tally: res.tally || null };
     } catch (err) {
