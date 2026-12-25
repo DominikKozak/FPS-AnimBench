@@ -43,6 +43,7 @@ export class Playground {
     this.wantShot = false;
     this.hits = 0;
     this.shots = 0;
+    this.level = 1; // 1 = looking straight ahead, 0 = the camera of the tasks
   }
 
   // Best-ranked AI first. The clips are the ones people vote on: the first valid attempt of each task.
@@ -107,7 +108,9 @@ export class Playground {
       if (this.model !== model) return; // switched again while loading
       if (!this.vp.modelRoot) {
         await this.vp.loadRun({ glbUrl: model.urls.shoot }, null);
+        this.taskView = this.vp.fpsCamera.quaternion.clone();
         this.range.attach(this.vp.scene, this.vp.fpsCamera);
+        this.look(0);
         this.flash = muzzleFlash(this.settings.muzzle_m);
         this.vp.bonesByName.get("wpn_root").add(this.flash);
         this.vp.canvas.style.touchAction = "auto"; // the page scrolls over the picture until the game starts
@@ -203,6 +206,21 @@ export class Playground {
     this.pose = buffer;
     applyPose(n.clip.names, buffer, this.vp.bonesByName);
     if (past && !n.holding) (n.then || (() => this.idle()))();
+  }
+
+  // The camera of the tasks looks slightly down, so a level pistol seems to point above the target.
+  // Between shots the player looks straight ahead instead; aiming and reloading use the view the AI animated for.
+  get wantLevel() {
+    return this.aimed || (this.kit?.reload && this.now?.clip === this.kit.reload) ? 0 : 1;
+  }
+
+  look(ms) {
+    const step = ms / (Number(this.settings.look_ms) || 220);
+    this.level = this.wantLevel ? Math.min(1, this.level + step) : Math.max(0, this.level - step);
+    const t = this.level * this.level * (3 - 2 * this.level);
+    const up = THREE.MathUtils.degToRad((Number(this.settings.hip_look_up_deg) || 0) * t);
+    this.vp.fpsCamera.quaternion.copy(this.taskView).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), up));
+    this.range.update();
   }
 
   onEvent({ sound, shot }) {
@@ -302,10 +320,11 @@ export class Playground {
     const ms = Math.min(100, now - (this.last || now)); // a hidden tab must not skip a whole animation
     this.last = now;
     if (!this.visible || !this.kit) return;
-    if (!this.active && this.now?.holding && !this.blend && this.settled === this.kit) return;
+    if (!this.active && this.now?.holding && !this.blend && this.level === this.wantLevel && this.settled === this.kit) return;
     this.settled = this.kit;
     if (this.active) this.decide();
     this.step(ms);
+    if (this.level !== this.wantLevel) this.look(ms);
     this.range.tick(now);
     this.frame.classList.toggle("is-aiming", this.aimed);
     this.flash.visible = now < (this.flashUntil || 0);

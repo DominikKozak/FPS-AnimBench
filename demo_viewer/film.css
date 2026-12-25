@@ -58,6 +58,15 @@
   animation: pointer-click 4.2s var(--d, 0s) ease-out infinite;
 }
 
+/* These fly around and click on their own time: js/report/pointers.js */
+.pointer.roams {
+  transform-origin: 0 0;
+}
+
+.pointer.roams::before {
+  animation: none;
+}
+
 @keyframes pointer-click {
   0% { opacity: 0.9; transform: translate(-50%, -50%) scale(0.2); }
   18%, 100% { opacity: 0; transform: translate(-50%, -50%) scale(1); }
@@ -565,7 +574,7 @@ body:not(.is-past-hero) .nav-vote {
     font-size: 19vw;
   }
 
-  .split-people .pointer:not(:nth-last-child(-n + 4)),
+  .split-people .pointer:not(:nth-last-child(-n + 2)),
   .finale .pointer:nth-last-child(2n) {
     display: none;
   }
