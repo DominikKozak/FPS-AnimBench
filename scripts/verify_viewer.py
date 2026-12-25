@@ -18,7 +18,7 @@ MANIFEST_PATH = VIEWER_DIR / "data" / "runs_manifest.json"
 EXPORT_CLI = ROOT / "scripts" / "export_to_viewer.py"
 REPORT_CONFIG_PATH = VIEWER_DIR / "data" / "report_config.json"
 PAGES_WORKFLOW = ROOT / ".github" / "workflows" / "pages.yml"
-REPORT_MODULES = ["dom", "data", "links", "issues", "verdicts", "charts", "race", "pointers", "picker", "stage", "hero", "duels", "votes", "arena", "playground", "playground-clips", "range", "gun-sounds", "report"]
+REPORT_MODULES = ["dom", "data", "links", "issues", "verdicts", "charts", "race", "pointers", "picker", "stage", "hero", "duels", "votes", "arena", "playground", "playground-clips", "range", "round", "try-effects", "gun-sounds", "report"]
 HTML_PAGES = ["index.html", "inspector.html"]
 # Only these external origins may be referenced by the static pages (pinned CDN + fonts, own site + repo).
 ALLOWED_EXTERNAL = (

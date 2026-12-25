@@ -173,20 +173,29 @@
       <section class="try wrap" id="try" aria-labelledby="try-title">
         <div class="section-head">
           <h2 id="try-title">Try it yourself</h2>
-          <p>Shoot, aim and reload with the moves an AI made. Just for fun: this does not change any score.</p>
+          <p>You aim, the AI moves the hands. How many hits can you get in 30 seconds? Just for fun: this does not change any score.</p>
         </div>
         <div class="try-models" id="try-models" role="group" aria-label="Whose animations to play with"></div>
         <div class="try-stage" id="try-stage" tabindex="-1">
           <div class="try-view" id="try-view"><canvas id="try-canvas" aria-label="Shooting range"></canvas></div>
           <span class="try-cross" aria-hidden="true"></span>
+          <strong class="try-streak" id="try-streak" aria-hidden="true"></strong>
           <div class="try-hud">
-            <div><strong id="try-name"></strong><span class="num" id="try-hits"></span></div>
+            <div class="try-who"><span>Hands animated by</span><strong id="try-name"></strong></div>
+            <div class="try-clock" id="try-clock" role="timer" aria-live="off"></div>
             <p id="try-message" role="status"></p>
             <div class="try-rounds" id="try-rounds" role="img"></div>
           </div>
           <div class="try-cover">
-            <button class="btn btn-primary" id="try-start" type="button">Play</button>
-            <p class="try-keys"><span><kbd>Click</kbd> shoot</span><span><kbd>Right-click</kbd> aim</span><span><kbd>R</kbd> reload</span><span><kbd>Esc</kbd> stop</span></p>
+            <div class="try-result" id="try-result" role="status" hidden>
+              <strong id="try-result-hits"></strong>
+              <p><span id="try-result-line"></span> <span id="try-result-best"></span></p>
+            </div>
+            <div class="try-buttons">
+              <button class="btn btn-primary" id="try-start" type="button">Play</button>
+              <a class="btn try-vote" id="try-vote" href="#vote" hidden>Vote on the animations</a>
+            </div>
+            <p class="try-keys"><span><kbd>Click</kbd> shoot</span><span><kbd>Right-click</kbd> aim</span><span><kbd>R</kbd> reload</span><span><kbd>-</kbd> <kbd>+</kbd> sensitivity</span><span><kbd>Esc</kbd> stop</span></p>
           </div>
           <div class="try-touch">
             <button type="button" id="try-exit">Stop</button>
@@ -197,7 +206,10 @@
         </div>
         <div class="try-foot">
           <p>Every hand and weapon move is the AI's own. The range, the sounds and the timing of a click are ours and the same for all.</p>
-          <button class="slow-toggle" id="try-sound" type="button" aria-pressed="true">Sound on</button>
+          <div class="try-settings">
+            <label class="try-sens"><span>Sensitivity</span><input type="range" id="try-sens" /><output class="num" id="try-sens-value" for="try-sens"></output></label>
+            <button class="slow-toggle" id="try-sound" type="button" aria-pressed="true">Sound on</button>
+          </div>
         </div>
       </section>
 

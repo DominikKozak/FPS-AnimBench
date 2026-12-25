@@ -30,9 +30,11 @@ export async function create({ cfg, data, page }) {
   film.cue(at.close, "flip", 0.9), typing(at.close + 0.1, at.close + 0.6, 12, 0.3);
   film.cue(at.guess, "hit", 0.6);
   for (let i = 0; i < cfg.guess.count; i += 1) film.cue(at.guess + i * 0.5, "tick", 1), blip(at.guess + i * 0.5, 74 + i * 3, 0.9);
-  film.cue(at.price, "hit", 0.8), film.cue(at.price, "pop", 1);
-  [0, 0.125, 0.25, 0.375, 0.5].forEach((d, i) => blip(at.price + d, [74, 77, 81, 86, 89][i], 0.8, i * 0.2 - 0.4));
-  film.cue(at.grader, "whoosh", 0.7), film.cue(at.grader, "flip", 0.8), typing(at.grader + 0.1, at.grader + 0.9, cfg.grader.text.length, 0.3);
+  if (at.price !== undefined) { // the blind duel (blind.json) leaves the price and the grader out
+    film.cue(at.price, "hit", 0.8), film.cue(at.price, "pop", 1);
+    [0, 0.125, 0.25, 0.375, 0.5].forEach((d, i) => blip(at.price + d, [74, 77, 81, 86, 89][i], 0.8, i * 0.2 - 0.4));
+    film.cue(at.grader, "whoosh", 0.7), film.cue(at.grader, "flip", 0.8), typing(at.grader + 0.1, at.grader + 0.9, cfg.grader.text.length, 0.3);
+  }
   film.cue(at.end, "hit", 0.5), typing(at.end + 0.1, at.end + 0.8, cfg.end.text.length, 0.3), film.cue(at.end + 1.2, "pop", 1);
 
   // Papers as in the trailer: orange or off-white, black and white hands on them.
@@ -167,7 +169,7 @@ export async function create({ cfg, data, page }) {
       return { ...flat, zoom: 1 + 0.05 * fall(t, 0.15) + 0.04 * fall(t - 1.2, 0.12) };
     },
   };
-  const names = ["play", "close", "guess", "price", "grader", "end"];
+  const names = ["play", "close", "guess", "price", "grader", "end"].filter((n) => at[n] !== undefined);
   function draw(t) {
     colors(dark);
     const name = names.findLast((n) => t + 1e-6 >= at[n]);

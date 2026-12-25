@@ -175,9 +175,9 @@
   },
   "_breakdown_tier_comment": "Task shown frame by frame in the second results chart. Remove the line to hide that chart.",
   "breakdown_tier": "t5_empty_reload",
-  "_try_it_comment": "The playable range (Try it yourself). It never changes a score. rounds: size of the magazine. trigger_frames: frames between a click and the shot, the same for every AI. settle_ms and shot_blend_ms: how long the hands take to flow between two animations. lower_speed: how fast the sights go down again. muzzle_m: place of the flash on the pistol. target_spots: [degrees right, degrees up].",
+  "_try_it_comment": "The playable range (Try it yourself). It never changes a score. rounds: size of the magazine. trigger_frames: frames between a click and the shot, the same for every AI. settle_ms and shot_blend_ms: how long the hands take to flow between two animations. lower_speed: how fast the sights go down again. muzzle_m: place of the flash on the pistol. round_s: length of a round. auto_reload: reload by itself after the last shot. sensitivity: limits of the slider for visitors, 1 = mouse_speed. sounds: files from demo_viewer/sounds for each moment (several files take turns), gain: loudness, vary: how much each play differs, delay_ms: the ball bursts this long after the shot; volume is for all of them. streak_from: hits in a row from which the streak is shown. materials: colors of the hands and the pistol. papers: looks of the room, the next one comes after every reload (materials there replace the shared ones, shadow is how dark corners and shadows are). range.targets: balls at once (up to 4). range.hit_forgiving: 1 = exact size of the ball. range.kick_deg: how much the view jumps with a shot. range.target_spots: [degrees right, degrees up].",
   "try_it": {
-    "rounds": 8,
+    "rounds": 12,
     "trigger_frames": 2,
     "shot_blend_ms": 50,
     "settle_ms": 160,
@@ -186,44 +186,171 @@
     "look_ms": 220,
     "mouse_speed": 0.0022,
     "aim_mouse_factor": 0.6,
-    "volume": 0.3,
+    "volume": 0.55,
     "muzzle_m": [
       0,
       0.15,
       0.04
     ],
+    "round_s": 30,
+    "auto_reload": true,
+    "sensitivity": {
+      "min": 0.2,
+      "max": 3,
+      "step": 0.05
+    },
+    "sounds": {
+      "shot": {
+        "files": [
+          "shot-1",
+          "shot-2",
+          "shot-3",
+          "shot-4",
+          "shot-5"
+        ],
+        "gain": 0.8,
+        "vary": 0.025
+      },
+      "balloon": {
+        "files": [
+          "balloon-1",
+          "balloon-2",
+          "balloon-3"
+        ],
+        "gain": 0.45,
+        "vary": 0.04,
+        "delay_ms": 45
+      },
+      "pop": {
+        "files": [
+          "pop"
+        ],
+        "gain": 0.36
+      },
+      "magOut": {
+        "files": [
+          "mag-out"
+        ],
+        "gain": 0.55,
+        "vary": 0.03
+      },
+      "magIn": {
+        "files": [
+          "mag-in"
+        ],
+        "gain": 0.75,
+        "vary": 0.03
+      },
+      "slide": {
+        "files": [
+          "slide-home"
+        ],
+        "gain": 0.6,
+        "vary": 0.03
+      }
+    },
+    "streak_from": 3,
+    "materials": {
+      "Mat_Skin": "#d39c82",
+      "Mat_Wpn_Slide": "#5a616c",
+      "Mat_Wpn_Frame": "#2a2e36",
+      "Mat_Wpn_Mag": "#f0682a",
+      "Mat_Wpn_Barrel": "#8b929c",
+      "Mat_Wpn_Trigger": "#8b929c",
+      "Mat_Wpn_Sight": "#ffffff"
+    },
+    "papers": [
+      {
+        "name": "bone",
+        "wall": "#f1f0ec",
+        "line": "#d6d2c8",
+        "number": "#dcd8ce",
+        "ball": "#f0682a",
+        "ball_glow": 0.18,
+        "ring": "#f0682a",
+        "ink": "#0a0b0e"
+      },
+      {
+        "name": "orange",
+        "wall": "#f0682a",
+        "line": "#d9551a",
+        "number": "#d9551a",
+        "ball": "#f1f0ec",
+        "ball_glow": 0.1,
+        "ring": "#ffffff",
+        "ink": "#0a0b0e",
+        "materials": {
+          "Mat_Skin": "#d8d4ca",
+          "Mat_Wpn_Mag": "#0a0b0e"
+        }
+      },
+      {
+        "name": "night",
+        "wall": "#15181e",
+        "line": "#2b313b",
+        "number": "#2b313b",
+        "ball": "#f0682a",
+        "ball_glow": 0.45,
+        "ring": "#f0682a",
+        "ink": "#ffffff",
+        "shadow": 0.8
+      }
+    ],
+    "effects": {
+      "flash_ms": 50,
+      "pieces": 26
+    },
     "range": {
-      "distance_m": 9,
-      "target_radius_m": 0.45,
-      "target_reset_ms": 260,
+      "distance_m": 8,
+      "targets": 3,
+      "target_radius_m": 0.42,
+      "hit_forgiving": 1.08,
+      "target_grow_ms": 180,
+      "kick_deg": 0.9,
       "max_turn_deg": [
-        60,
-        25
+        35,
+        20
       ],
       "target_spots": [
         [
           0,
-          2
+          0
         ],
         [
-          -11,
-          4
+          -9,
+          8
+        ],
+        [
+          9,
+          8
+        ],
+        [
+          -17,
+          3
+        ],
+        [
+          17,
+          3
+        ],
+        [
+          -9,
+          -2
         ],
         [
           9,
           -2
         ],
         [
+          0,
+          12
+        ],
+        [
+          -17,
+          11
+        ],
+        [
           17,
-          5
-        ],
-        [
-          -18,
-          0
-        ],
-        [
-          4,
-          9
+          11
         ]
       ]
     }

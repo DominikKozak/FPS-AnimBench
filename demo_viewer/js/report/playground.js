@@ -9,22 +9,19 @@ import { duelClips } from "./duels.js";
 import { GunSounds } from "./gun-sounds.js";
 import { applyPose, bakeClip, findReloadSounds, findShots, mixPoses, restOf, samplePose } from "./playground-clips.js";
 import { Range } from "./range.js";
+import { Round } from "./round.js";
+import { TryEffects } from "./try-effects.js";
 
 const $ = (id) => document.getElementById(id);
 const ACTIONS = { ready_up: "raise", controlled_pair: "shoot", aimed_shot: "aim", empty_reload: "reload" };
 
-function muzzleFlash(offset = [0, 0, 0]) {
-  const flash = new THREE.Group();
-  const material = new THREE.MeshBasicMaterial({ color: 0xffc46b, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
-  for (const [size, turn] of [[0.03, 0], [0.018, Math.PI / 4]]) {
-    const star = new THREE.Mesh(new THREE.OctahedronGeometry(size), material);
-    star.rotation.y = turn;
-    flash.add(star);
-  }
-  flash.position.fromArray(offset);
-  flash.visible = false;
-  return flash;
-}
+// Numbers remembered on this device, only for the visitor: the best round and the mouse sensitivity.
+const saved = (key) => ({
+  get() { try { return Number(localStorage.getItem(key)) || 0; } catch { return 0; } },
+  set(value) { try { localStorage.setItem(key, String(value)); } catch { /* private window */ } },
+});
+const best = saved("fps-animbench-try-best");
+const sensitivity = saved("fps-animbench-try-sensitivity");
 
 export class Playground {
   constructor({ manifest, config, leaderboard }) {
@@ -33,7 +30,7 @@ export class Playground {
     this.fps = manifest.tiers[0]?.fps || 30;
     this.frame = $("try-stage");
     this.models = this.playable(manifest, config, leaderboard);
-    this.sounds = new GunSounds(Number(this.settings.volume) || 0.3);
+    this.sounds = new GunSounds(Number(this.settings.volume) || 0.5, this.settings.sounds);
     this.kits = new Map(); // baked animations per model id
     this.active = false; // the visitor is playing right now
     this.kit = null;
@@ -41,8 +38,8 @@ export class Playground {
     this.aimed = false; // the sights are up
     this.wantAim = false;
     this.wantShot = false;
-    this.hits = 0;
-    this.shots = 0;
+    this.round = new Round(Number(this.settings.round_s) || 30);
+    this.calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
     this.level = 1; // 1 = looking straight ahead, 0 = the camera of the tasks
   }
 
@@ -77,6 +74,7 @@ export class Playground {
       $("try-sound").textContent = this.sounds.muted ? "Sound off" : "Sound on";
       $("try-sound").setAttribute("aria-pressed", String(!this.sounds.muted));
     });
+    this.wireSensitivity();
     this.wireControls();
     new IntersectionObserver(
       ([entry]) => {
@@ -89,10 +87,15 @@ export class Playground {
   }
 
   async build() {
-    this.vp = new PlaytestViewport($("try-canvas"), this.frame, "try", { background: 0x232931, cover: true });
-    this.range = new Range(this.settings.range || {});
+    this.sounds.preload();
+    this.vp = new PlaytestViewport($("try-canvas"), this.frame, "try", { background: 0x0a0b0e, cover: true });
+    this.range = new Range(this.settings.range || {}, this.settings.papers, this.calm);
     await this.choose(this.models[0]);
-    requestAnimationFrame((t) => this.tick(t));
+    const loop = (now) => {
+      requestAnimationFrame(loop);
+      this.tick(now);
+    };
+    requestAnimationFrame(loop);
   }
 
   // ---------- Models ----------
@@ -111,8 +114,7 @@ export class Playground {
         this.taskView = this.vp.fpsCamera.quaternion.clone();
         this.range.attach(this.vp.scene, this.vp.fpsCamera);
         this.look(0);
-        this.flash = muzzleFlash(this.settings.muzzle_m);
-        this.vp.bonesByName.get("wpn_root").add(this.flash);
+        this.dress();
         this.vp.canvas.style.touchAction = "auto"; // the page scrolls over the picture until the game starts
       }
       this.equip(kit);
@@ -145,15 +147,41 @@ export class Playground {
     return kit;
   }
 
+  // Muzzle, effects and the colors of the pistol and the hands.
+  dress() {
+    const muzzle = new THREE.Object3D(), bones = this.vp.bonesByName;
+    muzzle.position.fromArray(this.settings.muzzle_m || [0, 0.15, 0.04]);
+    bones.get("wpn_root").add(muzzle);
+    this.effects = new TryEffects({ scene: this.vp.scene, range: this.range, camera: this.vp.fpsCamera, muzzle, slide: bones.get("wpn_slide"), settings: this.settings.effects || {}, calm: this.calm });
+    this.materials = new Map();
+    this.vp.modelRoot.traverse((o) => o.isMesh && this.materials.set(o.material.name, o.material));
+    this.usePaper(0);
+  }
+
+  // The room changes its color, and with it the hands, the pistol and the texts.
+  usePaper(index, wave = false) {
+    this.range.setPaper(index, wave);
+    const { paper } = this.range;
+    for (const [name, color] of Object.entries({ ...this.settings.materials, ...paper.materials })) this.materials.get(name)?.color.set(color);
+    this.frame.style.setProperty("--try-ink", paper.ink);
+    this.frame.style.setProperty("--try-ring", paper.ring);
+  }
+
+  // Everything back to the start of a round.
+  newRound() {
+    this.round.reset();
+    this.range.reset();
+    this.usePaper(0);
+  }
+
+  // Another AI may take over in the middle of a round: the hits stay.
   equip(kit) {
     this.kit = kit;
     this.aimed = false;
     this.wantShot = false;
     this.nextHip = 0;
     this.rounds = this.magazine;
-    this.hits = 0;
-    this.shots = 0;
-    this.say("");
+    this.say(this.active && !this.round.running ? "Shoot to start the clock" : "");
     this.renderScore();
     this.pose = null;
     if (this.active && kit.raise) this.play({ clip: kit.raise, blend: 0 });
@@ -225,18 +253,23 @@ export class Playground {
 
   onEvent({ sound, shot }) {
     if (sound) this.sounds.play(sound);
+    if (sound === "slide") this.refill(); // the slide is home: the pistol is ready and the room turns over
     if (!shot) return;
     this.sounds.play("shot");
-    this.shots += 1;
     this.rounds -= 1;
-    if (this.range.shoot()) {
-      this.hits += 1;
-      this.sounds.play("hit");
+    const color = this.range.paper.ball, result = this.range.shoot();
+    this.effects.shot(result, color);
+    this.round.shot(result.hit);
+    this.say("");
+    if (result.hit) {
+      this.sounds.hit(this.round.streak);
       this.frame.classList.remove("is-hit");
       requestAnimationFrame(() => this.frame.classList.add("is-hit"));
     }
-    this.flashUntil = performance.now() + 45;
-    if (!this.rounds) this.say(this.touch ? "Empty. Tap Reload." : "Empty. Press R to reload.");
+    if (!this.rounds) {
+      if (this.settings.auto_reload) this.wantReload = true;
+      else this.say(this.touch ? "Empty. Tap Reload." : "Empty. Press R to reload.");
+    }
     this.renderScore();
   }
 
@@ -298,9 +331,9 @@ export class Playground {
     this.aimed = false;
     this.nextHip = 0;
     this.say(this.kit.reload ? "" : "This AI has no valid reload, so the pistol was simply refilled.");
+    this.reloading = true;
     if (!this.kit.reload) {
-      this.rounds = this.magazine;
-      this.renderScore();
+      this.refill();
       this.idle();
       return;
     }
@@ -308,27 +341,55 @@ export class Playground {
       clip: this.kit.reload,
       events: this.kit.reloadSounds,
       then: () => {
-        this.rounds = this.magazine;
-        this.renderScore();
+        this.refill(); // for a reload in which the slide never moved
         this.idle();
       },
     });
   }
 
+  refill() {
+    if (!this.reloading) return;
+    this.reloading = false;
+    this.rounds = this.magazine;
+    this.usePaper(this.range.paperIndex + 1, true);
+    this.sounds.play("turn");
+    this.renderScore();
+  }
+
   tick(now) {
-    requestAnimationFrame((t) => this.tick(t));
     const ms = Math.min(100, now - (this.last || now)); // a hidden tab must not skip a whole animation
     this.last = now;
     if (!this.visible || !this.kit) return;
-    if (!this.active && this.now?.holding && !this.blend && this.level === this.wantLevel && this.settled === this.kit) return;
+    if (!this.active && this.now?.holding && !this.blend && this.level === this.wantLevel && this.settled === this.kit && !this.range.moving && !this.effects.moving) return;
     this.settled = this.kit;
     if (this.active) this.decide();
     this.step(ms);
     if (this.level !== this.wantLevel) this.look(ms);
-    this.range.tick(now);
+    this.range.tick(ms);
+    this.effects.tick(ms);
+    if (this.active) this.clock(ms);
     this.frame.classList.toggle("is-aiming", this.aimed);
-    this.flash.visible = now < (this.flashUntil || 0);
     this.vp.render();
+  }
+
+  clock(ms) {
+    const before = Math.ceil(this.round.left / 1000), over = this.round.tick(ms), after = Math.ceil(this.round.left / 1000);
+    if (after < before && after <= 5 && after) this.sounds.play("tick");
+    this.renderClock();
+    if (over) this.finish();
+  }
+
+  finish() {
+    const { hits, accuracy, best: streak } = this.round, record = best.get();
+    if (hits > record) best.set(hits);
+    this.sounds.play("over");
+    this.stop();
+    $("try-result").hidden = false;
+    $("try-result-hits").textContent = String(hits);
+    $("try-result-line").textContent = `hits in ${this.round.length / 1000} seconds. ${accuracy}% accuracy, best streak ${streak}.`;
+    $("try-result-best").textContent = hits > record && record ? "Your new record." : record ? `Your record: ${record}.` : "";
+    $("try-start").textContent = "Play again";
+    $("try-vote").hidden = false;
   }
 
   // ---------- Controls ----------
@@ -337,6 +398,7 @@ export class Playground {
     if (!this.kit) return;
     this.sounds.unlock();
     this.active = true;
+    this.newRound();
     this.touch = touch;
     this.frame.classList.toggle("is-touch", touch);
     this.vp.canvas.style.touchAction = "none";
@@ -349,12 +411,29 @@ export class Playground {
   }
 
   // Without the lock (some embedded browsers) the game still works while the mouse is over it.
+  // First try the raw mouse, without the acceleration of the system: the hand learns the distance faster.
   lockPointer() {
-    try {
-      this.frame.requestPointerLock?.()?.catch?.(() => {});
-    } catch {
-      /* not available */
-    }
+    const lock = (options) => {
+      try {
+        return Promise.resolve(this.frame.requestPointerLock?.(options));
+      } catch (err) {
+        return Promise.reject(err);
+      }
+    };
+    lock({ unadjustedMovement: true }).catch(() => lock()).catch(() => {});
+  }
+
+  wireSensitivity() {
+    const slider = $("try-sens"), { min = 0.2, max = 3, step = 0.05 } = this.settings.sensitivity || {};
+    Object.assign(slider, { min, max, step });
+    this.setSensitivity = (value) => {
+      this.sensitivity = Math.min(max, Math.max(min, Math.round(value / step) * step));
+      slider.value = String(this.sensitivity);
+      $("try-sens-value").textContent = this.sensitivity.toFixed(2);
+      sensitivity.set(this.sensitivity.toFixed(2));
+    };
+    this.setSensitivity(sensitivity.get() || 1);
+    slider.addEventListener("input", () => this.setSensitivity(Number(slider.value)));
   }
 
   stop() {
@@ -364,6 +443,7 @@ export class Playground {
     this.wantAim = false;
     this.wantShot = false;
     this.wantReload = false;
+    this.reloading = false;
     this.frame.classList.remove("is-active");
     document.body.classList.remove("is-playing");
     if (document.pointerLockElement === this.frame) document.exitPointerLock();
@@ -382,7 +462,7 @@ export class Playground {
         this.stop();
       }
     });
-    const speed = () => (Number(this.settings.mouse_speed) || 0.0022) * (this.aimed ? Number(this.settings.aim_mouse_factor) || 0.6 : 1);
+    const speed = () => (Number(this.settings.mouse_speed) || 0.0022) * this.sensitivity * (this.aimed ? Number(this.settings.aim_mouse_factor) || 0.6 : 1);
     let finger = null;
     this.frame.addEventListener("pointermove", (ev) => {
       if (!this.active || !this.range) return;
@@ -426,6 +506,10 @@ export class Playground {
         const key = ev.key.toLowerCase();
         if (key === "escape") this.stop();
         else if (key === "r") this.wantReload = true;
+        else if (["-", "+", "="].includes(key)) {
+          this.setSensitivity(this.sensitivity + (key === "-" ? -1 : 1) * (Number(this.settings.sensitivity?.step) || 0.05));
+          this.say(`Sensitivity ${this.sensitivity.toFixed(2)}`);
+        }
         else if (/^[1-9]$/.test(key) && this.models[key - 1]) this.choose(this.models[key - 1]);
         else return;
         ev.preventDefault();
@@ -443,16 +527,26 @@ export class Playground {
 
   renderScore() {
     $("try-name").textContent = this.kit.model.name;
-    $("try-hits").textContent = this.shots ? `${this.hits} of ${this.shots} on target` : "";
+    this.range.write(String(this.round.hits));
+    const streak = this.round.streak;
+    $("try-streak").textContent = streak >= (Number(this.settings.streak_from) || 3) ? `×${streak}` : "";
+    this.renderClock();
     const rounds = $("try-rounds");
     clear(rounds);
     rounds.setAttribute("aria-label", `${this.rounds} of ${this.magazine} rounds left`);
     for (let i = 0; i < this.magazine; i += 1) rounds.appendChild(el("i", i < this.rounds ? "is-left" : ""));
   }
 
+  renderClock() {
+    const { left, length } = this.round;
+    const text = (left / 1000).toFixed(1);
+    if ($("try-clock").textContent !== text) $("try-clock").textContent = text;
+    this.frame.style.setProperty("--try-left", String(left / length));
+  }
+
   getDebugState() {
     return {
-      model: this.model?.id, active: this.active, aimed: this.aimed, rounds: this.rounds, hits: this.hits, shots: this.shots,
+      model: this.model?.id, active: this.active, aimed: this.aimed, rounds: this.rounds, hits: this.round.hits, shots: this.round.shots, left: this.round.left, paper: this.range?.paper.name,
       busy: this.busy, frame: this.now?.frame, holding: Boolean(this.now?.holding),
       hipShots: this.kit?.hipShots.map(({ clip, ...s }) => s), aimShots: this.kit?.aimShots.map(({ clip, ...s }) => s), reload: this.kit?.reloadSounds,
     };

@@ -57,6 +57,6 @@ Happy with it? [Send it in](CONTRIBUTING.md#add-your-model).
 |---|---|
 | Code and documentation | [MIT](LICENSE) |
 | Hands, pistol, scenes and animations of v0.2 (`.blend`, `.glb`, videos and pictures of them) | [CC BY 4.0](LICENSE-ASSETS): use them for anything, also commercially, and credit **"Dominik Kozak, FPS-AnimBench"** with a link to this page |
-| Animations of v0.1 (`demo_viewer/v0.1/`) and the sounds in `brand/clip/sounds/` | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| Animations of v0.1 (`demo_viewer/v0.1/`) and the sounds in `brand/clip/sounds/`, `brand/game-sounds/` and `demo_viewer/sounds/` | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) |
 
 Company logos in `demo_viewer/icons/` belong to their owners and are not covered by these licenses.

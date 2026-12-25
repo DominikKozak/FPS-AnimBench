@@ -498,8 +498,8 @@ section {
   aspect-ratio: 16 / 9;
   max-height: 82vh;
   width: 100%;
-  color: #fff;
-  background: #232931;
+  color: var(--try-ink, #0a0b0e);
+  background: var(--night, #0a0b0e);
   border-radius: 16px;
   outline: 0;
   user-select: none;
@@ -517,47 +517,58 @@ section {
   position: absolute;
   top: 50%;
   left: 50%;
-  width: 6px;
-  height: 6px;
-  margin: -3px 0 0 -3px;
+  width: 8px;
+  height: 8px;
+  margin: -4px 0 0 -4px;
   background: #fff;
   border-radius: 50%;
-  box-shadow: 0 0 0 1.5px rgb(0 0 0 / 45%);
+  box-shadow: 0 0 0 2px #0a0b0e;
 }
 
 .is-aiming .try-cross {
   opacity: 0;
 }
 
-/* A hit draws a short ring around the middle, also while aiming. */
+/* A hit draws a short cross around the middle, also while aiming. */
 .try-stage::after {
   position: absolute;
   top: 50%;
   left: 50%;
-  width: 34px;
-  height: 34px;
-  margin: -17px 0 0 -17px;
+  width: 52px;
+  height: 52px;
+  margin: -26px 0 0 -26px;
   content: "";
-  border: 3px solid var(--action);
-  border-radius: 50%;
+  background:
+    linear-gradient(45deg, transparent calc(50% - 2.5px), var(--try-ink) 0 calc(50% + 2.5px), transparent 0),
+    linear-gradient(-45deg, transparent calc(50% - 2.5px), var(--try-ink) 0 calc(50% + 2.5px), transparent 0);
+  mask: radial-gradient(circle, transparent 12px, #000 13px);
   opacity: 0;
   pointer-events: none;
 }
 
 .try-stage.is-hit::after {
-  animation: try-hit 0.32s ease-out;
+  animation: try-hit 0.26s ease-out;
 }
 
 @keyframes try-hit {
   from {
     opacity: 1;
-    transform: scale(0.5);
+    transform: scale(0.6);
   }
 
   to {
     opacity: 0;
-    transform: scale(1.4);
+    transform: scale(1.25);
   }
+}
+
+.try-streak {
+  position: absolute;
+  top: calc(50% - 62px);
+  left: calc(50% + 38px);
+  font: 600 38px/1 var(--display);
+  letter-spacing: -0.03em;
+  pointer-events: none;
 }
 
 .try-hud {
@@ -566,26 +577,47 @@ section {
   display: flex;
   justify-content: space-between;
   gap: 16px;
-  padding: 18px 22px;
+  padding: 22px 26px;
   font-size: 15px;
   pointer-events: none;
 }
 
-.try-hud strong {
-  display: block;
-  font-weight: 600;
+/* Time left, along the top edge */
+.try-hud::before {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 8px;
+  content: "";
+  background: var(--try-ring);
+  transform: scaleX(var(--try-left, 1));
+  transform-origin: 0 0;
 }
 
-.try-hud .num {
-  color: #c9ced6;
+.try-who strong {
+  display: block;
+  font: 600 30px/1.1 var(--display);
+  letter-spacing: -0.03em;
+}
+
+.try-clock {
+  position: absolute;
+  top: 20px;
+  left: 50%;
+  font: 600 46px/1 var(--display);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+  transform: translateX(-50%);
 }
 
 .try-hud p {
   position: absolute;
-  top: 18px;
+  top: 82px;
   left: 50%;
   max-width: 60%;
   margin: 0;
+  font-size: 18px;
   font-weight: 600;
   text-align: center;
   transform: translateX(-50%);
@@ -593,18 +625,19 @@ section {
 
 .try-rounds {
   display: flex;
-  gap: 4px;
+  gap: 5px;
 }
 
 .try-rounds i {
-  width: 6px;
-  height: 20px;
-  background: rgb(255 255 255 / 20%);
-  border-radius: 3px 3px 1px 1px;
+  width: 8px;
+  height: 28px;
+  background: currentcolor;
+  border-radius: 4px 4px 1px 1px;
+  opacity: 0.22;
 }
 
 .try-rounds .is-left {
-  background: #fff;
+  opacity: 1;
 }
 
 .try-cover {
@@ -615,13 +648,46 @@ section {
   align-items: center;
   justify-content: center;
   gap: 20px;
-  background: rgb(18 20 24 / 46%);
+  color: #fff;
+  background: rgb(10 11 14 / 62%);
+}
+
+.try-result {
+  text-align: center;
+}
+
+.try-result strong {
+  display: block;
+  font: 600 clamp(96px, 15vw, 190px)/0.9 var(--display);
+  letter-spacing: -0.05em;
+}
+
+.try-result p {
+  margin: 12px 0 0;
+  font-size: 18px;
+}
+
+.try-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
 }
 
 .try-cover .btn {
   min-width: 150px;
   min-height: 56px;
   font-size: 19px;
+}
+
+.try-cover .try-vote {
+  color: var(--night, #0a0b0e);
+  background: #fff;
+}
+
+.try-result[hidden],
+.try-vote[hidden] {
+  display: none;
 }
 
 .try-keys {
@@ -681,13 +747,71 @@ section {
   color: var(--ink-2);
 }
 
-.try-foot button {
+.try-settings {
+  display: flex;
   flex-shrink: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px 24px;
+}
+
+.try-sens {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.try-sens input {
+  width: 170px;
+  accent-color: var(--action);
+  cursor: pointer;
+}
+
+.try-sens output {
+  min-width: 4ch;
 }
 
 @media (max-width: 760px) {
   .try-stage {
     aspect-ratio: 4 / 5;
+  }
+
+  .try-foot {
+    flex-direction: column;
+  }
+
+  .try-settings {
+    justify-content: space-between;
+    width: 100%;
+  }
+
+  .try-sens input {
+    width: 110px;
+  }
+
+  .try-hud {
+    padding: 20px 16px;
+  }
+
+  .try-who span {
+    display: none;
+  }
+
+  .try-who strong {
+    font-size: 19px;
+  }
+
+  .try-clock {
+    font-size: 34px;
+  }
+
+  .try-rounds i {
+    width: 5px;
+    height: 20px;
   }
 
   .try-hud p {

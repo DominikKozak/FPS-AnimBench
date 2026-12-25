@@ -289,8 +289,9 @@ def score():
 
 
 def half():
-    """Follows styles/half.json -> at: a beat under the runs, only ticks while people guess, full beat from the prices on."""
+    """Follows styles/half.json -> at: a beat under the runs, only ticks while people guess, full beat from the prices on. blind.json has no prices: the last chord comes right after the guess."""
     at, music, drums = job["at"], np.zeros((N, 2)), np.zeros((N, 2))
+    reveal = at.get("price", at["end"])
     k, cl, d, bb, f, a = kick(), clap(), 38, 34, 41, 45  # D minor
     line = [0, 0, 12, 0, 0, 10, 0, 7]
     def pulse(t0, t1, root, low, high, gain):
@@ -304,9 +305,9 @@ def half():
                 put(drums, cl, t0 + i * BEAT, 0.6)
     pulse(at["play"], at["close"], d, 400, 900, 0.5), beat(at["play"], at["close"], True)
     pulse(at["close"], at["guess"], bb, 900, 350, 0.45), beat(at["close"], at["guess"], False)
-    put(music, drone(1.3)[:int((at["price"] - at["guess"]) * R)], at["guess"], 1.0)
-    put(music, riser(at["price"] - at["guess"]), at["guess"], 0.9)
-    for t0, t1, root in ((at["price"], at["grader"], d), (at["grader"], at["end"], f)):
+    put(music, drone(1.3)[:int((reveal - at["guess"]) * R)], at["guess"], 1.0)
+    put(music, riser(reveal - at["guess"]), at["guess"], 0.9)
+    for t0, t1, root in ((at["price"], at["grader"], d), (at["grader"], at["end"], f)) if "price" in at else ():
         pulse(t0, t1, root, 1100, 1700, 0.55), beat(t0, t1, True)
         for n in (root + 12, root + 19, root + 24, root + (27 if root == d else 28)):
             put(music, wide(voice(note(n), t1 - t0, 1600, 0.02, 0.2), 0.017), t0, 0.16)

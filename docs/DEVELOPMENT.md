@@ -49,7 +49,7 @@ Links are shareable: `index.html?model=<id>&tier=<id>&frame=<n>` opens one run, 
 
 **Voting:** the "Which looks better?" section shows two anonymous animations of the same task and reveals the models after one click. Its settings (round, task weights, speed, framing, server address) are in `report_config.json` -> `arena`. Voters see the player's view; the side view opens after the vote. Votes never change the grader's score; once every model has 100 votes, people decide 60% of the overall ranking.
 
-**Try it yourself:** the playable range uses the same clips as the voting and does not count towards any score. Rounds, targets, mouse speed, sound volume and blending are in `report_config.json` -> `try_it`.
+**Try it yourself:** the playable range uses the same clips as the voting and does not count towards any score. A round is 30 seconds with three balls up at a time; the room changes its color after every reload. Everything to adjust is in `report_config.json` -> `try_it`: round length, magazine, targets, mouse speed, sound volume, blending, colors of the room, the hands and the pistol. The code is in `js/report/`: `playground.js` (controls and animation), `round.js` (rules), `range.js` (room and balls), `try-effects.js` (flash, cases, pieces), `gun-sounds.js`.
 
 **Vote server:** Until `arena.endpoint` points to the vote server in [`vote_worker/`](../vote_worker/README.md), votes stay in the visitor's browser and are not counted.
 
