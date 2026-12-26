@@ -256,6 +256,10 @@ export class Arena {
     const ranked = this.leaderboard.rows.filter((r) => r.rank !== null);
     const least = Math.min(...ranked.map((r) => votes.get(r.id)?.duels || 0));
     $("people-progress").textContent = least < need ? `${plural(data.total, "vote")} so far. At ${need} per model, people decide ${Math.round(weight * 100)}% of the ranking.` : "";
+    if (this.settings.ranking_waits_for) {
+      $("people-progress").textContent = `${plural(data.total, "vote")} so far. ${this.settings.ranking_waits_for}`;
+      return;
+    }
     if (!ranked.length || least < need) return;
 
     card.hidden = false;

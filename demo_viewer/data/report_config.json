@@ -128,12 +128,13 @@
       }
     }
   },
-  "_arena_comment": "Blind voting. endpoint is the address of the vote server (see vote_worker/README.md); empty means votes stay in the visitor's browser. Change round whenever the animations change, so old and new votes are never mixed. framing: how close both pictures are. tier_weights: how often each task comes up. slow_motion: speed of the Slow motion button (0.4 = 40%). The overall ranking opens once every model has min_votes_per_model votes; people_weight is the people's share in it, the rest is the grader.",
+  "_arena_comment": "Blind voting. endpoint is the address of the vote server (see vote_worker/README.md); empty means votes stay in the visitor's browser. Change round whenever the animations change, so old and new votes are never mixed. framing: how close both pictures are. tier_weights: how often each task comes up. slow_motion: speed of the Slow motion button (0.4 = 40%). The overall ranking opens once every model has min_votes_per_model votes; people_weight is the people's share in it, the rest is the grader. ranking_waits_for: a sentence shown instead of the overall ranking as long as it is not empty.",
   "arena": {
     "endpoint": "https://fps-animbench-votes.fps-animbench.workers.dev",
     "round": "v0.2",
     "min_votes_per_model": 100,
     "people_weight": 0.6,
+    "ranking_waits_for": "The overall ranking opens with version 0.3.",
     "framing": {
       "zoom": 1.12,
       "shift": {
