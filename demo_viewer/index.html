@@ -162,6 +162,18 @@
         </div>
         <div id="chart-race"></div>
         <p class="chart-foot" id="race-foot"></p>
+        <!-- Correction round: data/corrections.json, drawn by js/report/fixes.js. Hidden when there is none. -->
+        <div class="fixes" id="fixes" hidden>
+          <h3 id="fixes-title">After feedback</h3>
+          <p>Each model below got its first attempt back with the grader's list of faults and one run to fix them. Tasks that already had 9.5 or more were left alone. It was one run per model, so a small change can be luck. The ranking above counts only work done without help.</p>
+          <p class="fix-key" aria-hidden="true"><span><i class="fix-dot is-before"></i>first attempt</span><span><i class="fix-dot"></i>after the notes</span></p>
+          <div id="chart-fixes"></div>
+          <details class="fix-details">
+            <summary>Every task</summary>
+            <div class="fix-scroll"><table id="fix-table"></table></div>
+            <p class="chart-foot">Gray: already good, not sent back. * The model ran out of its hour, so the file was scored as it was left.</p>
+          </details>
+        </div>
         <!-- Weights of the final ranking: report_config.json -> arena.people_weight -->
         <a class="split" href="#vote">
           <span class="split-part split-grader"><span>Grader</span><strong data-grader-share>40%</strong><span>checks the physics</span></span>

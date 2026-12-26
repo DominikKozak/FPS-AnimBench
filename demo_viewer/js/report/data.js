@@ -43,6 +43,15 @@ export async function loadManifest() {
   return manifest;
 }
 
+// The correction round is optional: without the file its part of the page stays hidden.
+export async function loadCorrections() {
+  try {
+    return await fetchJson("./data/corrections.json");
+  } catch {
+    return null;
+  }
+}
+
 export async function loadConfig() {
   try {
     const cfg = await fetchJson("./data/report_config.json");

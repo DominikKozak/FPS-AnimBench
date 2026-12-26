@@ -57,13 +57,24 @@ mesh, mirrored. All limits used for scoring are in `task_src/common/limits.json`
 
 - All models run at `high` effort. A result is the model together with its program, not the model alone.
 - Each model gets three independent attempts at each of the eight tasks. The score is the mean of all of them, never the best one.
-- A model is ranked once it has finished every task. Gemini 4 Neon still has runs to do, so it is shown without a rank.
+- A model is ranked once it has finished every task. All seven models have done so.
 - Models share a place when the gap between their means is at most two standard errors, worked out from how much the attempts
   at the same task differ. This rule was set on 24 December 2026, when most runs were in and the last ones were
   still going. It is the same for all models.
-- Every finished attempt counts, zeros included. Only an attempt that was cut off by a subscription limit is thrown away and
+- Every finished attempt counts, zeros included. Only an attempt that was cut off by a subscription limit or a lost connection is thrown away and
   repeated from the start, for every model alike and even when what it left behind had a good score.
 - Short trial runs that only tested the setup, made before a model's first attempt, do not count.
+
+### Correction round
+
+A second, separate number. It never changes the ranking.
+
+- Six of the seven models have had this round. Gemini 4 Neon has not, so the site leaves it out of this part.
+- A model gets its own **first** attempt back, never its best one, with the grader's sentences about what is wrong, and one run to fix it.
+- Tasks that already scored 9.5 or more are not sent back and keep their score.
+- The brief, the time limit and the agent program stay the same. No note is written or changed by hand (`scripts/build_corrections.py`).
+- A corrected file that breaks a rule scores 0, as it would in the first round. A model that runs out of time is scored on the file it left.
+- It is a single run per model, so a small change can be luck.
 
 ## 3. Scoring
 

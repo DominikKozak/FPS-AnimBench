@@ -1,10 +1,11 @@
 // Entry point of the research report (index.html).
 
 import { scatterPointers } from "./pointers.js";
-import { EVIDENCE, buildLeaderboard, cellScore, familyIcon, isAiRow, loadConfig, loadManifest, publicTiers, unscoredReason } from "./data.js";
+import { EVIDENCE, buildLeaderboard, cellScore, familyIcon, isAiRow, loadConfig, loadCorrections, loadManifest, publicTiers, unscoredReason } from "./data.js";
 import { badge, clear, el, fmtDuration, fmtReward, fmtScore, fmtTokens, fmtUsd, plural, scoreTone } from "./dom.js";
 import { renderBreakdown, renderRanking } from "./charts.js";
 import { raceHeadline, renderRace } from "./race.js";
+import { fixHeadline, fixRows, renderFixes } from "./fixes.js";
 import { readLink } from "./links.js";
 import { ReportStage } from "./stage.js";
 import { HeroScene } from "./hero.js";
@@ -278,6 +279,15 @@ function renderRaceChart() {
   setText("race-foot", notes.filter(Boolean).join(" "));
 }
 
+function renderCorrections(corrections) {
+  const { rows, tiers } = state.leaderboard;
+  const list = fixRows(corrections, rows, tiers);
+  $("fixes").hidden = !list.length;
+  if (!list.length) return;
+  setText("fixes-title", fixHeadline(list));
+  renderFixes($("chart-fixes"), $("fix-table"), list, { tiers, config: state.config });
+}
+
 function renderCharts() {
   const { rows, tiers } = state.leaderboard;
   renderRanking($("chart-ranking"), { rows, tiers, onSelect: selectRun });
@@ -375,7 +385,7 @@ window.__FPS_BENCH_REPORT__ = {
 
 async function init() {
   try {
-    const [manifest, config] = await Promise.all([loadManifest(), loadConfig()]);
+    const [manifest, config, corrections] = await Promise.all([loadManifest(), loadConfig(), loadCorrections()]);
     state.manifest = manifest;
     state.config = config;
     state.leaderboard = await buildLeaderboard(manifest, config);
@@ -385,6 +395,7 @@ async function init() {
     renderPriceDate(config);
     renderDemos();
     renderRaceChart();
+    renderCorrections(corrections);
     renderCharts();
     wireChrome();
     state.arena = new Arena(state);

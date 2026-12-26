@@ -332,6 +332,116 @@ body:not(.is-past-hero) .nav-vote {
   overflow: hidden;
 }
 
+/* Correction round (js/report/fixes.js): hollow dot = first attempt, full dot = after the grader's notes */
+.fixes {
+  margin-top: 72px;
+}
+
+.fixes h3 {
+  margin: 0 0 12px;
+  font: 600 30px/1.15 var(--display);
+  letter-spacing: -0.02em;
+}
+
+.fixes > p {
+  max-width: 720px;
+  color: var(--ink-2);
+}
+
+.fixes .fix-key {
+  display: flex;
+  gap: 24px;
+  margin: 24px 0 8px;
+  font-size: 13px;
+}
+
+.fix-key span {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.fix-dot {
+  position: absolute;
+  top: 50%;
+  width: 14px;
+  height: 14px;
+  background: var(--action);
+  border: 2px solid var(--action);
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--surface);
+  transform: translate(-50%, -50%);
+}
+
+.fix-dot.is-before {
+  background: var(--surface);
+  border-color: var(--ink-3);
+}
+
+.fix-key .fix-dot {
+  position: static;
+  box-shadow: none;
+  transform: none;
+}
+
+.fix-track {
+  position: relative;
+  height: 28px;
+  background: linear-gradient(var(--soft), var(--soft)) center / 100% 2px no-repeat;
+}
+
+.fix-line {
+  position: absolute;
+  top: calc(50% - 2px);
+  height: 4px;
+  background: var(--ink-3);
+}
+
+.fix-score {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  justify-content: flex-end;
+  color: var(--ink-3);
+}
+
+.fix-score strong {
+  font: 600 24px/1 var(--display);
+  color: var(--ink);
+}
+
+.fix-details {
+  margin-top: 28px;
+}
+
+.fix-details summary {
+  width: fit-content;
+  cursor: pointer;
+}
+
+.fix-scroll {
+  margin-top: 12px;
+  overflow-x: auto;
+}
+
+.fix-scroll table {
+  width: 100%;
+  font-size: 14px;
+  border-collapse: collapse;
+}
+
+.fix-scroll th,
+.fix-scroll td {
+  padding: 8px 12px 8px 0;
+  text-align: left;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--soft);
+}
+
+.fix-scroll .is-kept {
+  color: var(--ink-3);
+}
+
 /* The final ranking, split in its real proportions */
 .split {
   position: relative;
@@ -566,6 +676,15 @@ body:not(.is-past-hero) .nav-vote {
     font-size: 12px;
     letter-spacing: -0.02em;
     white-space: nowrap;
+  }
+
+  .fix-track {
+    grid-column: 1 / -1;
+    order: 3;
+  }
+
+  .fixes h3 {
+    font-size: 24px;
   }
 
   .race {
