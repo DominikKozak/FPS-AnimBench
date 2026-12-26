@@ -1,4 +1,4 @@
-// What flies around in "Try it yourself": pieces of a hit ball, empty cases, the muzzle flash and the trace of a bullet.
+// What flies around in the game Handoff: pieces of a hit ball, empty cases, the muzzle flash and the trace of a bullet.
 // All of it is ours and the same for every AI; only the hands and the pistol move as the AI animated them.
 
 import * as THREE from "three";

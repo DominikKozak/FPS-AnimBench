@@ -1,4 +1,4 @@
-"""Makes the sounds of "Try it yourself" from the recordings in this folder. Run in the project folder:
+"""Makes the sounds of the game Handoff from the recordings in this folder. Run in the project folder:
     uv run --no-project --with numpy --with scipy --with soundfile python brand/game-sounds/build.py
 Loudness in the game and which file plays when: demo_viewer/data/report_config.json -> try_it.sounds."""
 from pathlib import Path

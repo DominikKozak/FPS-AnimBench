@@ -1,4 +1,4 @@
-// "Try it yourself": shoot, aim and reload with the animations of the AIs. In the blind game two hidden AIs take turns
+// The game Handoff: shoot, aim and reload with the animations of the AIs. In the blind game two hidden AIs take turns
 // and the visitor then votes on that pair without leaving the game (game-vote.js); hits never count towards any score.
 // Settings live in report_config.json -> try_it.
 

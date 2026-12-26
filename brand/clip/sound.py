@@ -584,7 +584,90 @@ def inspect():
     return music + room(music, 2.4, 3800) * 0.3 + drums * 0.72 + room(drums, 0.7) * 0.10
 
 
-bed = {"score": score, "hype": hype, "inspect": inspect, "half": half}.get(job["bed"], drone)()
+def game():
+    """The film of the blind game: a beat that the shots play along with. It jams together with the pistol (at["stuck"]) and starts again with the slide (at["freed"])."""
+    at, music, drums = job["at"], np.zeros((N, 2)), np.zeros((N, 2))
+    k, cl, d, bb, f, g, a = kick(), clap(), 38, 34, 41, 43, 45  # D minor
+    line, kicks = [0, 0, 12, 0, 0, 10, 0, 7], []
+
+    def kick_at(t, gain=1.0):
+        put(drums, k, t, gain)
+        kicks.append((t, gain))
+
+    def pulse(t0, t1, root, low, high, gain=0.55):
+        for i in range(int(round((t1 - t0) / 0.125))):
+            put(music, wide(voice(note(root + line[i % 8]), 0.13, low + (high - low) * i * 0.125 / (t1 - t0), 0.004, 0.05), 0.004), t0 + i * 0.125, gain)
+
+    def beat(t0, t1, gain=1.0, claps=True, hats=1.0):
+        for i in range(int(round((t1 - t0) / BEAT))):
+            kick_at(t0 + i * BEAT, gain)
+            put(drums, hat(0.06), t0 + (i + 0.5) * BEAT, 0.28 * hats)
+            if claps and i % 2:
+                put(drums, cl, t0 + i * BEAT, 0.6 * gain)
+        for i in range(int(round((t1 - t0) / 0.125))):
+            put(drums, hat(0.014), t0 + i * 0.125, 0.15 * hats)
+
+    def chord(t, seconds, root, bright=1800, gain=0.16, release=0.2):
+        for n in (root + 12, root + 19, root + 24, root + (28 if root in (bb, f) else 27)):
+            put(music, wide(voice(note(n), seconds, bright, 0.008, min(release, seconds / 2)), 0.017), t, gain)
+
+    def fill(t, steps=6):
+        for i in range(steps):
+            put(drums, cl, t - (steps - i) * 0.0625 * 2, 0.22 + 0.06 * i)
+
+    def silence(t0, t1):  # with a soft edge so it does not click
+        for track in (music, drums):
+            i, j, e = int(t0 * R), int(t1 * R), int(0.015 * R)
+            track[i:i + e] *= np.linspace(1, 0, e)[:, None]
+            track[i + e:j] = 0
+
+    # the words: a chord for each, tiles climbing under them
+    put(music, drone(1.2)[:int(at["word"] * R)], 0, 1.0)
+    chord(0, 1.0, bb, 2200, 0.18), chord(at["name"], 1.0, d, 3000, 0.2), chord(at["line"], at["word"] - at["line"], a, 2400, 0.17)
+    for t in np.arange(0, at["word"], BEAT):
+        kick_at(t, 1.0 if t in (0, at["name"], at["line"]) else 0.7)
+    pulse(0, at["word"], d, 350, 1100, 0.42), put(music, riser(at["word"]), 0, 0.8), fill(at["word"])
+    chord(at["word"], 0.9, d, 3000, 0.2), kick_at(at["word"], 1.1), kick_at(at["word"] + 0.5, 0.9), pulse(at["word"], at["game"], d, 900, 1400), fill(at["game"], 4)
+    # the game: the full beat, the shots play over it
+    for t0, t1, root in ((at["game"], at["a"], d), (at["second"], at["b"], f)):
+        pulse(t0, t1, root, 1400, 1900), beat(t0, t1, 1.1), chord(t0, t1 - t0 - 0.1, root, 2200)
+    # a slide for each AI: half time, a chord on every cut, room for the magazine and the slide
+    for t0, roots in ((at["a"], (bb, f, a)), (at["b"], (g, bb, a))):
+        for (x, long), root in zip(((0, 0.7), (0.75, 0.7), (1.5, 0.95)), roots):
+            kick_at(t0 + x, 1.15), chord(t0 + x, long, root, 2600, 0.19), put(music, wide(voice(note(root - 12), long, 420, 0.01, 0.15)), t0 + x, 0.6)
+        put(drums, cl, t0 + 1, 0.6), put(drums, cl, t0 + 2, 0.6), fill(t0 + 2.5, 3)
+        for i in range(20):
+            put(drums, hat(0.03 if i % 4 == 2 else 0.014), t0 + i * 0.125, 0.26 if i % 4 == 2 else 0.13)
+    # the jam: everything stops with the pistol
+    pulse(at["jam"], at["vote"], d, 1700, 1900), beat(at["jam"], at["vote"], 1.1), chord(at["jam"], 0.74, d, 2600, 0.18)
+    silence(at["stuck"], at["freed"])
+    put(music, drone(0.9)[int(4 * R):int((4 + at["freed"] - at["stuck"]) * R)], at["stuck"], 1.0)  # only the hands and a low hum
+    for i in range(int((at["freed"] - at["stuck"]) / 0.25)):
+        put(drums, hat(0.01), at["stuck"] + (i + 1) * 0.25, 0.10)
+    kicks[:] = [x for x in kicks if not at["stuck"] <= x[0] < at["freed"]]
+    chord(at["freed"], at["vote"] - at["freed"], a, 2800, 0.19), kick_at(at["freed"], 1.1), fill(at["vote"], 3)
+    # the vote: builds while the pointer looks, holds its breath, the click is the drop
+    hush = at["click"] - 0.5
+    pulse(at["vote"], hush, d, 700, 2600, 0.5), beat(at["vote"], hush, 0.9, False, 0.8), chord(at["vote"], 1.4, d, 1500, 0.13), chord(at["vote"] + 1.5, 1.4, g, 2000, 0.14)
+    put(music, riser(hush - at["vote"]), at["vote"], 0.9), fill(hush, 8), silence(hush, at["click"])
+    pulse(at["click"], at["end"], bb, 1600, 2200, 0.6), beat(at["click"], at["end"], 1.15), chord(at["click"], 0.95, bb, 2600, 0.19), chord(at["who"], 0.95, a, 3000, 0.2)
+    # last chord rings out
+    for n in (d - 12, d, d + 12, d + 19, d + 24, d + 27, d + 31):
+        put(music, wide(voice(note(n), at["stop"] - at["end"], 2300, 0.01, 1.8), 0.015), at["end"], 0.2)
+    kick_at(at["end"], 1.15), kick_at(at["end"] + 0.5, 0.9), kick_at(at["end"] + 1, 0.9), pulse(at["end"], at["end"] + 2, d, 1500, 400, 0.42)
+    # the kick pushes the music down for a moment, which makes it breathe
+    duck = np.ones(N)
+    for t, gain in kicks:
+        i, m = int(t * R), int(0.24 * R)
+        part = duck[i:i + m]
+        part[:] = np.minimum(part, (1 - 0.58 * min(1, gain) * np.linspace(1, 0, m))[:len(part)])
+    music *= duck[:, None]
+    music = music * 1.3 - filt(music, "low", 110) * 0.85  # small speakers cannot play the bottom, so the weight sits higher
+    dry = music + drums * 0.8
+    return dry + room(music, 2.0, 4000) * 0.24 + room(drums, 0.6) * 0.10
+
+
+bed = {"score": score, "game": game, "hype": hype, "inspect": inspect, "half": half}.get(job["bed"], drone)()
 weapon = foley(bed)
 # Weapon sounds stay in front: the music steps back while they play.
 level = np.sqrt(filt((weapon ** 2).mean(1), "low", 12, 1).clip(0))
@@ -596,6 +679,6 @@ mix[-end:] *= (np.cos(np.linspace(0, np.pi / 2, end)) ** 2)[:, None]
 meter = pyloudnorm.Meter(R)
 for _ in range(3):  # louder, softly limited, and measured again
     mix = mix * 10 ** ((LOUDNESS - meter.integrated_loudness(mix)) / 20)
-    mix = limit(mix) if job["bed"] in ("hype", "inspect", "half") else np.tanh(mix / 0.86) * 0.86
+    mix = limit(mix) if job["bed"] in ("hype", "inspect", "half", "game") else np.tanh(mix / 0.86) * 0.86
 sf.write(sys.argv[2], mix, R, subtype="PCM_24")
 print(f"sound: {len(job['cues'])} cues, {meter.integrated_loudness(mix):.1f} LUFS, peak {20 * np.log10(abs(mix).max()):.1f} dB")

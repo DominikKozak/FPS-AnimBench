@@ -131,7 +131,7 @@ These rules were added on 26 December 2026, long before any model had 100 votes,
 - **Which pair you get** depends on how many votes a task and a pair already have, never on who won. As long as possible you
   only get animations of AIs whose name you have not been shown on that task yet, also when you played them by name in
   "Play any run". Your browser remembers this.
-- **Votes after a game.** In "Try it yourself" two hidden AIs take turns with the hands. Every round is
+- **Votes after a game.** In the game Handoff two hidden AIs take turns with the hands. Every round is
   about one action, the reload or a jammed pistol, and says so before the first shot. The clock stops the first time each AI does it.
   At the end the visitor sees the usual side by side comparison of that action and the vote counts like any other. The other
   tasks are voted on only in the voting section, because a shooting game does not show them well. The number of hits never counts. Which AI is A and which color its room has are both random.

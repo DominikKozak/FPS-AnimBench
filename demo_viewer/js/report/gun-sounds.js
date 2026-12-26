@@ -1,4 +1,4 @@
-// Sounds of "Try it yourself", the same for every AI. Recordings come from demo_viewer/sounds/ (made by brand/game-sounds/build.py),
+// Sounds of the game Handoff, the same for every AI. Recordings come from demo_viewer/sounds/ (made by brand/game-sounds/build.py),
 // report_config.json -> try_it.sounds says which files belong to which moment and how loud they are. The rest is made here.
 
 const SCALE = [0, 3, 5, 7, 10]; // D minor, five notes: any order sounds good

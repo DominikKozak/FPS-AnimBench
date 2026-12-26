@@ -1,4 +1,4 @@
-# Sounds of "Try it yourself"
+# Sounds of the game Handoff
 
 All recordings are CC0 (free to use, no credit needed). `build.py` cuts and mixes them into `demo_viewer/sounds/`.
 
